@@ -831,9 +831,9 @@ const dict = {
     ar: 'تبقى الشاشة {0} × {1} م وتأخذ ميل المنطقة.',
   },
   'yer.sigdirNot': {
-    tr: 'Alana sığan en çok kabine çıkar: {0} × {1} → {2} × {3} m.',
-    en: 'Grows to the most cabinets that fit: {0} × {1} → {2} × {3} m.',
-    ar: 'يزيد إلى أكبر عدد خزائن يتسع: {0} × {1} ← {2} × {3} م.',
+    tr: 'Alana sığan en çok kabin: {0} × {1} → {2} × {3} m. Alan {4} × {5} m.',
+    en: 'The most cabinets that fit: {0} × {1} → {2} × {3} m. Area {4} × {5} m.',
+    ar: 'أكبر عدد خزائن يتسع: {0} × {1} ← {2} × {3} م. المنطقة {4} × {5} م.',
   },
   'yer.sigdirYok': {
     tr: 'Bu alana daha fazla kabin sığmıyor.',

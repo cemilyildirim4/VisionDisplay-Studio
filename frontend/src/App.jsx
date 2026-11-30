@@ -5219,16 +5219,17 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     const carpanEn = alanWm / suAnWm
     const carpanBoy = alanHm / suAnHm
     if (!(carpanEn > 0) || !(carpanBoy > 0)) return
-    const c = Math.max(1, Math.min(colsMax, Math.round(cols * carpanEn)))
-    const r = Math.max(1, Math.min(rowsMax, Math.round(rows * carpanBoy)))
+    /* Taşma yok, aşağı yuvarlanıyor (bkz. alanaSigdirmaHesabi). */
+    const c = Math.max(1, Math.min(colsMax, Math.floor(cols * carpanEn + 0.03)))
+    const r = Math.max(1, Math.min(rowsMax, Math.floor(rows * carpanBoy + 0.03)))
     /* Öteki ekranlar da aynı çarpanla; biri büyüyüp öteki kalmıyor. */
     setSabitEkranlar((liste) =>
       liste.map((x) => {
         const ayar = x.ayar || {}
         const c0 = Math.max(1, ayar.cols || 1)
         const r0 = Math.max(1, ayar.rows || 1)
-        const yc = Math.max(1, Math.min(colsMax, Math.round(c0 * carpanEn)))
-        const yr = Math.max(1, Math.min(rowsMax, Math.round(r0 * carpanBoy)))
+        const yc = Math.max(1, Math.min(colsMax, Math.floor(c0 * carpanEn + 0.03)))
+        const yr = Math.max(1, Math.min(rowsMax, Math.floor(r0 * carpanBoy + 0.03)))
         if (yc === c0 && yr === r0) return x
         return { ...x, ayar: { ...ayar, cols: yc, rows: yr } }
       }),
@@ -10073,8 +10074,26 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      * En yakına yuvarlamak en çok yarım kabin taşma bırakıyor; aşağı
      * yuvarlamak ise bir kabine kadar boşluk bırakıyordu.
      */
-    const c = Math.max(1, Math.min(EN_COK_KABIN_EKSEN, Math.round(c0 * carpanEn)))
-    const r = Math.max(1, Math.min(EN_COK_KABIN_EKSEN, Math.round(r0 * carpanBoy)))
+    /*
+     * TAŞMA YOK — AŞAĞI YUVARLANIYOR.
+     *
+     * En yakına yuvarlanıyordu ve kabin sayısı tam sayı olmak zorunda
+     * olduğu için sonuç yarım kabine kadar şaşabiliyordu: bazen yukarı
+     * (ekran işaretlenen alandan TAŞIYOR), bazen aşağı (kenarda boşluk).
+     * Ölçülen örnek: 2,40 x 1,68 m lik alana 2,24 x 1,76 m — dikeyde
+     * taşma; 1,00 x 1,01 m lik alana 0,96 x 0,96 m — yatayda boşluk.
+     *
+     * İkisinden biri seçilecekse taşma daha kötü: kullanıcı duvarda
+     * olmayan bir yere ekran koymuş oluyor. Artık aşağı yuvarlanıyor ve
+     * ekran her zaman işaretlenen alanın İÇİNDE kalıyor.
+     *
+     * 0,03 pay ölçüm gürültüsü için: 6,998 kabin çıkan bir alanda bir
+     * kabini komple yutmak yanlış olurdu (bir kabinin %3 ü ~1 cm).
+     * Kalan boşluk en çok bir kabin; paneldeki not ikisini de yazıyor.
+     */
+    const kabinSayisi = (x) => Math.max(1, Math.min(EN_COK_KABIN_EKSEN, Math.floor(x + 0.03)))
+    const c = kabinSayisi(c0 * carpanEn)
+    const r = kabinSayisi(r0 * carpanBoy)
     return {
       c0,
       r0,
@@ -14459,6 +14478,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                                       .replace('{1}', String(yerSigdirma.r))
                                       .replace('{2}', mYazi(yerSigdirma.enM))
                                       .replace('{3}', mYazi(yerSigdirma.boyM))
+                                      .replace('{4}', mYazi(yerSigdirma.alanEnM))
+                                      .replace('{5}', mYazi(yerSigdirma.alanBoyM))
                                   : t('yer.sigdirYok')
                             }
                             yerSigdirHazir={yerNokta.length === 4 && !!yerSigdirma?.degisti}

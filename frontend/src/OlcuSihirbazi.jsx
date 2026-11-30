@@ -855,9 +855,23 @@ function SihirbazKart({
                 )}
               </div>
 
+              {/*
+                ───────────────────────────────────────────────────────────
+                SIRASI GELEN KART SABİT, ÖTEKİLER KAYDIRILIYOR.
+
+                Liste tek bir yığındı ve ekran sayısı arttıkça kart aşağı
+                doğru büyüyordu: üç ekranda "Geri" panelin dışında kalıyor,
+                beş ekranda "Yerleşimi bitir" de görünmüyordu — yani
+                kullanıcı o an yapması gereken işi göremiyordu.
+
+                İkiye ayrıldı: sırası gelen ekranın kartı HER ZAMAN görünür
+                (işin kendisi orada), öteki ekranlar üçten fazlaysa kendi
+                kaydırma kutusuna giriyor. Böylece kartın boyu ekran
+                sayısından bağımsız.
+                ───────────────────────────────────────────────────────────
+              */}
               <div className="mt-2 flex flex-col gap-1.5">
-                {yerListe.map((x) =>
-                  x.aktif ? (
+                {yerListe.filter((x) => x.aktif).map((x) => (
                     /* SIRASI GELEN EKRAN — açık kart. */
                     <div
                       key={x.id}
@@ -1061,42 +1075,63 @@ function SihirbazKart({
                       </>
                       )}
                     </div>
-                  ) : (
-                    /* ÖTEKİ EKRANLAR — tek satır. */
-                    <div
-                      key={x.id}
-                      className={`flex items-center gap-2 rounded-lg px-3 py-2 ${
-                        x.yerlesti
-                          ? 'border border-emerald-200 bg-emerald-50/70 dark:border-[#24402f] dark:bg-[#15241c]'
-                          : 'border border-neutral-200 dark:border-[#2c333f]'
-                      }`}
-                    >
-                      {x.yerlesti && (
-                        <span aria-hidden="true" className="text-[13px] font-bold text-emerald-700 dark:text-emerald-400">
-                          ✓
-                        </span>
-                      )}
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[14px] font-medium text-neutral-700 dark:text-neutral-200">
+                ))}
+              </div>
+
+              {/*
+                ÖTEKİ EKRANLAR — HER BİRİ TEK SATIR.
+
+                Satırlar iki satırlıktı (ad + altında durum); ekran başına
+                46 piksel ediyordu. Aynı bilgi tek satıra sığıyor: solda
+                adı, sağda durumu ya da ölçüsü. Üçten fazla ekranda kutu
+                kendi içinde kayıyor, kart uzamıyor.
+              */}
+              {yerListe.some((x) => !x.aktif) && (
+                <div
+                  className={`mt-1.5 flex flex-col gap-1 ${
+                    yerListe.filter((x) => !x.aktif).length > 3
+                      ? 'max-h-[116px] overflow-y-auto pr-1'
+                      : ''
+                  }`}
+                >
+                  {yerListe
+                    .filter((x) => !x.aktif)
+                    .map((x) => (
+                      <div
+                        key={x.id}
+                        className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 ${
+                          x.yerlesti
+                            ? 'border border-emerald-200 bg-emerald-50/70 dark:border-[#24402f] dark:bg-[#15241c]'
+                            : 'border border-neutral-200 dark:border-[#2c333f]'
+                        }`}
+                      >
+                        {x.yerlesti && (
+                          <span
+                            aria-hidden="true"
+                            className="text-[12px] font-bold text-emerald-700 dark:text-emerald-400"
+                          >
+                            ✓
+                          </span>
+                        )}
+                        <span className="shrink-0 text-[13px] font-medium text-neutral-700 dark:text-neutral-200">
                           {t('yer.ekranN').replace('{0}', String(x.sira))}
                         </span>
-                        <span className="block text-[11.5px] tabular-nums text-neutral-500 dark:text-neutral-400">
+                        <span className="min-w-0 flex-1 truncate text-right text-[11px] tabular-nums text-neutral-500 dark:text-neutral-400">
                           {x.yerlesti ? x.bilgi || t('yer.yerlesti') : t('yer.bekliyor')}
                         </span>
-                      </span>
-                      {x.yerlesti && onYerSec && (
-                        <button
-                          type="button"
-                          onClick={() => onYerSec(x.sira)}
-                          className="rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-[12px] font-semibold text-brand transition-colors hover:border-brand dark:border-[#2c333f] dark:bg-[#1b2029]"
-                        >
-                          {t('yer.duzenleKisa')}
-                        </button>
-                      )}
-                    </div>
-                  ),
-                )}
-              </div>
+                        {x.yerlesti && onYerSec && (
+                          <button
+                            type="button"
+                            onClick={() => onYerSec(x.sira)}
+                            className="shrink-0 rounded-md border border-neutral-300 bg-white px-2 py-0.5 text-[11.5px] font-semibold text-brand transition-colors hover:border-brand dark:border-[#2c333f] dark:bg-[#1b2029]"
+                          >
+                            {t('yer.duzenleKisa')}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                </div>
+              )}
 
               {yerListe.some((x) => x.yerlesti) && (
                 <p className={`${kucuk} text-neutral-500 dark:text-neutral-400`}>
