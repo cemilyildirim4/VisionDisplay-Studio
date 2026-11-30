@@ -1241,7 +1241,6 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * yerleşim olduğu gibi kalıyor. Düzenleme sırasında (sihirbaz açık ya da
    * bir işaretleme kipi) çizgi her hâlükârda görünüyor: orada işin kendisi o.
    */
-  const [cizgiGizli, setCizgiGizli] = useState(false)
   /*
    * ───────────────────────────────────────────────────────────────────────
    * GÖRÜNMEYEN KÖŞEYİ KENARLARINDAN BULMA.
@@ -12293,8 +12292,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             !lKoseKipi &&
             /* Yerleşim bitince işaretleme izi kalmıyor. */
             !yerlesimBitti &&
-            /* Gizlenmişse yalnızca düzenleme sırasında görünüyor. */
-            (!cizgiGizli || olcuAcik) &&
+
             scene === 'ozel' &&
             ozelSahne && (
             <svg
@@ -14786,20 +14784,15 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                                   Düzenlemeye girilince çizgi kendiliğinden geri geliyor.
                                 */}
                                 {/*
-                                  ÇİZGİYİ GİZLE SESSİZ BİR YAZI.
+                                  "ÇİZGİLERİ GİZLE" KALDIRILDI.
 
-                                  Kutulu düğme olarak "Düzenle" ile aynı
-                                  ağırlıktaydı; oysa biri ölçüyü değiştirmeye
-                                  giriyor, öteki yalnızca ekran görüntüsü
-                                  alırken bir kez basılan bir görünüm anahtarı.
+                                  Çizgileri müşteriye gösterilecek kareden
+                                  kaldırmak için ayrı bir anahtar gerekmiyor:
+                                  yerleşim bittiğinde (yerlesimBitti) işaretler
+                                  zaten kalkıyor, düzenlemeye girince geri
+                                  geliyor. Panelde iki ayrı yerden yapılan tek
+                                  bir iş duruyordu.
                                 */}
-                                <button
-                                  type="button"
-                                  onClick={() => setCizgiGizli((o) => !o)}
-                                  className="mt-1 w-full py-1.5 rounded-lg text-[13px] font-medium text-neutral-500 transition-colors hover:text-brand dark:text-neutral-400"
-                                >
-                                  {cizgiGizli ? t('ref2.cizgiGoster') : t('ref2.cizgiGizle')}
-                                </button>
 
                                 {/*
                                   SIFIRLAMA EN ALTTA, ÇİZGİNİN ALTINDA.
