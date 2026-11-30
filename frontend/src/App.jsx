@@ -10220,6 +10220,53 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     setYerCizgi([])
     setYerKenarKipi(false)
   }
+  /*
+   * ───────────────────────────────────────────────────────────────────────
+   * PANELDEKİ "ALANA SIĞDIR" — HER EKRAN KENDİ ALANINA.
+   *
+   * Düğme tasarımın TAMAMINI TEK bir dörtgene sığdırmaya çalışıyordu
+   * (alanNokta). Ekranlar sırayla yerleştirildiğinde o dörtgen "işaretlenen
+   * alan" değil, yalnızca EN SON düzenlenen ekranın alanı oluyor: üç
+   * ekranlık bir tasarım tek ekranın alanına sıkıştırılıyor, sonuç ne o
+   * alanı dolduruyor ne de ötekilere dokunuyordu. Kullanıcının gördüğü şey
+   * "basıyorum ama alana tam sığmıyor" idi.
+   *
+   * Artık her yerleşmiş ekran KENDİ işaretlediği alana sığıyor. Hesap ekran
+   * kartındaki düğmeyle birebir aynı (alanaSigdirmaHesabi): iki eksen ayrı,
+   * en yakın kabine yuvarlanıyor. Böylece ölçümün tamamı doluyor.
+   *
+   * Hiç ekran yerleşmemişse eski yol duruyor: orada tek bir alan var ve
+   * tasarımın tamamı ona giriyor (bkz. tasarimiAlanaSigdir).
+   * ───────────────────────────────────────────────────────────────────────
+   */
+  const tumEkranlariAlanlarinaSigdir = () => {
+    const hedefler = ekranParcalari.filter((x) => yerlesmisIdler.includes(x.id))
+    if (!hedefler.length) return false
+    let oldu = false
+    for (const e of hedefler) {
+      const duzlem = ekranDuzlemi(e.id)
+      if (!Array.isArray(duzlem) || duzlem.length !== 4) continue
+      const h = alanaSigdirmaHesabi(e, duzlem)
+      if (!h) continue
+      if (e.id === aktifEkranId) {
+        setCols(h.c)
+        setRows(h.r)
+        /* Ölçü değişince devreye giren düzeltme sonucu ezmesin. */
+        sonOlcuRef.current = { w: h.enM, h: h.boyM }
+      } else {
+        setSabitEkranlar((liste) =>
+          liste.map((x) =>
+            x.id === e.id ? { ...x, ayar: { ...(x.ayar || {}), cols: h.c, rows: h.r } } : x,
+          ),
+        )
+      }
+      setYerSigdirilanIdler((l) => (l.includes(e.id) ? l : [...l, e.id]))
+      yerKaydet(e, duzlem, { enM: h.enM, boyM: h.boyM })
+      oldu = true
+    }
+    return oldu
+  }
+
   const yerEkraniOnayla = () => {
     if (yerNokta.length !== 4 || !yerEkran) return
     /* Sıra, yerleşmemiş ilk ekrana geçiyor (küpte arka yüzler atlanıyor). */
@@ -14269,6 +14316,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                     <button
                       type="button"
                       onClick={() => {
+                        /* Yerleşmiş ekran varsa her biri kendi alanına sığıyor. */
+                        if (tumEkranlariAlanlarinaSigdir()) return
                         if (alanIsaretli) {
                           tasarimiAlanaSigdir()
                           return
@@ -14289,7 +14338,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                       */
                       className="mt-2 w-full rounded-lg bg-brand px-4 py-2.5 text-[16px] font-semibold text-white transition-opacity hover:opacity-90"
                     >
-                      {alanIsaretli ? t('ekran.alanaSigdir') : t('sih.sec.alan')}
+                      {alanIsaretli || yerlesmisIdler.length > 0
+                        ? t('ekran.alanaSigdir')
+                        : t('sih.sec.alan')}
                     </button>
                     {!alanIsaretli && (
                       <p className="m-0 mt-1 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
