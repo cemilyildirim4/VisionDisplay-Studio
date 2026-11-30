@@ -10557,10 +10557,36 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * Düzlem yoksa (serbest yerleştirme) eski iki boyutlu ölçek yedek.
    */
   const sonOlcuRef = useRef(null)
+  /* Ölçünün HANGİ ekrana ait olduğu: iki ölçü ancak aynı ekranınsa kıyaslanır. */
+  const sonOlcuEkranRef = useRef(null)
   useEffect(() => {
     const onceki = sonOlcuRef.current
+    const oncekiEkran = sonOlcuEkranRef.current
     sonOlcuRef.current = { w: ekranWm, h: ekranHm }
+    sonOlcuEkranRef.current = aktifEkranId
     if (scene !== 'ozel' || !ozelSahne || !elleYerlesti) return
+    /*
+     * ───────────────────────────────────────────────────────────────────
+     * BAŞKA EKRANA GEÇMEK BÜYÜME DEĞİL — EKRANLAR YERİNDE SABİT.
+     *
+     * Bu etki "ekranın ölçüsü değişti" diye çalışıyor ve dörtgeni o oranda
+     * yeniden kuruyor. Ama ölçü, kullanıcı sütun/satır değiştirdiğinde
+     * olduğu gibi BAŞKA BİR EKRANA GEÇİLDİĞİNDE de değişiyor: elde duran
+     * ekran gidip tıklanan ekran geliyor.
+     *
+     * O anda kıyaslanan iki ölçü iki AYRI ekrana aitti. 1,92 m'lik ekrandan
+     * 1,12 m'lik ekrana geçmek 0,58 kat "küçülme" sayılıyor ve tıklanan
+     * ekranın az önce geri yüklenen dörtgeni o oranda eziliyordu: fotoğrafın
+     * üstünde ekrana dokunmak onu yerinden oynatıyor, eğimini ve ölçüsünü
+     * bozuyordu. Üst üste tıklandıkça bozulma birikiyordu.
+     *
+     * Ekran kimliği de saklanıyor: kimlik değiştiyse ortada bir büyüme yok,
+     * yalnızca yeni ekranın ölçüsü not ediliyor ve dörtgenine DOKUNULMUYOR.
+     * Ekranlar ancak kullanıcı sütun/satır değiştirince ya da fareyle
+     * sürükleyince yer değiştiriyor.
+     * ───────────────────────────────────────────────────────────────────
+     */
+    if (oncekiEkran != null && oncekiEkran !== aktifEkranId) return
     if (!onceki || !(onceki.w > 0) || !(onceki.h > 0)) return
     if (!(ekranWm > 0) || !(ekranHm > 0)) return
     const sx = ekranWm / onceki.w
@@ -12121,9 +12147,27 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                         setSecimKumesi((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]))
                         return
                       }
-                      setSecimKumesi([])
+                      /*
+                       * ─────────────────────────────────────────────────
+                       * YERLEŞMİŞ EKRAN FOTOĞRAFTA SABİT.
+                       *
+                       * Düz tıklama ekranı düzenlemeye alıyordu: ekran sabit
+                       * katmandan çıkıp "elde duran" ekran oluyor, çizimi de
+                       * baştan kuruluyordu. Elde duran ekranın dörtgeni ölçü
+                       * değişimlerini izlediği için (bkz. sonOlcuRef etkisi)
+                       * ekran yerinden oynuyor, eğimi ve ölçüsü bozuluyordu —
+                       * üstelik üst üste tıklandıkça bozulma birikiyordu.
+                       *
+                       * Fotoğrafın üstünde bir ekrana DOKUNMAK onu
+                       * değiştirmemeli. Yerleştirilen ekran yerinde duruyor;
+                       * oynatmak istenirse fareyle sürükleniyor, ayarları
+                       * değişecekse sağdaki listede o ekranın satırından
+                       * düzenlemeye giriliyor. İkisi de açık birer eylem.
+                       *
+                       * Shift ile seçmek eskisi gibi (bkz. yukarısı).
+                       * ─────────────────────────────────────────────────
+                       */
                       ipucunuGoster()
-                      ekraniDuzenle(id)
                     }
               }
             />
