@@ -2922,7 +2922,16 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   ]
     .sort((a, b) => (a.sira || 0) - (b.sira || 0))
     .map((e) => {
-      const dikey = e.orientation === 'portrait'
+      /*
+       * KABİN YÖNÜ TASARIMIN TAMAMINA AİT.
+       *
+       * Yön parçanın kendi kaydından okunuyordu, oysa çizim tek bir
+       * modelden besleniyor (bkz. previewModel) ve o model ELDEKİ ekranın
+       * yönünü taşıyor. Panelde yazan ölçü ile duvarda çizilen ekran
+       * birbirini tutmuyordu. Yön artık tek yerden; ikisi aynı şeyi
+       * söylüyor (bkz. aşağıdaki "yön bütün ekranlarda ortak" etkisi).
+       */
+      const dikey = orientation === 'portrait'
       const kw = ((dikey ? selectedModel?.heightMm : selectedModel?.widthMm) || 500) / 1000
       const kh = ((dikey ? selectedModel?.widthMm : selectedModel?.heightMm) || 500) / 1000
       const c = Math.max(1, e.cols || 1)
@@ -5685,10 +5694,14 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     const ayar = secilen.ayar
     if (ayar) {
       /*
-       * YÖN SÜTUN/SATIRDAN ÖNCE: kabin ölçüsü ondan türüyor. Eski
-       * kayıtlarda yön yok; oradaki davranış değişmesin diye dokunulmuyor.
+       * YÖN GERİ YÜKLENMİYOR — ARTIK DUVARIN AYARI.
+       *
+       * Kayıttaki yön buradan uygulanınca bir ekrana tıklamak BÜTÜN
+       * duvarın kabin yönünü değiştiriyordu: aynı tasarım 1. ekranda
+       * 1,92 + 2,88 m, 2. ekranda 0,96 + 1,44 m görünüyordu. Ekranlar tek
+       * bir duvarda birleşik; yön hepsinde ortak (bkz. aşağıdaki etki),
+       * bu yüzden geri yüklenecek ayrı bir yön de yok.
        */
-      if (ayar.orientation) setOrientation(ayar.orientation)
       if (ayar.screenType) setScreenType(ayar.screenType)
       setLSolCols(ayar.lSolCols ?? null)
       setLYon(ayar.lYon || 'ice')
@@ -5959,6 +5972,39 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [grup, rows, cols, aktifEkranId])
+
+  /*
+   * ───────────────────────────────────────────────────────────────────────
+   * KABİN YÖNÜ BÜTÜN EKRANLARDA ORTAK.
+   *
+   * Yön ekran başına saklanıyordu, çizim ise tek bir kabin ölçüsü
+   * kullanıyor (bkz. previewModel). İki kural çakışınca duvar, o anda
+   * hangi ekran elde duruyorsa onun yönüyle çiziliyordu:
+   *
+   *   1. ekran elde → 6 × 12 ve 9 × 12 kabin YATAY  → 1,92 + 2,88 m
+   *   2. ekran elde → aynı tasarım, kabin DİKEY     → 0,96 + 1,44 m
+   *
+   * Yani ekran seçmek tasarımı değiştiriyor, iki ekran ayrı ayrı şeyler
+   * gibi görünüyordu. Ekranlar tek bir duvarda birleşik duruyor ve aynı
+   * görseli paylaşıyor; kabin yönü de o duvarın ayarı. "Duvara sığdır"
+   * yönü değiştirdiğinde bütün kayıtlar onu izliyor.
+   *
+   * Satır eşitlemesinin (yukarısı) yanına denk geliyor: orada da birleşik
+   * duran ekranlar ortak bir ölçüye çekiliyor.
+   * ───────────────────────────────────────────────────────────────────────
+   */
+  useEffect(() => {
+    setSabitEkranlar((l) => {
+      let degisti = false
+      const yeni = l.map((e) => {
+        const ayar = e.ayar || {}
+        if (ayar.orientation === orientation) return e
+        degisti = true
+        return { ...e, ayar: { ...ayar, orientation } }
+      })
+      return degisti ? yeni : l
+    })
+  }, [orientation, sabitEkranlar])
 
   /*
    * DÜZ BİRLEŞİM VARSAYILAN.
