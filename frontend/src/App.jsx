@@ -11746,20 +11746,30 @@ function App({ theme, onToggleTheme: temaDegistir }) {
               /* Duvarı aşan tasarımın çevresi çizimde kırmızı. */
               tasma={tasarimDuvardanBuyuk}
               /*
-               * Kendi fotoğrafında tasarımı döndürmenin kendi yolu var
-               * (sürükleyerek yerleştirme, bkz. FotoYerlesim3D); orada iki
-               * döndürme birbirine girmesin diye kapalı.
+               * ───────────────────────────────────────────────────────────
+               * TASARIM MEKÂNLARDA SABİT — ELLE DÖNDÜRME YOK.
+               *
+               * Hazır mekânlarda (İç/Dış mekân, AVM, meydan, mekânsız)
+               * tasarım sürüklenerek çevrilip yatırılabiliyordu. İki sorun
+               * doğuruyordu: kullanıcı tasarımın üstüne basıp kaydırınca
+               * istemeden çeviriyor ve ölçüler eğik bir yüzeyden okunur hâle
+               * geliyordu; bir de dönen tasarım arka plandaki mekânın
+               * perspektifiyle tutmuyordu — duvar düz duruyor, ekran eğik.
+               *
+               * Mekândaki tasarım artık sabit: bakış açısı yerleşim tipinden
+               * geliyor (bkz. varsayilanYaw), kullanıcı elini sürmüyor.
+               *
+               * Yalnızca KENDİ FOTOĞRAFINDA yeri ve eğimi kullanıcıya ait —
+               * orada arka plan kendi fotoğrafı ve tasarımı oraya oturtmanın
+               * başka yolu yok (bkz. FotoYerlesim3D). O yol zaten ayrı bir
+               * katmanda; burası orada da kapalıydı.
+               *
+               * null geçmek döndürmenin tamamını kaldırıyor: sürükleme,
+               * çift tıklamayla sıfırlama ve "Yönü sıfırla" düğmesi
+               * (bkz. WallPreview → donusBaslat, hepsi onDonus'a bakıyor).
+               * ───────────────────────────────────────────────────────────
                */
-              onDonus={
-                scene === 'ozel' && ozelSahne
-                  ? null
-                  : (d) => {
-                      /* {0,0} = "yönü sıfırla" / çift tıklama: varsayılan bakışa dön. */
-                      const sifirla = !d || (!d.yaw && !d.egim)
-                      elleDonusRef.current = !sifirla
-                      setGrupDonus(sifirla ? { yaw: varsayilanYaw, egim: 0 } : d)
-                    }
-              }
+              onDonus={null}
               hideRegions={isVideoWall}
               /*
                * FOTOĞRAF GELENE KADAR NORMAL ÖNİZLEME.
