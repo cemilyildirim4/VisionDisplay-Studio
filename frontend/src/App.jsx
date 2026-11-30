@@ -5199,18 +5199,37 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     const suAnWm = tasarimWm > 0 ? tasarimWm : cols * cwM2
     const suAnHm = tasarimHm > 0 ? tasarimHm : rows * chM2
     if (!(suAnWm > 0) || !(suAnHm > 0)) return
-    const carpan = Math.min(alanWm / suAnWm, alanHm / suAnHm)
-    if (!(carpan > 0)) return
-    const c = Math.max(1, Math.min(colsMax, Math.floor(cols * carpan + 1e-9)))
-    const r = Math.max(1, Math.min(rowsMax, Math.floor(rows * carpan + 1e-9)))
+    /*
+     * ───────────────────────────────────────────────────────────────────
+     * SIĞDIRMAK = DOLDURMAK. İKİ EKSEN AYRI, EN YAKIN KABİNE.
+     *
+     * İki şey tasarımı alanın içinde küçük bırakıyordu:
+     *
+     *   1) TEK ÇARPAN (iki yönün küçüğü). Tasarımın en-boy oranını
+     *      koruyordu, dolayısıyla oranı alandan farklı bir tasarım bir
+     *      yönde doluyor, ötekinde boşluk bırakıyordu.
+     *   2) AŞAĞI YUVARLAMA. 191,9 cm ölçülen 192 cm'lik bir alanda çarpan
+     *      5,997 çıkıyor ve bir kabin komple yutuluyordu.
+     *
+     * Ürün kararı: sığdırmak DOLDURMAK demek; kabin sayısının ve oranın
+     * değişmesi sorun değil. Aynı kural ekran başına sığdırmada da
+     * geçerli (bkz. alanaSigdirmaHesabi) — iki düğme aynı şeyi yapıyor,
+     * biri tasarımın tamamına biri tek ekrana.
+     * ───────────────────────────────────────────────────────────────────
+     */
+    const carpanEn = alanWm / suAnWm
+    const carpanBoy = alanHm / suAnHm
+    if (!(carpanEn > 0) || !(carpanBoy > 0)) return
+    const c = Math.max(1, Math.min(colsMax, Math.round(cols * carpanEn)))
+    const r = Math.max(1, Math.min(rowsMax, Math.round(rows * carpanBoy)))
     /* Öteki ekranlar da aynı çarpanla; biri büyüyüp öteki kalmıyor. */
     setSabitEkranlar((liste) =>
       liste.map((x) => {
         const ayar = x.ayar || {}
         const c0 = Math.max(1, ayar.cols || 1)
         const r0 = Math.max(1, ayar.rows || 1)
-        const yc = Math.max(1, Math.min(colsMax, Math.floor(c0 * carpan + 1e-9)))
-        const yr = Math.max(1, Math.min(rowsMax, Math.floor(r0 * carpan + 1e-9)))
+        const yc = Math.max(1, Math.min(colsMax, Math.round(c0 * carpanEn)))
+        const yr = Math.max(1, Math.min(rowsMax, Math.round(r0 * carpanBoy)))
         if (yc === c0 && yr === r0) return x
         return { ...x, ayar: { ...ayar, cols: yc, rows: yr } }
       }),
@@ -13994,6 +14013,70 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                   referans adımlarında duruyor ama PASİF: kullanıcı özelliğin
                   var olduğunu ve önce neyi yapması gerektiğini orada görüyor.
                 */}
+                {/*
+                  ───────────────────────────────────────────────────────────
+                  EKRANLAR VE "DÜZENLE" — PANELİN ASIL İÇERİĞİ.
+
+                  Yerleştirme bittiğinde panelde ekranlardan hiç iz
+                  kalmıyordu: hangi ekranın nerede durduğunu, kaç metre
+                  olduğunu görmenin ve birine dönmenin yolu tek bir
+                  "Yerleşimi düzenle" düğmesiydi — hangi ekrana gideceğini
+                  söylemeyen bir düğme. Oysa paneldeki bilgi bu: ekranlar ve
+                  her birinin yanında kendi "Düzenle"si.
+
+                  Sıra akışı sürerken yazılmıyor: o sırada aynı liste
+                  sihirbaz kartının içinde zaten duruyor (bkz. OlcuSihirbazi
+                  3. adım) ve ikisi üst üste binerdi.
+                  ───────────────────────────────────────────────────────────
+                */}
+                {scene === 'ozel' &&
+                  ozelSahne &&
+                  sihirbazAdim !== 3 &&
+                  !alanKipi &&
+                  !refKipi &&
+                  yerlesmisIdler.length > 0 && (
+                    <div className="mt-2 flex flex-col gap-1.5">
+                      {ekranOzetleri
+                        .filter((x) => yerlesmisIdler.includes(x.id))
+                        .map((x) => (
+                          <div
+                            key={x.id}
+                            className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 dark:border-[#24402f] dark:bg-[#15241c]"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="text-[13px] font-bold text-emerald-700 dark:text-emerald-400"
+                            >
+                              ✓
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[14px] font-medium text-neutral-700 dark:text-neutral-200">
+                                {t('yer.ekranN').replace('{0}', String(x.sira))}
+                              </span>
+                              <span className="block text-[11.5px] tabular-nums text-neutral-500 dark:text-neutral-400">
+                                {(x.ayar?.cols || 1) + ' × ' + (x.ayar?.rows || 1)} ·{' '}
+                                {mYazi(x.enM)} × {mYazi(x.boyM)} m
+                                {yerSigdirilanIdler.includes(x.id)
+                                  ? ' · ' + t('yer.sigdirildi')
+                                  : ''}
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                /* Bitmiş yerleşimi yeniden açıp o ekrana gidiyor. */
+                                setYerlesimBitti(false)
+                                yerEkraniSec(x.sira)
+                              }}
+                              className="shrink-0 rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-[12px] font-semibold text-brand transition-colors hover:border-brand dark:border-[#2c333f] dark:bg-[#1b2029]"
+                            >
+                              {t('yer.duzenleKisa')}
+                            </button>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+
                 {scene === 'ozel' && ozelSahne && !alanKipi && (
                   <div className="mt-2">
                     {/*
@@ -14036,7 +14119,16 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                               kilit: false,
                             })
                           }}
-                          className="w-full rounded-lg bg-brand px-4 py-2.5 text-[16px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                          /*
+                            ANA DÜĞME ARTIK "ALANA SIĞDIR".
+
+                            Panelde iki dolu mavi düğme vardı ve ikisi ayrı
+                            şey yapıyordu: biri tasarımı bütün hâlinde
+                            fotoğrafa koyuyor, öteki işaretlenen alana
+                            sığdırıyor. Asıl iş sığdırmak; bu ise yanındaki
+                            seçenek, o yüzden çerçeveli.
+                          */
+                          className="w-full rounded-lg border border-brand px-4 py-2.5 text-[16px] font-semibold text-brand transition-colors hover:bg-brand-tint disabled:cursor-not-allowed disabled:border-neutral-300 disabled:text-neutral-400 dark:hover:bg-[#1b2436] dark:disabled:border-[#2c333f]"
                         >
                           {t('yer3d.getir')}
                         </button>
@@ -14124,19 +14216,15 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                   </div>
                 )}
 
-                {yerlesimBitti && !olcuAcik && scene === 'ozel' && ozelSahne && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setYerlesimBitti(false)
-                      setYerSira(null)
-                      setSihirbazAdim(3)
-                    }}
-                    className="mt-2 w-full rounded-lg border border-brand px-4 py-2.5 text-[16px] font-semibold text-brand transition-colors hover:bg-brand-tint dark:hover:bg-[#1b2436]"
-                  >
-                    {t('yer.duzenle')}
-                  </button>
-                )}
+                {/*
+                  "YERLEŞİMİ DÜZENLE" KALDIRILDI.
+
+                  Hangi ekrana gideceğini söylemeyen bir düğmeydi: basınca
+                  akış açılıyor ama kullanıcı aradığı ekranı yine listeden
+                  seçiyordu. Artık her ekranın kendi satırında kendi
+                  "Düzenle"si var (yukarıda) — aynı yere bir adım eksikle
+                  gidiyor.
+                */}
 
                 {/*
                   "ALANA SIĞDIR" HİÇ KAYBOLMUYOR.
@@ -14199,11 +14287,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                         düğme duruyordu — "Tasarımı ekrana getir" ile
                         yan yana hangisinin asıl iş olduğu belirsizdi.
                       */
-                      className={
-                        alanIsaretli
-                          ? 'mt-2 w-full rounded-lg border border-brand px-4 py-2.5 text-[16px] font-semibold text-brand transition-colors hover:bg-brand-tint dark:hover:bg-[#1b2436]'
-                          : 'mt-2 w-full rounded-lg bg-brand px-4 py-2.5 text-[16px] font-semibold text-white transition-opacity hover:opacity-90'
-                      }
+                      className="mt-2 w-full rounded-lg bg-brand px-4 py-2.5 text-[16px] font-semibold text-white transition-opacity hover:opacity-90"
                     >
                       {alanIsaretli ? t('ekran.alanaSigdir') : t('sih.sec.alan')}
                     </button>
@@ -14637,61 +14721,15 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                             */}
                             {(refPxCm || olcuKutu) && (
                               <>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    /*
-                                     * DÜZENLE = ÖLÇÜ AKIŞI BAŞTAN.
-                                     *
-                                     * Önce altında ayrı bir kutu açılıyordu; orada
-                                     * yalnızca santim alanları ve mesafe vardı, kutuyu
-                                     * yeniden ölçmenin yolu ise ayrı bir düğmeydi
-                                     * ("Referansı yeniden seç"). İki giriş kapısı
-                                     * olmasının anlamı yok: Düzenle artık o düğmenin
-                                     * yaptığını yapıyor ve akışı 1. adımdan açıyor —
-                                     * referans, dört köşe, ölçü ve yerleştirme aynı
-                                     * yerde. Kutu da aynı anda elle taşınabilir
-                                     * durumda kalıyor.
-                                     */
-                                    setDuzenleAcik(true)
-                                    /* Manuel kutu yolu kapalıyken kip açılmıyor: taşımayı kilitliyordu. */
-                                    setKutuDuzen(PANEL.olcuKutusu ? 'hepsi' : null)
-                                    setTasarimAcik(true)
-                                    if (olcuKutu) {
-                                      setKutuEn(String(olcuKutu.enCm))
-                                      setKutuBoy(String(olcuKutu.boyCm))
-                                    }
-                                    /*
-                                     * Ölçü kuruluysa son adım: yapılacak iş
-                                     * orada. Alan yoksa ama fotoğrafın ölçeği
-                                     * kuruluysa referans yeniden sorulmuyor,
-                                     * doğrudan alan işaretlemeye gidiliyor
-                                     * (bkz. ekraniDuzenle).
-                                     */
-                                    /*
-                                     * DÜZENLE = DUVAR DİPLERİNİ YENİDEN İŞARETLE.
-                                     *
-                                     * Eskiden burası "alanın dört köşesini
-                                     * işaretle" kipini açıyordu; o akış
-                                     * kaldırıldı ve içine giren kullanıcı
-                                     * geri dönemiyordu. Ölçek varsa iş
-                                     * duvar dibini yeniden koymak, yoksa
-                                     * önce referans.
-                                     */
-                                    setDuzenlemede(true)
-                                    setRefKipi(false)
-                                    setAlanKipi(false)
-                                    if (refPxCm || refDuzlem) {
-                                      /* Yerleştirme adımı: tasarım zaten ekranda, tutamaklarla ayarlanıyor. */
-                                      setSihirbazAdim(3)
-                                    } else {
-                                      setSihirbazAdim(1)
-                                    }
-                                  }}
-                                  className="mt-1.5 w-full py-2 rounded-lg text-[14.5px] font-semibold border border-brand text-brand transition-colors hover:bg-brand-tint dark:hover:bg-[#1b2436]"
-                                >
-                                  {t('ref2.duzenle')}
-                                </button>
+                                {/*
+                                  GENEL "DÜZENLE" KALDIRILDI.
+
+                                  Her ekranın kendi satırında kendi
+                                  "Düzenle"si var (yukarıda) ve referansın
+                                  kendi "Değiştir"i. Bu düğme ikisinin de
+                                  gittiği yere gidiyordu, yalnızca hangi
+                                  ekranla ilgilendiğini sormadan.
+                                */}
                                 {/*
                                   ÇİZGİYİ GİZLE — müşteriye gösterilecek kare temiz kalsın.
                                   Düzenlemeye girilince çizgi kendiliğinden geri geliyor.
