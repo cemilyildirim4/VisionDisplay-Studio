@@ -5646,11 +5646,66 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   }
   void ekranEkleEski
 
+  /*
+   * ───────────────────────────────────────────────────────────────────────
+   * DUVARI EKRANLAR ARASINDA PAYLAŞTIR.
+   *
+   * Yeni ekran eldeki ekranın kabin sayısıyla başlıyordu: iki ekran yan yana
+   * gelince tasarım duvarı aşıyor ve kullanıcı "Tasarım duvardan büyük"
+   * uyarısıyla baş başa kalıyordu. Oysa duvarın ölçüsü zaten girilmiş;
+   * ekranlar o duvarı PAYLAŞIYOR.
+   *
+   * Duvarın eni ekran sayısına bölünüyor, her ekrana düşen paya sığan en
+   * çok kabin alınıyor (yükseklikte duvarın tamamı). Kabin bölünemediği
+   * için payın birkaç santimi boş kalabiliyor — tam oturmak ancak tam
+   * sayıda kabinle mümkün.
+   *
+   * Yön de burada seçiliyor, "Duvara sığdır" ile aynı kuralla: iki yön de
+   * hesaplanıp LED sayısı fazla olan kazanıyor, eşitlikte yatay kalıyor.
+   * Yön bütün duvarın ortak ayarı olduğu için (bkz. yön eşitleme etkisi)
+   * bir kez yazılması yetiyor.
+   *
+   * Duvar girilmemişse (0) dokunulmuyor: bölünecek bir ölçü yok.
+   * ───────────────────────────────────────────────────────────────────────
+   */
+  const duvariPaylastir = (adet) => {
+    const m = selectedModel || previewModel
+    const duvarW = Number(width) || 0
+    const duvarH = Number(height) || 0
+    if (!m || !(adet > 0) || !(duvarW > 0) || !(duvarH > 0)) return
+    const secenek = yerlesimSecenekleri(m, duvarW / adet, duvarH)
+    if (!secenek) return
+    const { yatay, dikey } = secenek
+    const dikeySec = dikey.piksel > yatay.piksel
+    const kazanan = dikeySec ? dikey : yatay
+    setOrientation(dikeySec ? 'portrait' : 'landscape')
+    setCols(kazanan.cols)
+    setRows(kazanan.rows)
+    /* Duran ekranlar da aynı paya iniyor: biri büyük biri küçük kalmıyor. */
+    setSabitEkranlar((l) =>
+      l.map((e) => {
+        const ayar = e.ayar || {}
+        if (ayar.cols === kazanan.cols && ayar.rows === kazanan.rows) return e
+        return { ...e, ayar: { ...ayar, cols: kazanan.cols, rows: kazanan.rows } }
+      }),
+    )
+  }
+
   const ekranEkle = () => {
     const kayit = ekranKaydi()
     if (!kayit) return
     setSabitEkranlar((l) => [...l, kayit])
     yeniEkranaBasla()
+    /*
+     * FOTOĞRAFLI SAHNEDE PAYLAŞTIRMA YOK.
+     *
+     * Orada ekranın ölçüsü duvardan değil, fotoğrafta İŞARETLENEN alandan
+     * geliyor (bkz. alanaSigdirmaHesabi). Duvar payını uygulamak kullanıcının
+     * az önce işaretlediği ölçüyü sessizce bozardı.
+     *
+     * Sayı: duran ekranlar + az önce sabitlenen + yeni açılan.
+     */
+    if (scene !== 'ozel' || !ozelSahne) duvariPaylastir(sabitEkranlar.length + 2)
   }
 
   /*
