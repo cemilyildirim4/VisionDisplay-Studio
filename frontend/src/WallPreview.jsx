@@ -3,7 +3,7 @@ import CurvedScreen from './CurvedScreen.jsx'
 import LedDotsCanvas from './LedDotsCanvas.jsx'
 import { viewingDistanceFor } from './viewingDistance.js'
 import { DEFAULT_CONTENT_SRC, LED_GRADIENT, LED_LIT_FILTER, LED_SHEEN, ledDotSize, L_KIRILMA_PCT, L_KACIS_ORANI } from './content.js'
-import { videoSrcFor, senkronaKatil } from './videoContent.js'
+import { videoSrcFor, paylasilanVideo, paylasilanVideoyuBirak, sourceSize } from './videoContent.js'
 import { useLang } from './useLang.js'
 import { yonDonusumu } from './hooks/useYon.js'
 import Kup2D, { kupOlculeri, kupCizimKutusu } from './Kup2D.jsx'
@@ -68,6 +68,22 @@ const HUMAN_MIN_WALL_M = HUMAN_HEIGHT_M
 // Tek kaynak: mekân çizimindeki kasa da aynı oranı kullanıyor (bkz. content.js)
 const L_CORNER_PINCH_PCT = L_KIRILMA_PCT
 
+/** Dokunmatik (telefon/tablet) cihaz mı? Kare bütçesi orada çok daha dar. */
+const KABA_CIHAZ =
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(pointer: coarse)').matches
+
+/*
+ * ÇİZİM HIZI KAYNAK VİDEONUN HIZINDAN FAZLA OLMAMALI.
+ *
+ * Ekran 60 Hz yenilense de video 24–30 fps; her ekran yenilemesinde yeniden
+ * çizmek aynı kareyi ikinci kez çizmek demek. Masaüstünde 30, dokunmatikte
+ * 24 kare yetiyor ve kalan bütçe arayüze kalıyor (aynı sınır kavisli ekranda
+ * da var, bkz. CurvedScreen).
+ */
+const ARA_KARE_MS = 1000 / (KABA_CIHAZ ? 24 : 30)
+
 // Video içerikler ('sample' ve 'video') burada null döner —
 // onlar CSS arka planıyla değil, <video> öğesiyle çizilir (VideoLayer).
 export function contentImage(content, contentUrl) {
@@ -123,61 +139,76 @@ export function seritMaskePolygon(yerlesim, maxHpx) {
   return `polygon(${[...ust, ...altSirali].map(([x, y]) => `${x.toFixed(2)}px ${y.toFixed(2)}px`).join(', ')})`
 }
 
-export function VideoLayer({ src, gw, gh, left, top, lit, senkron = false }) {
-  const videoRef = useRef(null)
+export function VideoLayer({ src, gw, gh, left, top, lit }) {
+  const tuvalRef = useRef(null)
+  /*
+   * Ölçü ve parlaklık her çizimde REF'ten okunuyor, bağımlılıktan değil:
+   * pencere yeniden boyutlanınca çizim döngüsünün kurulup yıkılması
+   * videoyu sıfırdan başlatırdı.
+   */
+  const ayarRef = useRef({ gw, gh, lit })
+  ayarRef.current = { gw, gh, lit }
 
   /*
-   * Bölünmüş içerikte aynı video birkaç ekranda birden oynuyor; ayrı
-   * öğeler zamanla birbirinden kayıyor (bkz. senkronaKatil).
+   * ───────────────────────────────────────────────────────────────────────
+   * VİDEO ARTIK <video> DEĞİL, PAYLAŞILAN ÖĞEDEN ÇİZİLEN TUVAL.
+   *
+   * Önceden her ekran kendi <video> öğesini kuruyordu. Aynı dosya üç ekranda
+   * üç kez çözülüyor, her biri şeridin TAMAMI boyutunda çizilip CSS ile
+   * kırpılıyordu; üstüne de her ekran yenilemesinde bir CSS filtresinden
+   * geçiyordu. Tasarım bu yüzden kasıyordu.
+   *
+   * Şimdi kaynak başına tek kod çözücü var (bkz. paylasilanVideo) ve her
+   * ekran ondan kendi tuvaline çiziyor. Görünüş birebir aynı: tuval eskiden
+   * videonun durduğu yerde, aynı ölçüde ve aynı negatif konumda duruyor,
+   * parlaklık filtresi de aynı değerle tuvale uygulanıyor (kavisli ekran
+   * zaten böyle çiziyordu, bkz. curvedRenderer).
+   *
+   * Üç kazanç: tek kod çözücü, saniyede 60 yerine 30 çizim, ve tuvalin iç
+   * çözünürlüğü kaynak videoyu aşmıyor — tarayıcı zaten büyütüyordu, şimdi
+   * büyütme işi tek seferde CSS'e kalıyor.
+   * ───────────────────────────────────────────────────────────────────────
    */
   useEffect(() => {
-    if (!senkron || !src) return undefined
-    const v = videoRef.current
-    if (!v) return undefined
-    return senkronaKatil(src, v)
-  }, [senkron, src])
+    const c = tuvalRef.current
+    if (!c || !src) return undefined
+    const v = paylasilanVideo(src)
+    const ctx = c.getContext('2d')
+    if (!v || !ctx) return undefined
+    let raf = 0
+    let sonKare = 0
 
-  /*
-   * TELEFONDA OYNATMAYI GARANTİYE AL.
-   *
-   * Belirti: kamerada (AR) panel simsiyah kalıyordu, oysa aynı tasarım
-   * yapılandırıcıda oynuyordu. İki sebebi var, ikisi de telefonda çıkıyor:
-   *
-   * 1) React "muted" değerini bazı durumlarda ETİKETE yazmıyor, yalnızca
-   *    özelliğe atıyor. iOS/Android otomatik oynatma iznini etikete bakarak
-   *    veriyor; sessiz sayılmayan video hiç başlamıyor, tek kare bile
-   *    çizilmediği için panel siyah kalıyor. Bu yüzden doğrudan öğeye yazılır.
-   * 2) Kamera (getUserMedia) açıldığında iOS oynayan videoları duraklatıyor.
-   *    Duraklama olayında yeniden başlatıyoruz; ayrıca saniyede bir kontrol
-   *    ediyoruz, çünkü kesinti bazen olay üretmeden geliyor.
-   */
-  useEffect(() => {
-    const v = videoRef.current
-    if (!v) return
-    v.muted = true
-    v.defaultMuted = true
-    const oynat = () => { if (v.paused) v.play().catch(() => {}) }
-    oynat()
-    v.addEventListener('loadeddata', oynat)
-    v.addEventListener('pause', oynat)
-    document.addEventListener('visibilitychange', oynat)
-    const sayac = setInterval(oynat, 1000)
+    const ciz = (now) => {
+      raf = requestAnimationFrame(ciz)
+      /* Görünmeyen sekme için pil harcanmıyor. */
+      if (document.hidden) return
+      if (now - sonKare < ARA_KARE_MS) return
+      sonKare = now
+      /* readyState < 2: henüz tek kare bile çözülmemiş, çizilecek şey yok. */
+      if (v.readyState < 2) return
+      const kaynak = sourceSize(v)
+      if (!kaynak) return
+      const ayar = ayarRef.current
+      const tw = Math.max(1, Math.min(Math.ceil(ayar.gw) + 1, kaynak.w))
+      const th = Math.max(1, Math.min(Math.ceil(ayar.gh) + 1, kaynak.h))
+      if (c.width !== tw || c.height !== th) {
+        c.width = tw
+        c.height = th
+      }
+      ctx.filter = ayar.lit ? LED_LIT_FILTER : 'none'
+      ctx.drawImage(v, 0, 0, tw, th)
+    }
+    raf = requestAnimationFrame(ciz)
+
     return () => {
-      clearInterval(sayac)
-      v.removeEventListener('loadeddata', oynat)
-      v.removeEventListener('pause', oynat)
-      document.removeEventListener('visibilitychange', oynat)
+      cancelAnimationFrame(raf)
+      paylasilanVideoyuBirak(src)
     }
   }, [src])
 
   return (
-    <video
-      ref={videoRef}
-      src={src}
-      autoPlay
-      loop
-      muted
-      playsInline
+    <canvas
+      ref={tuvalRef}
       style={{
         position: 'absolute',
         /*
@@ -185,17 +216,15 @@ export function VideoLayer({ src, gw, gh, left, top, lit, senkron = false }) {
          * boşluk kalıp panelin siyah zemini ince bir şerit olarak sızıyordu
          * (görsel içerikte de aynı sebep vardı — bkz. bgFor).
          */
-        /* Görselde olduğu gibi bir piksel büyük: alt/sağ kenarda şerit kalmasın. */
         width: Math.ceil(gw) + 1,
         height: Math.ceil(gh) + 1,
         /*
-         * maxWidth/maxHeight SIFIRLANMALI. Tailwind'in preflight'ı
-         * `video { max-width: 100% }` uyguluyor ve videoyu kapsayıcısına
-         * kırpıyordu: burada video KASITLI olarak kapsayıcıdan büyük çizilip
-         * negatif konumla diliminden gösteriliyor.
+         * maxWidth/maxHeight SIFIRLANMALI. Tailwind'in preflight'ı gömülü
+         * öğeleri kapsayıcısına kırpıyor; burada içerik KASITLI olarak
+         * kapsayıcıdan büyük çizilip negatif konumla diliminden gösteriliyor.
          *
          * Belirtisi şuydu: L tipinde sol kanat videoyu tam gösteriyor, sağ
-         * kanat simsiyah kalıyordu. Video sol kanadın genişliğine sıkışınca
+         * kanat simsiyah kalıyordu. İçerik sol kanadın genişliğine sıkışınca
          * sağ kanadın left:-leftW konumu onu tamamen görüş alanının dışına
          * itiyordu. Aynı kırpma çoklu ekranda tek videonun bölünmesini de
          * bozuyordu.
@@ -204,9 +233,6 @@ export function VideoLayer({ src, gw, gh, left, top, lit, senkron = false }) {
         maxHeight: 'none',
         left: -left,
         top: -top,
-        /* Yüzeyi tam dolduruyor: kırpma da siyah bant da yok. */
-        objectFit: 'fill',
-        filter: lit ? LED_LIT_FILTER : undefined,
         pointerEvents: 'none',
       }}
     />
@@ -438,7 +464,7 @@ export function Screen({ wPx, hPx, cols, rows, type, resolution, model, content,
           >
             {/* spanW verilmişse içerik paylaşılıyor demektir: senkron gerekiyor. */}
       {videoSrc && (
-        <VideoLayer src={videoSrc} gw={gw} gh={gh} left={offsetX} top={offsetY} lit={isLit} senkron={!!spanW} />
+        <VideoLayer src={videoSrc} gw={gw} gh={gh} left={offsetX} top={offsetY} lit={isLit} />
       )}
             {leftDots && <LedDotsCanvas wPx={leftW} hPx={hPx} dotW={leftDots.dotW} dotH={leftDots.dotH} />}
             {/*
@@ -651,7 +677,7 @@ export function Screen({ wPx, hPx, cols, rows, type, resolution, model, content,
 
       {/* spanW verilmişse içerik paylaşılıyor demektir: senkron gerekiyor. */}
       {videoSrc && (
-        <VideoLayer src={videoSrc} gw={gw} gh={gh} left={offsetX} top={offsetY} lit={isLit} senkron={!!spanW} />
+        <VideoLayer src={videoSrc} gw={gw} gh={gh} left={offsetX} top={offsetY} lit={isLit} />
       )}
 
       {/* LED diyot dokusu — YALNIZCA panel kapalıyken (yayın yokken).
@@ -2048,7 +2074,6 @@ export default function WallPreview({
                         left={dilim ? totalWpx * dilim.sx : 0}
                         top={dilim ? maxHpx * dilim.sy : 0}
                         lit={spanLit}
-                        senkron={!!dilim}
                       />
                     )}
                   </div>

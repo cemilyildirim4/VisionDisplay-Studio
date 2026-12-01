@@ -56,73 +56,6 @@ export function isDrawable(el) {
   return el.complete && el.naturalWidth > 0
 }
 
-/*
- * BÖLÜNMÜŞ VİDEOLARIN SENKRONU.
- *
- * Aynı videoyu paylaşan ekranların her biri kendi <video> öğesini çalıştırıyor
- * (tek bir öğeyi birden çok yerde göstermenin yolu yok). Ayrı öğeler aynı anda
- * başlasalar bile birbirinden kayıyor: her biri kendi çözme hızında ilerliyor,
- * sekme arka plana düşünce duruyor, döngü başına da farklı anda sarıyor.
- * Birkaç saniye içinde yan yana iki ekran videonun iki ayrı yerini gösteriyor.
- *
- * ÇÖZÜM: aynı kaynağı paylaşanlar bir deftere yazılıyor, saniyede bir
- * BİRİNCİSİNE bakılıyor ve ondan belirgin biçimde ayrılan geri alınıyor.
- * Eşik 0,25 saniye: gözle yakalanmayacak kadar küçük, sürekli ileri geri
- * atlamaya yol açmayacak kadar büyük.
- *
- * Tek bir zamanlayıcı var; defter boşalınca o da duruyor.
- */
-const senkronDefteri = new Map() // kaynak → Set<video öğesi>
-let senkronSayaci = null
-
-function senkronEsitle() {
-  for (const kume of senkronDefteri.values()) {
-    if (kume.size < 2) continue
-    /* readyState < 2 olan henüz tek kare bile çözmemiş; zamanı anlamsız. */
-    const liste = [...kume].filter((v) => v.readyState >= 2 && v.duration > 0)
-    if (liste.length < 2) continue
-    const lider = liste[0]
-    for (let i = 1; i < liste.length; i++) {
-      const v = liste[i]
-      const fark = Math.abs(v.currentTime - lider.currentTime)
-      /* Döngü sarması: 9,9 s ile 0,1 s arasındaki gerçek fark 0,2 s. */
-      const gercek = Math.min(fark, Math.abs(lider.duration - fark))
-      if (gercek > 0.25) {
-        try {
-          v.currentTime = lider.currentTime
-        } catch {
-          /* Henüz aranabilir değilse bir sonraki turda düzelir. */
-        }
-      }
-    }
-  }
-}
-
-/**
- * Öğeyi senkron defterine yazar; bırakma işlevini döndürür.
- * Aynı kaynağı tek bir ekran kullanıyorsa hiçbir şey yapılmaz (eşitlenecek
- * kimse yok), ama kayıt yine de tutulur: ikinci ekran eklendiğinde ikisi
- * birden eşitlenmeye başlasın.
- */
-export function senkronaKatil(kaynak, el) {
-  if (!kaynak || !el) return () => {}
-  let kume = senkronDefteri.get(kaynak)
-  if (!kume) {
-    kume = new Set()
-    senkronDefteri.set(kaynak, kume)
-  }
-  kume.add(el)
-  if (!senkronSayaci) senkronSayaci = setInterval(senkronEsitle, 1000)
-  return () => {
-    kume.delete(el)
-    if (kume.size === 0) senkronDefteri.delete(kaynak)
-    if (senkronDefteri.size === 0 && senkronSayaci) {
-      clearInterval(senkronSayaci)
-      senkronSayaci = null
-    }
-  }
-}
-
 /**
  * Verilen kaynak için oynatılmaya hazır bir <video> öğesi üretir.
  * DOM'a eklenmez — tuvale çizmek için kullanılır.
@@ -151,4 +84,52 @@ export function createVideoElement(src) {
    */
   v.addEventListener('pause', () => { v.play().catch(() => {}) })
   return v
+}
+
+/*
+ * ═══════════════════════════════════════════════════════════════════════
+ * AYNI VİDEO = TEK KOD ÇÖZÜCÜ.
+ *
+ * Her ekran kendi <video> öğesini kuruyordu. Üç ekranlı bir tasarımda
+ * tarayıcı aynı dosyayı ÜÇ KEZ çözüyor; kavisli ekran ve 3B görünüm de
+ * eklenince sayı daha da artıyordu. Tarayıcıların aynı anda çalıştırabildiği
+ * kod çözücü sayısı sınırlı ve her biri kendi başına pahalı: tasarım
+ * takılıyor, ekranlar birbirinden kayıyor, bazıları hiç başlamıyordu.
+ * ("Tasarım videosu kasıyor" şikâyeti buydu.)
+ *
+ * Artık kaynak başına TEK öğe var, kaç ekran kullanırsa kullansın. Öğeyi
+ * alanlar sayılıyor; sonuncusu bırakınca öğe kapatılıp bellek veriliyor.
+ *
+ * SENKRON KENDİLİĞİNDEN ÇÖZÜLDÜ. Eskiden ayrı öğeler zamanla birbirinden
+ * kayıyordu ve saniyede bir eşitleyen bir defter vardı (senkronaKatil).
+ * Tek öğeden okuyan bütün ekranlar aynı kareyi gösteriyor; defter de,
+ * zamanlayıcısı da gereksiz kaldığı için kaldırıldı.
+ * ═══════════════════════════════════════════════════════════════════════
+ */
+const paylasilanlar = new Map() // kaynak → { el, sayac }
+
+/** Kaynağın paylaşılan öğesi. Her çağrı bir "bırakma" borcu doğurur. */
+export function paylasilanVideo(src) {
+  if (!src) return null
+  const kayit = paylasilanlar.get(src)
+  if (kayit) {
+    kayit.sayac++
+    return kayit.el
+  }
+  const el = createVideoElement(src)
+  paylasilanlar.set(src, { el, sayac: 1 })
+  return el
+}
+
+/** Paylaşılan öğeyi bırakır; kimse kalmadıysa kod çözücü kapanıyor. */
+export function paylasilanVideoyuBirak(src) {
+  const kayit = paylasilanlar.get(src)
+  if (!kayit) return
+  kayit.sayac--
+  if (kayit.sayac > 0) return
+  paylasilanlar.delete(src)
+  const el = kayit.el
+  el.pause()
+  el.removeAttribute('src')
+  el.load() /* indirmeyi durdur, belleği bırak */
 }
