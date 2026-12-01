@@ -128,6 +128,17 @@ function SihirbazKart({
   yerSigdirNot = '',
   /* Ölçü kendi düzleminden değil düz hesaptan geldiyse dolu gelir. */
   yerOlcuUyarisi = '',
+  /* Duvarın kendi ölçüsünü girme — referansın yetmediği yüzeyler için. */
+  duvarKipi = false,
+  duvarKoseSayisi = 0,
+  duvarEn = '',
+  duvarBoy = '',
+  duvarSayisi = 0,
+  onDuvarEn,
+  onDuvarBoy,
+  onDuvarBasla,
+  onDuvarVazgec,
+  onDuvarKaydet,
   yerSigdirHazir = false,
   /* Kenarlardan köşe bulma — yerleştirme adımının kendi alt kipi. */
   yerKenarKipi = false,
@@ -1022,6 +1033,90 @@ function SihirbazKart({
                             </p>
                           )}
                         </>
+                      )}
+
+                      {/*
+                        ───────────────────────────────────────────────────
+                        DUVARIN KENDİ ÖLÇÜSÜ.
+
+                        Referans tek bir yüzeyin ölçeğini veriyor:
+                        fotoğrafta 1 metre her yerde aynı pikseli etmiyor.
+                        Başka bir duvardaki alan o referanstan ölçülemez.
+
+                        Kullanıcı o duvarın dört köşesini işaretleyip
+                        gerçek en ve boyunu yazınca duvar kendi ölçeğini
+                        kazanıyor; içindeki her alan kesin ölçülüyor.
+
+                        Zorunlu değil — girilmezse ölçü yaklaşık kalıyor
+                        ve yukarıdaki turuncu satır bunu söylüyor.
+                        ───────────────────────────────────────────────────
+                      */}
+                      {duvarKipi ? (
+                        <div className="mt-2 rounded-lg border border-brand bg-brand-tint p-2">
+                          <p className={kucuk}>
+                            {t('dolcu.koseTikla')}
+                            {' · '}
+                            {t('dolcu.kose').replace('{0}', String(duvarKoseSayisi))}
+                          </p>
+                          {duvarKoseSayisi === 4 && (
+                            <div className="mt-2 flex items-center gap-2">
+                              <label className="flex min-w-0 flex-1 flex-col gap-0.5 text-[12px] text-neutral-600 dark:text-neutral-300">
+                                {t('dolcu.en')}
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.1"
+                                  inputMode="decimal"
+                                  value={duvarEn}
+                                  onChange={(e) => onDuvarEn && onDuvarEn(e.target.value)}
+                                  className="w-full min-w-0 rounded border border-neutral-300 px-1.5 py-1 text-[13px] tabular-nums dark:border-[#39414f] dark:bg-[#141922]"
+                                />
+                              </label>
+                              <label className="flex min-w-0 flex-1 flex-col gap-0.5 text-[12px] text-neutral-600 dark:text-neutral-300">
+                                {t('dolcu.boy')}
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.1"
+                                  inputMode="decimal"
+                                  value={duvarBoy}
+                                  onChange={(e) => onDuvarBoy && onDuvarBoy(e.target.value)}
+                                  className="w-full min-w-0 rounded border border-neutral-300 px-1.5 py-1 text-[13px] tabular-nums dark:border-[#39414f] dark:bg-[#141922]"
+                                />
+                              </label>
+                            </div>
+                          )}
+                          <div className="mt-2 flex items-center gap-1.5">
+                            <button type="button" onClick={onDuvarVazgec} className={yan}>
+                              {t('sih.vazgec')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={onDuvarKaydet}
+                              disabled={!onDuvarKaydet}
+                              className={ana + ' disabled:opacity-40'}
+                            >
+                              {t('dolcu.kaydet')}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        onDuvarBasla && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={onDuvarBasla}
+                              className="mt-2 w-full rounded-lg border border-dashed border-neutral-300 px-3 py-2 text-[13px] font-medium text-neutral-600 transition-colors hover:border-brand hover:text-brand dark:border-[#39414f] dark:text-neutral-300"
+                            >
+                              {t('dolcu.gir')}
+                            </button>
+                            <p className="mt-1 mb-0 text-[11.5px] leading-snug text-neutral-500 dark:text-neutral-400">
+                              {duvarSayisi > 0
+                                ? t('dolcu.kayitli').replace('{0}', String(duvarSayisi))
+                                : t('dolcu.aciklama')}
+                            </p>
+                          </>
+                        )
                       )}
 
                       {/*

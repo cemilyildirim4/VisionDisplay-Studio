@@ -855,6 +855,22 @@ const dict = {
   'yer.yerlesti': { tr: 'yerleşti', en: 'placed', ar: 'تم الوضع' },
   'yer.duzenleKisa': { tr: 'Düzenle', en: 'Adjust', ar: 'عدّل' },
   'yer.sigdirildi': { tr: 'alana sığdırıldı', en: 'fitted to the area', ar: 'ملائمة للمنطقة' },
+  'dolcu.gir': { tr: 'Bu duvarın ölçüsünü gir', en: 'Enter this wall’s size', ar: 'أدخل مقاس هذا الجدار' },
+  'dolcu.koseTikla': { tr: 'Duvarın dört köşesine tıklayın.', en: 'Click the four corners of the wall.', ar: 'انقر زوايا الجدار الأربع.' },
+  'dolcu.kose': { tr: '{0} / 4 köşe', en: '{0} / 4 corners', ar: '{0} / ٤ زوايا' },
+  'dolcu.en': { tr: 'Genişlik (m)', en: 'Width (m)', ar: 'العرض (م)' },
+  'dolcu.boy': { tr: 'Yükseklik (m)', en: 'Height (m)', ar: 'الارتفاع (م)' },
+  'dolcu.kaydet': { tr: 'Duvarı kaydet', en: 'Save the wall', ar: 'احفظ الجدار' },
+  'dolcu.aciklama': {
+    tr: 'Referans tek bir duvarda geçerli. Başka bir duvara ekran koyacaksan o duvarın ölçüsünü de gir.',
+    en: 'The reference only applies to one wall. If a screen goes on another wall, enter that wall’s size too.',
+    ar: 'المرجع صالح لجدار واحد فقط. إذا كانت الشاشة على جدار آخر، فأدخل مقاس ذلك الجدار أيضًا.',
+  },
+  'dolcu.kayitli': {
+    tr: '{0} duvarın ölçüsü girildi; o duvarlardaki alanlar kesin ölçülüyor.',
+    en: '{0} wall(s) measured; areas on those walls are measured exactly.',
+    ar: 'تم قياس {0} جدار؛ تُقاس المناطق على تلك الجدران بدقة.',
+  },
   'yer.yaklasikOlcu': {
     tr: 'Bu alan referansın ölçüldüğü yüzeyde görünmüyor; buradaki ölçü yaklaşık.',
     en: 'This area does not appear to be on the surface the reference was measured on; the size here is approximate.',

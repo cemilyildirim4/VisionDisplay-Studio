@@ -1077,14 +1077,12 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    */
   const [refNokta, setRefNokta] = useState([])
   /*
-   * DUVAR DİBİ İŞARETLEME.
+   * DUVAR DİBİ İŞARETLEME KALKTI.
    *
-   * Noktalar oran olarak (fotoğrafın 0..1'i) tutuluyor — referans
-   * noktalarıyla aynı kural: pencere boyu değişince ya da sahneye
-   * yakınlaşınca işaretler fotoğrafın üstünde durdukları yerde kalıyor.
+   * İki durum (duvarKipi, duvarNokta) tanımlıydı ama hiçbir yerde
+   * okunmuyordu — kaldırılmış bir akıştan kalma. Duvarın kendi ÖLÇÜSÜNÜ
+   * girme kipiyle (duvarOlcuKipi) adı da çakışıyordu. Silindi.
    */
-  const [duvarKipi, setDuvarKipi] = useState(false)
-  const [duvarNokta, setDuvarNokta] = useState([])
   /*
    * YERLEŞİM DUVAR DİPLERİNDEN Mİ KURULDU.
    *
@@ -1139,6 +1137,32 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    */
   const [yer3d, setYer3d] = useState(null)
   const [yerNokta, setYerNokta] = useState([])
+  /*
+   * ═══════════════════════════════════════════════════════════════════
+   * ÖLÇÜSÜ GİRİLMİŞ DUVARLAR.
+   *
+   * Referans TEK bir yüzeyin ölçeğini veriyor: fotoğrafta 1 metre her
+   * yerde aynı pikseli etmiyor, uzaktaki küçük yakındaki büyük görünüyor
+   * ve yana dönük bir duvarda ölçek bir uçtan öbürüne sürekli değişiyor.
+   * Bu yüzden arka duvarda alınan referans yan duvarı ölçemiyor
+   * (bkz. alanOlcu.js → referans düzlem denetimi).
+   *
+   * Çözüm: kullanıcı o duvarın dört köşesini işaretleyip GERÇEK en ve
+   * boyunu yazıyor. Dört köşe ile iki sayı, o duvarın kendi perspektifini
+   * tam olarak kuruyor (bkz. homografi.js → duvarDunyasi); duvarın
+   * içindeki her nokta artık metreye birebir çevrilebiliyor. Referansa,
+   * odak uzunluğuna, kaçış noktasına hiç gerek kalmıyor.
+   *
+   * Köşeler ORAN olarak saklanıyor (fotoğrafın 0-1 koordinatı): tuval
+   * piksel olarak saklansa yakınlaştırma ya da pencere boyu değişince
+   * duvar kayardı.
+   * ═══════════════════════════════════════════════════════════════════
+   */
+  const [duvarlar, setDuvarlar] = useState([])
+  const [duvarOlcuKipi, setDuvarOlcuKipi] = useState(false)
+  const [duvarOlcuNokta, setDuvarOlcuNokta] = useState([])
+  const [duvarEnGiris, setDuvarEnGiris] = useState('')
+  const [duvarBoyGiris, setDuvarBoyGiris] = useState('')
   /* Hangi ekranlar yerleşti — yerleşmemişin rozeti çizilmiyor. */
   const [yerlesmisIdler, setYerlesmisIdler] = useState([])
   /*
@@ -2100,6 +2124,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
        * tek fark burada fotoğrafın kendisinin de değişmesi.
        */
       /* Referansın kendisi */
+      /* Duvar ölçüleri de fotoğrafa ait: fotoğraf gidince onlar da gidiyor. */
+      setDuvarlar([])
       setRefNokta([])
       setRefUzunlukCm('')
       setRefBoyCm('')
@@ -2146,8 +2172,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       /* Tasarımın fotoğraftaki yeri ve bakış açısı da eski fotoğrafa aitti. */
       setYer3d(null)
       /* Duvar dibi noktaları da bu fotoğrafa aitti. */
-      setDuvarKipi(false)
-      setDuvarNokta([])
+      setDuvarOlcuKipi(false)
+      setDuvarOlcuNokta([])
       setElleYerlesti(false)
       setAlanKipi(false)
       setAlanNokta([])
@@ -2574,6 +2600,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     setIsaretKay({ x: 0, y: 0 })
 
     /* 2) Referans ve ölçek */
+    /* Duvar ölçüleri de fotoğrafa ait: fotoğraf gidince onlar da gidiyor. */
+    setDuvarlar([])
     setRefNokta([])
     setRefUzunlukCm('')
     setRefBoyCm('')
@@ -2586,8 +2614,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
 
     /* 3) İşaretlenen alan */
     /* Duvar dibi kipi açık kalırsa referans tıklamaları ona gider. */
-    setDuvarKipi(false)
-    setDuvarNokta([])
+    setDuvarOlcuKipi(false)
+    setDuvarOlcuNokta([])
     setElleYerlesti(false)
     setAlanKipi(false)
     setAlanNokta([])
@@ -2614,8 +2642,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     setCizimDuzeltme({ x: 0, y: 0 })
 
     /* Duvar dibi işaretlemesi */
-    setDuvarKipi(false)
-    setDuvarNokta([])
+    setDuvarOlcuKipi(false)
+    setDuvarOlcuNokta([])
     setElleYerlesti(false)
 
     /* 5) L köşesi */
@@ -7367,8 +7395,55 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * Yüzey neredeyse karşıdan görünüyorsa perspektif çözümü yok; orada
    * piksel oranı yeterli (ölçek referanstan: alanOlcegiPxM).
    */
+  /* Nokta dörtgenin içinde mi: dört kenarın da aynı yanında mı. */
+  const noktaDortgende = (p, k) => {
+    let arti = false
+    let eksi = false
+    for (let i = 0; i < 4; i++) {
+      const a = k[i]
+      const b = k[(i + 1) % 4]
+      const c = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
+      if (c > 1e-6) arti = true
+      if (c < -1e-6) eksi = true
+      if (arti && eksi) return false
+    }
+    return true
+  }
+
+  /*
+   * ÖLÇÜSÜ GİRİLMİŞ DUVARDAN ÖLÇÜ — en kesin yol.
+   *
+   * Dörtgenin dört köşesi de bir duvarın içindeyse o duvarın kendi
+   * dönüşümüyle metreye çevriliyor. Referans devreye hiç girmiyor:
+   * ölçek duvarın kendi en/boyundan geliyor, yani o duvar için kesin.
+   *
+   * Birden çok duvar varsa SON girilen kazanıyor (listenin sonundan
+   * geriye bakılıyor): kullanıcı bir duvarı yeniden ölçtüyse kastettiği
+   * yeni ölçüdür.
+   */
+  const duvardanOlcuCm = (koseler) => {
+    for (let i = duvarlar.length - 1; i >= 0; i--) {
+      const d = duvarlar[i]
+      if (!Array.isArray(d?.kose) || d.kose.length !== 4) continue
+      const k = d.kose.map(oranTuvale)
+      if (!koseler.every((p) => noktaDortgende(p, k))) continue
+      const dunya = duvarDunyasi(k, d.enM, d.boyM)
+      if (!dunya) continue
+      const m = koseler.map((p) => dunya.geri(p.x, p.y))
+      if (m.some((q) => !q)) continue
+      const uz = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+      const enM = (uz(m[0], m[1]) + uz(m[3], m[2])) / 2
+      const boyM = (uz(m[0], m[3]) + uz(m[1], m[2])) / 2
+      if (enM > 0 && boyM > 0) return { enCm: enM * 100, boyCm: boyM * 100 }
+    }
+    return null
+  }
+
   const dortgenOlcusuCm = (koseler) => {
     if (!Array.isArray(koseler) || koseler.length !== 4) return null
+    /* Ölçüsü girilmiş bir duvarın içindeyse orası kesin; referansa gerek yok. */
+    const duvardan = duvardanOlcuCm(koseler)
+    if (duvardan) return duvardan
     const cm = Number(String(refUzunlukCm).replace(',', '.'))
     if (refNokta.length === 2 && cm > 0) {
       const a = oranTuvale(refNokta[0])
@@ -8234,6 +8309,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    */
   const sihirbaziBaslat = () => {
     /* 1) Referans */
+    /* Duvar ölçüleri de fotoğrafa ait: fotoğraf gidince onlar da gidiyor. */
+    setDuvarlar([])
     setRefNokta([])
     setRefUzunlukCm('')
     setRefBoyCm('')
@@ -8269,8 +8346,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     setAktifEkranId(null)
     setAktifSira(1)
     /* Duvar dibi kipi açık kalırsa referans tıklamaları ona gider. */
-    setDuvarKipi(false)
-    setDuvarNokta([])
+    setDuvarOlcuKipi(false)
+    setDuvarOlcuNokta([])
     setElleYerlesti(false)
     setAlanKipi(false)
     setAlanNokta([])
@@ -10461,6 +10538,40 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * işaretlendikçe yazılar da anında değişsin.
    */
   const yerAktifOzet = yerEkran ? ekranOzetleri.find((x) => x.id === yerEkran.id) : null
+  /*
+   * ───────────────────────────────────────────────────────────────────
+   * DUVAR ÖLÇÜSÜ GİRME — başlat, vazgeç, kaydet.
+   *
+   * Köşeler saat yönünde sol üstten sıralanıyor (koseSirala): duvarın
+   * dönüşümü dört köşeyi (0,0)-(en,0)-(en,boy)-(0,boy) dikdörtgenine
+   * eşliyor, sıra bozuksa duvar ters ya da çapraz kurulur.
+   *
+   * Oran olarak saklanıyor; yakınlaştırma duvarı kaydırmasın.
+   * ───────────────────────────────────────────────────────────────────
+   */
+  const metreOku = (v) => Number(String(v).replace(',', '.'))
+  const duvarOlcusuneBasla = () => {
+    setDuvarOlcuNokta([])
+    setDuvarEnGiris('')
+    setDuvarBoyGiris('')
+    setDuvarOlcuKipi(true)
+  }
+  const duvarOlcusunuBirak = () => {
+    setDuvarOlcuKipi(false)
+    setDuvarOlcuNokta([])
+  }
+  const duvarOlcusuHazir =
+    duvarOlcuNokta.length === 4 && metreOku(duvarEnGiris) > 0 && metreOku(duvarBoyGiris) > 0
+  const duvarOlcusunuKaydet = () => {
+    if (!duvarOlcusuHazir) return
+    const kose = koseSirala(duvarOlcuNokta).map(tuvalOrana)
+    setDuvarlar((l) => [
+      ...l,
+      { id: 'd' + Date.now(), kose, enM: metreOku(duvarEnGiris), boyM: metreOku(duvarBoyGiris) },
+    ])
+    duvarOlcusunuBirak()
+  }
+
   const yerSigdirma =
     yerEkran && yerNokta.length === 4 ? alanaSigdirmaHesabi(yerEkran, yerNokta) : null
 
@@ -12508,7 +12619,28 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             </div>
           )}
 
-          {yerAktif && !yerKenarKipi && fotoYer?.genislik > 0 && scene === 'ozel' && ozelSahne && (
+          {/*
+            DUVARIN DÖRT KÖŞESİ — yerleştirme işaretçisiyle aynı araç.
+            Aynı anda ikisi açık olamaz: kullanıcı duvarı işaretlerken
+            tıkladığı köşe ekranın köşesi sanılmamalı.
+          */}
+          {duvarOlcuKipi && fotoYer?.genislik > 0 && scene === 'ozel' && ozelSahne && (
+            <div style={{ position: 'absolute', inset: 0, zIndex: 19 }}>
+              <ReferansSecici
+                foto={isaretFoto}
+                olcek={isaretZoom}
+                onKaydir={isaretKaydir}
+                noktalar={duvarOlcuNokta}
+                onDegis={setDuvarOlcuNokta}
+                enCokNokta={4}
+                tuvalW={tuvalBoyut.w}
+                tuvalH={tuvalBoyut.h}
+                sinir={fotoSinir}
+              />
+            </div>
+          )}
+
+          {yerAktif && !yerKenarKipi && !duvarOlcuKipi && fotoYer?.genislik > 0 && scene === 'ozel' && ozelSahne && (
               <div style={{ position: 'absolute', inset: 0, zIndex: 18 }}>
                 <ReferansSecici
                   foto={isaretFoto}
@@ -14869,6 +15001,17 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                               verdiği karar kendi kararı değil.
                             */
                             yerOlcuUyarisi={yerNokta.length === 4 && yerSigdirma?.yaklasik ? t('yer.yaklasikOlcu') : ''}
+                            /* Duvar ölçüsü girme — yerleştirmenin yan kapısı. */
+                            duvarKipi={duvarOlcuKipi}
+                            duvarKoseSayisi={duvarOlcuNokta.length}
+                            duvarEn={duvarEnGiris}
+                            duvarBoy={duvarBoyGiris}
+                            duvarSayisi={duvarlar.length}
+                            onDuvarEn={setDuvarEnGiris}
+                            onDuvarBoy={setDuvarBoyGiris}
+                            onDuvarBasla={yerAktif && !yerKenarKipi ? duvarOlcusuneBasla : null}
+                            onDuvarVazgec={duvarOlcusunuBirak}
+                            onDuvarKaydet={duvarOlcusuHazir ? duvarOlcusunuKaydet : null}
                             yerSigdirNot={
                               yerNokta.length !== 4
                                 ? ''
