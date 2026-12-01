@@ -21,10 +21,15 @@
  * Perspektif tarayıcının kendi 3B dönüşümünden (preserve-3d): uzaklaşan
  * kenarlar kendiliğinden küçülüyor, derinlik sırası doğru çıkıyor.
  */
-import { useRef } from 'react'
+import { Fragment, useRef } from 'react'
 import { Screen } from './WallPreview.jsx'
 import Kup2D from './Kup2D.jsx'
 import { birlesimDilimleri } from './birlesimOlcu.js'
+
+/* Kasa: ışık alan yan yüzde açık, gölgede kalan arka yüzde koyu
+   (aynı değerler Birlesim2D'de de var — iki çizim aynı kabini anlatıyor). */
+const KASA_YAN = '#39414c'
+const KASA_ARKA = '#15181d'
 
 /* Dönen dilimler kıl payı bindiriliyor: aralarında boşluk görünmesin. */
 const BINDIRME = 0.6
@@ -139,6 +144,9 @@ export default function FotoYerlesim3D({
   const ortZ = dilimler.reduce((t, s) => t + s.mz * s.w, 0) / toplamDilimW
   const boyPx = enBuyukH
 
+  /* Kabinin gerçek derinliği, çizim pikseline çevrilmiş. */
+  const derinlikPx = model?.depthMm > 0 ? (model.depthMm / 1000) * pxPerM : 0
+
   /*
    * BAKIŞ UZAKLIĞI TASARIMIN BOYUNDAN (bkz. Kup2D → bakisUzakligi).
    * Sabit bir uzaklık küçük tasarımda doğal, büyüğünde aşırı kaçıyor.
@@ -248,9 +256,53 @@ export default function FotoYerlesim3D({
             /* Yay dilimi komşusunun altına kıl payı giriyor (bkz. BINDIRME). */
             const pay = s.dilim ? BINDIRME : 0
             const kutuW = s.w + pay * 2
+            /* Dilimin yerleşimi: kabin gövdesi de aynı yerden kuruluyor. */
+            const yerlesim = `translate3d(${s.mx - ortX}px, 0, ${-(s.mz - ortZ)}px) rotateY(${
+              (s.t * 180) / Math.PI
+            }deg)`
+            /*
+             * KABİNİN KALINLIĞI.
+             *
+             * Tasarım burada da kendi açısıyla duran düzlemlerden kuruluyordu:
+             * fotoğrafın üstünde çevrilince katlanmış bir kâğıt gibi duruyor,
+             * kabinin gövdesi görünmüyordu. Gövde modelin kendi depthMm
+             * alanından (aynı veri: bkz. Birlesim2D, KalinlikKatmani,
+             * Scene3D); kalınlığı girilmemiş modelde hiç çizilmiyor.
+             */
+            const govdeVar = derinlikPx >= 1
+            const yanYuz = (yon) => ({
+              position: 'absolute',
+              left: 0,
+              top: boyPx - p.h,
+              width: derinlikPx,
+              height: p.h,
+              marginLeft: -derinlikPx / 2,
+              background: KASA_YAN,
+              transform: `${yerlesim} translateX(${(yon * kutuW) / 2}px) translateZ(${
+                -derinlikPx / 2
+              }px) rotateY(90deg)`,
+            })
             return (
+              <Fragment key={(p.e.id ?? 'e') + '-' + i}>
+              {govdeVar && (
+                <>
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      top: boyPx - p.h,
+                      width: kutuW,
+                      height: p.h,
+                      marginLeft: -kutuW / 2,
+                      background: KASA_ARKA,
+                      transform: `${yerlesim} translateZ(${-derinlikPx}px)`,
+                    }}
+                  />
+                  <div style={yanYuz(-1)} />
+                  <div style={yanYuz(1)} />
+                </>
+              )}
               <div
-                key={(p.e.id ?? 'e') + '-' + i}
                 style={{
                   position: 'absolute',
                   left: 0,
@@ -259,9 +311,7 @@ export default function FotoYerlesim3D({
                   height: p.h,
                   marginLeft: -kutuW / 2,
                   overflow: s.dilim ? 'hidden' : undefined,
-                  transform: `translate3d(${s.mx - ortX}px, 0, ${-(s.mz - ortZ)}px) rotateY(${
-                    (s.t * 180) / Math.PI
-                  }deg)`,
+                  transform: yerlesim,
                 }}
               >
                 {/* Ekran TAM eninde çiziliyor; dilim kendi penceresini gösteriyor. */}
@@ -293,6 +343,7 @@ export default function FotoYerlesim3D({
                   />
                 </div>
               </div>
+              </Fragment>
             )
           })}
         </div>

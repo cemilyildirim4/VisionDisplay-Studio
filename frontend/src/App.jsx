@@ -5931,20 +5931,20 @@ function App({ theme, onToggleTheme: temaDegistir }) {
        */
       eklemler: Array.from({ length: Math.max(0, sirali.length - 1) }, (_, j) => ({
         /*
-         * YENİ EKLEM DÜZ DOĞUYOR.
+         * YENİ EKLEM 90° DOĞUYOR.
          *
          * Serbest açılı grupta yeni eklem grubun açısıyla doğuyordu: 1-2
          * eklemine 150° verilmiş bir tasarıma üçüncü ekran eklenince 2-3
          * eklemi de 150° geliyor, yeni ekran öncekinin arkasına katlanıp
          * neredeyse hiç görünmüyordu — ekranın eklenip eklenmediği belli
-         * olmuyordu. Yeni eklem artık DÜZ (180°) doğuyor: eklenen ekran
-         * yan yana, tam görünür hâlde geliyor; kullanıcı isterse onu da
-         * kendi açısına büküyor. Var olan eklemler hiç değişmiyor.
+         * olmuyordu. Yeni eklem artık grubun açısından BAĞIMSIZ ve köşe
+         * dönüyor (90°); var olan eklemler hiç değişmiyor, kullanıcı
+         * isterse yenisini de kendi açısına büküyor.
          */
         aci:
           (eski?.tip === sonTip ? eski?.eklemler?.[j]?.aci : undefined) ??
           (sonTip === 'acili' && eski?.tip === sonTip
-            ? 180
+            ? 90
             : eklemVarsayilanAcisi(sonTip, j, sirali.length, aci ?? 135)),
         /*
          * L, U ve küp KÖŞELİ doğuyor: köşesi yuvarlatılmış bir L artık
@@ -6080,15 +6080,20 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     const idler = ekranParcalari.map((x) => x.id)
     setGrupSecim(idler)
     /*
-     * AÇILI DOĞUYOR, 180° YANİ DÜZ DURUYOR.
+     * AÇILI DOĞUYOR, EKLEMLER 90°.
      *
      * Grup "düz" tipiyle kuruluyordu ve eklem açıları hiç görünmüyordu:
      * kullanıcı L ya da U istediğinde şekil düğmesine basmak zorundaydı.
      * Açılı tip her sayıda kurulabiliyor ve her eklemin açısı tek tek
-     * yazılabiliyor; 180° başladığı için görüntü düzle birebir aynı.
+     * yazılabiliyor.
+     *
+     * VARSAYILAN AÇI 180° DEĞİL 90°. Düz doğan bir birleşim tek bir geniş
+     * ekrandan ayırt edilemiyordu: birleşim diye bir şey olduğu, eklem
+     * açısının yazılabildiği ancak kutuya elle 90 yazınca anlaşılıyordu.
+     * Ekranlar köşe dönerek doğuyor; düz isteyen "Düz" düğmesine basıyor.
      */
     setGrupTipi('acili')
-    birlesimiKur('acili', idler, 180, lYonSecim)
+    birlesimiKur('acili', idler, 90, lYonSecim)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [grup, ekranParcalari.length])
 

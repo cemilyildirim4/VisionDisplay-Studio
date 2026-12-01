@@ -19,7 +19,7 @@
  * ÖLÇÜ GERÇEK. Her kolun eni kendi sütun sayısından, boyu kendi satır
  * sayısından; kollar birbirinden farklı olabilir.
  */
-import { useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { Screen } from './WallPreview.jsx'
 import { birlesimDilimleri } from './birlesimOlcu.js'
 
@@ -43,6 +43,29 @@ import { birlesimDilimleri } from './birlesimOlcu.js'
  */
 /* Dönen dilimler kıl payı bindiriliyor: aralarında boşluk görünmesin. */
 const BINDIRME = 0.6
+
+/*
+ * ═══════════════════════════════════════════════════════════════════════
+ * KABİNİN KALINLIĞI.
+ *
+ * Ekranlar burada kendi açılarıyla duran DÜZLEMLERDİ: köşe dönen bir
+ * birleşim katlanmış bir kâğıt gibi görünüyordu, kabinin gövdesi yoktu.
+ * Oysa LED kabin duvardan çıkan bir kutu; köşeden bakıldığında yan yüzü
+ * görünür ve derinliği asıl orada okunur.
+ *
+ * Her dilime bir gövde ekleniyor: arka yüz ve iki yan yüz. Derinlik uydurma
+ * değil, modelin kendi depthMm alanı — fotoğraf sahnesindeki gövde de aynı
+ * veriyi kullanıyor (bkz. KalinlikKatmani), 3B görünüm de (bkz. Scene3D →
+ * cabD). Kalınlığı girilmemiş modelde gövde hiç çizilmiyor: yanlış bir
+ * kalınlık göstermektense hiç göstermemek doğru.
+ *
+ * Yüzler dilimin KARDEŞİ, çocuğu değil: dilim kutusunda overflow:hidden var
+ * ve o, içindeki 3B dönüşümleri düzleştiriyor.
+ * ═══════════════════════════════════════════════════════════════════════
+ */
+/* Kasa: ışık alan yan yüzde açık, gölgede kalan arka yüzde koyu. */
+const KASA_YAN = '#39414c'
+const KASA_ARKA = '#15181d'
 
 /*
  * ÇİZİMİN GERÇEK SINIRI ÖLÇÜLEREK BULUNUYOR.
@@ -147,7 +170,18 @@ export default function Birlesim2D({
     const o = olcekRef.current || 1
     if (!(o > 0)) return
     const orijin = ic.getBoundingClientRect().left
-    const kutular = [...ic.children].map((c) => c.getBoundingClientRect())
+    /*
+     * YALNIZCA DİLİMLER ÖLÇÜLÜYOR.
+     *
+     * Aşağıdaki eşleme dilim sırasına birebir dayanıyor (bilgiRef). Kabin
+     * gövdesinin yüzleri de bu katmanın çocuğu olduğu için, hepsi sayılsaydı
+     * sayılar tutmaz ve ekran dörtgenleri hiç bildirilmezdi — ekran
+     * numaraları kaybolurdu. Gövde yüzleri data-govde, dilimler data-dilim
+     * ile işaretli.
+     */
+    const dilimOgeleri = [...ic.children].filter((c) => c.dataset && c.dataset.dilim === '1')
+    if (!dilimOgeleri.length) return
+    const kutular = dilimOgeleri.map((c) => c.getBoundingClientRect())
     const sol = (Math.min(...kutular.map((r) => r.left)) - orijin) / o
     const sag = (Math.max(...kutular.map((r) => r.right)) - orijin) / o
     if (!Number.isFinite(sol) || !Number.isFinite(sag) || sag <= sol) return
@@ -190,6 +224,9 @@ export default function Birlesim2D({
 
   if (!Array.isArray(ekranlar) || ekranlar.length < 2) return null
   if (ekranlar.some((e) => !Number.isFinite(e?.yon))) return null
+
+  /* Kabinin gerçek derinliği, çizim pikseline çevrilmiş. */
+  const derinlikPx = model?.depthMm > 0 ? (model.depthMm / 1000) * pxPerM : 0
 
   const parcalar = ekranlar.map((e) => ({
     e,
@@ -566,9 +603,53 @@ export default function Birlesim2D({
           const [nx, , nz] = cevir(Math.sin(d.t), 0, Math.cos(d.t))
           const [Xr, , Zr] = cevir(d.mx - ortX, 0, -(d.mz - ortZ))
           const arkaYuz = nx * -Xr + nz * (D - Zr) <= 0
+          /* Dilimin yerleşimi: gövde yüzleri de aynı yerden kuruluyor. */
+          const yerlesim = `translate3d(${d.mx - ortX}px, 0, ${-(d.mz - ortZ)}px) rotateY(${
+            (d.t * 180) / Math.PI
+          }deg)`
+          /* Gövde yalnızca gerçek derinlik varsa; bir pikselin altı görünmez. */
+          const govdeVar = derinlikPx >= 1
+          /*
+           * Yan yüz dilimin kenarına taşınıp derinliğin ortasına çekiliyor ve
+           * 90° çevrilerek yan düzleme yatıyor: z ekseninde 0 ile -derinlik
+           * arasını kaplıyor, yani kabinin yanı.
+           */
+          const yanYuz = (yon) => ({
+            position: 'absolute',
+            left: 0,
+            top: boyPx - p.h,
+            width: derinlikPx,
+            height: p.h,
+            marginLeft: -derinlikPx / 2,
+            background: KASA_YAN,
+            transform: `${yerlesim} translateX(${(yon * kutuW) / 2}px) translateZ(${
+              -derinlikPx / 2
+            }px) rotateY(90deg)`,
+          })
           return (
+            <Fragment key={(p.e.id ?? 'e') + '-' + i}>
+            {govdeVar && (
+              <>
+                {/* Arka yüz: ön yüzün derinlik kadar geriye itilmiş kopyası. */}
+                <div
+                  data-govde="1"
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    top: boyPx - p.h,
+                    width: kutuW,
+                    height: p.h,
+                    marginLeft: -(d.w / 2 + payL),
+                    background: KASA_ARKA,
+                    transform: `${yerlesim} translateZ(${-derinlikPx}px)`,
+                  }}
+                />
+                <div data-govde="1" style={yanYuz(-1)} />
+                <div data-govde="1" style={yanYuz(1)} />
+              </>
+            )}
             <div
-              key={(p.e.id ?? 'e') + '-' + i}
+              data-dilim="1"
               style={{
                 position: 'absolute',
                 left: 0,
@@ -686,6 +767,7 @@ export default function Birlesim2D({
                 />
               </div>
             </div>
+            </Fragment>
           )
         })}
       </div>
