@@ -5974,7 +5974,12 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    *
    * "Her ekran ayrı" seçiliyse ya da ekran grupta değilse eşitleme yok.
    */
-  const satirEsitRef = useRef({ imza: '' })
+  /*
+   * İmzanın yanında ELDEKİ EKRANIN kimliği de saklanıyor: satır farkının
+   * nereden geldiğini (kullanıcı mı yazdı, ekran mı değişti) ancak bu
+   * ayırt ediyor. Bkz. aşağıdaki "ekran seçmek ölçü değiştirmiyor".
+   */
+  const satirEsitRef = useRef({ imza: '', aktif: null })
   useEffect(() => {
     const hepsiUye = Array.isArray(grup?.uyeler) ? grup.uyeler : null
     /*
@@ -5985,7 +5990,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      */
     const uyeler = hepsiUye && grup.tip === 'kutu' ? hepsiUye.slice(0, 4) : hepsiUye
     if (!uyeler || uyeler.length < 2 || grup.tekGorsel === false) {
-      satirEsitRef.current = { imza: '' }
+      satirEsitRef.current = { imza: '', aktif: null }
       return
     }
     /* Paylaşım da imzada: 'Tek görsel'e dönmek yeni bir gruplama sayılıyor. */
@@ -6000,6 +6005,44 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     const aktifUye = uyeler.includes(aktifEkranId)
     /* Grup yeni kurulduysa en çok satır; sonrasında eldeki ekranın satırı. */
     const yeniGrup = satirEsitRef.current.imza !== imza
+    /*
+     * ───────────────────────────────────────────────────────────────────
+     * EKRAN SEÇMEK ÖLÇÜ DEĞİŞTİRMİYOR.
+     *
+     * Bu etki "eldeki ekranın satırı değişti" diye çalışıp öteki ekranları
+     * ona eşitliyor. Ama satır, kullanıcı yazdığında olduğu gibi BAŞKA BİR
+     * EKRANA GEÇİLDİĞİNDE de değişiyor: giden ekranın satırı 6, gelenin 12
+     * ise etki bunu "kullanıcı 12 yazdı" sanıp bütün ekranları 12'ye
+     * çıkarıyordu. Yani çizimdeki bir ekrana tıklamak — yalnızca onu
+     * seçmek için — bütün tasarımın ölçüsünü büyütüyordu.
+     *
+     * Eldeki ekranın kimliği de saklanıyor: kimlik değiştiyse ortada bir
+     * ölçü değişikliği yok, yalnızca seçim var. Eşitleme o turda
+     * çalışmıyor, imza ve kimlik not edilip çıkılıyor; kullanıcı sütun ya
+     * da satır yazdığında (kimlik aynı) eşitleme eskisi gibi işliyor.
+     *
+     * Grup YENİ kurulduysa eşitleme yine çalışıyor: orada hedef eldeki
+     * ekranın satırı değil, en çok satır (kimsenin tasarımı küçülmesin).
+     * ───────────────────────────────────────────────────────────────────
+     */
+    if (!yeniGrup && satirEsitRef.current.aktif !== aktifEkranId) {
+      satirEsitRef.current = { imza, aktif: aktifEkranId }
+      /*
+       * YÖN TERSİNE ÇEVRİLİYOR: tasarım ele alınan ekrana değil, ele
+       * alınan ekran TASARIMA uyuyor.
+       *
+       * Kayıttaki satır eskimiş olabilir — ekran sabitlendikten sonra
+       * grup başka bir satıra çekilmiş olabilir. O eski sayıyı ötekilere
+       * dağıtmak tasarımı büyütürdü. Çizimde hiçbir şey oynamıyor,
+       * yalnızca kartta yazan satır tasarımın gerçeğine geliyor.
+       */
+      const digerSatirlar = uyeler.filter((id) => id !== aktifEkranId).map((id) => oku(id).r)
+      if (digerSatirlar.length) {
+        const grupSatiri = Math.max(...digerSatirlar)
+        if (grupSatiri > 0 && rows !== grupSatiri) setRows(grupSatiri)
+      }
+      return
+    }
     const hedefSatir =
       yeniGrup || !aktifUye ? Math.max(...degerler.map((x) => x.r)) : Math.max(1, rows)
     const hedefSutun = !kutuKip
@@ -6007,7 +6050,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       : yeniGrup || !aktifUye
         ? Math.max(...degerler.map((x) => x.c))
         : Math.max(1, cols)
-    satirEsitRef.current = { imza }
+    satirEsitRef.current = { imza, aktif: aktifEkranId }
     setSabitEkranlar((l) => {
       let degisti = false
       const yeni = l.map((e) => {
