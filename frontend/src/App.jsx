@@ -11380,6 +11380,23 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   /* Mekân çizilmiyorsa (ya da fotoğraf henüz yoksa) çizim görünümündeyiz. */
   const cizimGorunumu = (sahneId) => sahneId === 'none' || (sahneId === 'ozel' && !ozelSahne)
 
+  /*
+   * HAZIR MEKÂNDA DURUŞ KİLİTLİ.
+   *
+   * Döndürme mekânda kapalı (bkz. onDonus), ama kapatmak yetmiyordu:
+   * tasarım ekranında fareyle çevrilen açı tek bir durumda tutuluyor
+   * (grupDonus) ve mekâna geçince o eğik duruş olduğu gibi taşınıyordu.
+   * Sonuç yine aynı: düz duran bir duvarın önünde yan yatmış bir ekran.
+   *
+   * Mekânda duruş yerleşim tipinin kendi bakışından geliyor
+   * (varsayilanYaw); kullanıcının tasarım ekranındaki açısı SİLİNMİYOR,
+   * yalnızca orada gösterilmiyor — çizime dönünce geri geliyor.
+   *
+   * "Kendi fotoğrafım" dışarıda: orada duruş kullanıcıya ait ve
+   * fotoğraftaki yerleştirmeden geliyor (bkz. FotoYerlesim3D).
+   */
+  const mekanDurusuKilitli = !cizimGorunumu(scene) && scene !== 'ozel'
+
   /* Sıfır olmasın diye mutlak alt sınır. */
   const widthMin = 0.1
   const heightMin = 0.1
@@ -11905,35 +11922,40 @@ function App({ theme, onToggleTheme: temaDegistir }) {
               rowsMax={rowsSinir}
               colsIpucu={duvarSinirli ? t('ekran.duvarDolu') : null}
               rowsIpucu={duvarSinirli ? t('ekran.duvarDolu') : null}
-              donus={grupDonus}
+              donus={mekanDurusuKilitli ? { yaw: varsayilanYaw, egim: 0 } : grupDonus}
               donusVarsayilan={{ yaw: varsayilanYaw, egim: 0 }}
               /* Duvarı aşan tasarımın çevresi çizimde kırmızı. */
               tasma={tasarimDuvardanBuyuk}
               /*
                * ───────────────────────────────────────────────────────────
-               * TASARIM MEKÂNLARDA SABİT — ELLE DÖNDÜRME YOK.
+               * ELLE DÖNDÜRME YALNIZCA TASARIM EKRANINDA.
                *
-               * Hazır mekânlarda (İç/Dış mekân, AVM, meydan, mekânsız)
-               * tasarım sürüklenerek çevrilip yatırılabiliyordu. İki sorun
-               * doğuruyordu: kullanıcı tasarımın üstüne basıp kaydırınca
-               * istemeden çeviriyor ve ölçüler eğik bir yüzeyden okunur hâle
-               * geliyordu; bir de dönen tasarım arka plandaki mekânın
-               * perspektifiyle tutmuyordu — duvar düz duruyor, ekran eğik.
+               * MEKÂNDA KAPALI. Hazır mekânlarda (Salon, Cephe, AVM,
+               * meydan) tasarım sürüklenerek çevrilip yatırılabiliyordu.
+               * İki sorun doğuruyordu: kullanıcı tasarımın üstüne basıp
+               * kaydırınca istemeden çeviriyor ve ölçüler eğik bir
+               * yüzeyden okunur hâle geliyordu; bir de dönen tasarım arka
+               * plandaki mekânın perspektifiyle tutmuyordu — duvar düz
+               * duruyor, ekran eğik. Mekândaki bakış açısı artık yerleşim
+               * tipinden geliyor (bkz. varsayilanYaw).
                *
-               * Mekândaki tasarım artık sabit: bakış açısı yerleşim tipinden
-               * geliyor (bkz. varsayilanYaw), kullanıcı elini sürmüyor.
+               * KENDİ FOTOĞRAFINDA da kapalı, ama başka sebeple: orada
+               * yer ve eğim kullanıcıya ait ve bunun KENDİ yolu var
+               * (sürükleyerek yerleştirme, bkz. FotoYerlesim3D). İki
+               * döndürme birbirine girmesin diye burası devre dışı.
                *
-               * Yalnızca KENDİ FOTOĞRAFINDA yeri ve eğimi kullanıcıya ait —
-               * orada arka plan kendi fotoğrafı ve tasarımı oraya oturtmanın
-               * başka yolu yok (bkz. FotoYerlesim3D). O yol zaten ayrı bir
-               * katmanda; burası orada da kapalıydı.
+               * TASARIM EKRANINDA AÇIK. Mekân seçilmemişken (Mekân yok,
+               * ya da fotoğrafı henüz gelmemiş "Kendi fotoğrafım") ortada
+               * perspektifiyle çakışacak bir arka plan yok; tasarımı
+               * çevirip yan/arka yüzüne bakmak oranın tek 3B yolu.
+               * Kısıtlama mekânlara aitti, buraya sızmıştı.
                *
                * null geçmek döndürmenin tamamını kaldırıyor: sürükleme,
                * çift tıklamayla sıfırlama ve "Yönü sıfırla" düğmesi
                * (bkz. WallPreview → donusBaslat, hepsi onDonus'a bakıyor).
                * ───────────────────────────────────────────────────────────
                */
-              onDonus={null}
+              onDonus={cizimGorunumu(scene) ? setGrupDonus : null}
               hideRegions={isVideoWall}
               /*
                * FOTOĞRAF GELENE KADAR NORMAL ÖNİZLEME.
