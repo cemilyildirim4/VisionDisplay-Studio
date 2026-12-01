@@ -39,8 +39,8 @@ import { kupOlculeri, kupCizimKutusu, KUP_CIZIM_PAYI } from './Kup2D.jsx'
 import ReferansSecici from './ReferansSecici.jsx'
 import OlcuSihirbazi from './OlcuSihirbazi.jsx'
 import KalinlikKatmani from './KalinlikKatmani.jsx'
-import { KIOSK_GRUPLARI, KIOSK_MODELLERI, kioskModeli } from './kioskModelleri.js'
-import { KioskSimge } from './KioskGovde.jsx'
+import { KIOSK_GRUPLARI, KIOSK_MODELLERI, kioskModeli, kioskEkranOlcusu, kioskOlcusu } from './kioskModelleri.js'
+import { KioskSimge, govdeSinirlari } from './KioskGovde.jsx'
 import Onay from './Onay.jsx'
 import LKoseEkran from './LKoseEkran.jsx'
 import EkEkranlar from './EkEkranlar.jsx'
@@ -1903,7 +1903,76 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     })
   }
 
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * MODEL SEÇME EKRANINDAN KİOSK SEÇİLDİ.
+   *
+   * Kabin seçmekten farkı: kiosk bitmiş bir ürün, kurulacak bir tasarımı
+   * yok. Burada yapılan iş, seçilen kiosku sahneye koymak ve ekranını
+   * kioskun KENDİ ölçüsüne getirmek.
+   *
+   * EKRAN ÖLÇÜSÜ GÖVDEDEN TÜRÜYOR. Tablodaki şekil ekranın birim karesine
+   * göre yazılı; gövdenin gerçek eni biliniyorsa ekranınki de biliniyor
+   * (bkz. kioskEkranOlcusu). O santimler, eldeki kabinin ölçüsüne bölünüp
+   * sütun/satıra çevriliyor: çizim kioskun gerçek oranında çıkıyor.
+   *
+   * MEKÂN GEREKİYORSA DEĞİŞTİRİLİYOR. Kiosk gövdesi yalnızca zemini belli
+   * sahnelerde çiziliyor (AVM, dış mekân, kendi fotoğrafın). Kullanıcı
+   * mekânsız bir görünümdeyken kiosk seçerse ekranda hiçbir şey
+   * değişmeyecekti; o durumda AVM koridoruna geçiliyor ki seçtiği ürünü
+   * görsün. Zaten kiosk çizilen bir mekândaysa mekânına dokunulmuyor.
+   * ═══════════════════════════════════════════════════════════════════════
+   */
+  const kioskSec = (kod) => {
+    const m = kioskModeli(kod)
+    if (!m) return
+    setKioskKod(m.kod)
+    setKioskVar(true)
+    /*
+     * KİOSKUN EKRANI DA BİR PANELDEN ÇİZİLİYOR.
+     *
+     * Uygulamanın bütün akışı "önce model seç"e bağlı: model yokken panel
+     * "Önce model seçin" diyor ve hiçbir şey çizilmiyor. Kiosk seçmek de
+     * bir ürün seçmek olduğu için akışın oradan devam etmesi gerekiyor.
+     *
+     * Kullanıcı daha önce bir model seçtiyse ona dokunulmuyor; seçmediyse
+     * listedeki ilk ürün alınıyor. Kiosk gövdesinin ölçüsü zaten kendi
+     * tablosundan geliyor, panel yalnızca ekranın dokusunu veriyor.
+     */
+    const kaynak = selectedModel || cabinets?.[0] || previewModel
+    if (!selectedModel && cabinets?.[0]) setSelectedModel(cabinets[0])
+    /*
+     * DUVAR KİOSKUN KENDİ ÖLÇÜSÜ OLUYOR.
+     *
+     * Duvar, mekândaki ölçeğin dayanağı: sahne tasarımı ona göre büyütüp
+     * küçültüyor. Kiosk duvara monte bir ekran değil, yerde duran bir
+     * ürün; kapladığı yer kendi dış ölçüsü kadar. Varsayılan 1 × 1 m
+     * duvarla bırakılınca hem mekândaki ölçek yanlış çıkıyor hem de
+     * "Tasarım duvardan büyük" uyarısı duruyordu.
+     */
+    const dis = kioskOlcusu(m)
+    if (dis?.enCm > 0 && dis?.boyCm > 0) {
+      setWidth(Number((dis.enCm / 100).toFixed(2)))
+      setHeight(Number((dis.boyCm / 100).toFixed(2)))
+    }
+    const olcu = kioskEkranOlcusu(m, govdeSinirlari(m))
+    const kw = (kaynak?.widthMm || 500) / 10
+    const kh = (kaynak?.heightMm || 500) / 10
+    if (olcu && kw > 0 && kh > 0) {
+      setOrientation('landscape')
+      /* Aşağı yuvarlanıyor: ekran gövdenin dışına taşmasın. */
+      setCols(Math.max(1, Math.min(EN_COK_KABIN_EKSEN, Math.floor(olcu.enCm / kw))))
+      setRows(Math.max(1, Math.min(EN_COK_KABIN_EKSEN, Math.round(olcu.boyCm / kh))))
+    }
+    if (!sahneBul(scene)?.kiosk && scene !== 'ozel') setScene('avm')
+  }
+
   const handleChoose = (model) => {
+    /* Kiosk sekmesinden gelen seçim: kabin değil, bitmiş ürün. */
+    if (model?.kioskKod) {
+      kioskSec(model.kioskKod)
+      return
+    }
     // Başka bir modele geçmek, tasarımı baştan kurmak demek: eldeki kareler
     // artık gösterilmeyen bir ürünün fotoğrafı. Aynı model yeniden seçilirse
     // kareler durur (yanlışlıkla aynı satıra tıklamak çalışmayı silmesin).

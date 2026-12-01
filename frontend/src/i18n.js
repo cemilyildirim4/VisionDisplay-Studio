@@ -1437,6 +1437,12 @@ const dict = {
   'scene.kiosk': { tr: 'Kiosk gövdesi', en: 'Kiosk body', ar: 'هيكل الكشك' },
   'scene.kioskOn': { tr: 'Olsun', en: 'Yes', ar: 'نعم' },
   'scene.kioskOff': { tr: 'Olmasın', en: 'No', ar: 'لا' },
+  'msm.tabKiosk': { tr: 'Kiosk', en: 'Kiosk', ar: 'كشك' },
+  'msm.kioskOlcuNotu': {
+    tr: 'Ölçüler piyasadaki benzer ürünlerden derlendi; katalog föyü gelince kesinleşecek.',
+    en: 'Sizes are compiled from comparable products on the market; they will be finalised when the catalogue sheet arrives.',
+    ar: 'تم تجميع المقاسات من منتجات مماثلة في السوق وسيتم تأكيدها عند وصول كتيب الكتالوج.',
+  },
   'kiosk.model': { tr: 'Kiosk modeli', en: 'Kiosk model', ar: 'طراز الكشك' },
   'kiosk.grupTotem': { tr: 'Totem', en: 'Totem', ar: 'توتم' },
   'kiosk.grupSelf': { tr: 'Self-servis', en: 'Self-service', ar: 'خدمة ذاتية' },

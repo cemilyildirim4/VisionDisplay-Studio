@@ -322,6 +322,54 @@ export const KIOSK_MODELLERI = [
  */
 const GRUP_DERINLIK = { totem: 0.34, self: 0.62, duvar: 0.18, pult: 0.72 }
 
+/*
+ * ═══════════════════════════════════════════════════════════════════════
+ * GÖVDENİN GERÇEK ÖLÇÜSÜ (cm).
+ *
+ * Tablodaki şekil ekrana ORANLI yazılı; bu oranlar gövdenin biçimini
+ * veriyor ama kaç santim olduğunu söylemiyordu. Kiosk bir mekânda gerçek
+ * boyuyla durması gereken bir ürün: ölçü olmadan fotoğrafın yanında ne
+ * kadar büyük görüneceği bilinemiyordu.
+ *
+ * NEREDEN GELDİ. Katalogda santim yok. Buradaki sayılar piyasadaki dijital
+ * totem ve kiosk ürünlerinin ölçülerinden derlendi: 43 inç totemler
+ * 60 × 185 cm, 55 inçler 72 × 190 cm civarında; derinlik ince duvar
+ * tipinde 10-15 cm, içinde bilgisayar olan ayaklı kasada 25-45 cm.
+ *
+ * YANİ BUNLAR GEÇİCİ. Masaüstü Bilişim'in kendi föyü geldiğinde her kayda
+ * kendi olcu alanı yazılacak; buradaki grup varsayılanı yalnızca
+ * yazılmamış kayıtlar için. Şekil değişmiyor, yalnızca sayı gerçekleşiyor.
+ * ═══════════════════════════════════════════════════════════════════════
+ */
+const GRUP_OLCU = {
+  totem: { enCm: 60, boyCm: 185, derinlikCm: 12 },
+  self: { enCm: 55, boyCm: 190, derinlikCm: 25 },
+  duvar: { enCm: 55, boyCm: 95, derinlikCm: 15 },
+  pult: { enCm: 45, boyCm: 110, derinlikCm: 45 },
+}
+
+/** Gövdenin dış ölçüsü (cm). Kayıtta yoksa grubun varsayılanı. */
+export const kioskOlcusu = (m) => m?.olcu || GRUP_OLCU[m?.grup] || GRUP_OLCU.totem
+
+/**
+ * EKRANIN GERÇEK ÖLÇÜSÜ (cm) — gövdenin ölçüsünden türüyor.
+ *
+ * Tablodaki her şey ekranın birim karesine göre yazılı; gövde o karenin
+ * kaç katıysa, ekran da gövdenin o kadarda biri. Böylece tek bir gerçek
+ * ölçüden (gövdenin eni ve boyu) ekranın ölçüsü kendiliğinden çıkıyor ve
+ * ikisi birbiriyle tutarlı kalıyor.
+ *
+ * @param {object} m       model kaydı
+ * @param {object} sinir   govdeSinirlari(m) sonucu
+ */
+export const kioskEkranOlcusu = (m, sinir) => {
+  const o = kioskOlcusu(m)
+  const en = (sinir?.sagE ?? 1) - (sinir?.solE ?? 0)
+  const boy = (sinir?.altE ?? 1) - (sinir?.ustE ?? 0)
+  if (!(en > 0) || !(boy > 0)) return null
+  return { enCm: o.enCm / en, boyCm: o.boyCm / boy }
+}
+
 /** Modelin derinliği — ekran genişliğinin katı. */
 export const kioskDerinligi = (m) =>
   m?.derinlik > 0 ? m.derinlik : GRUP_DERINLIK[m?.grup] ?? 0.3

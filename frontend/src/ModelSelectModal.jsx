@@ -6,6 +6,8 @@ import { baseViewingDistance } from './viewingDistance.js'
 import ProductTypeBadge from './ProductTypeBadge.jsx'
 import { normalizeProductType, PRODUCT_TYPES } from './productType.js'
 import { mmYazi } from './birim.js'
+import { KIOSK_GRUPLARI, KIOSK_MODELLERI, kioskModeli, kioskOlcusu } from './kioskModelleri.js'
+import { KioskSimge } from './KioskGovde.jsx'
 
 /**
  * Model seçme pop-up'ı ("Yapılandırma için bir model seçin").
@@ -37,6 +39,18 @@ const TAB_META = {
     columnKeys: ['col.modelName', 'col.size', 'col.bezel', 'col.maxBrightness', 'col.dimensions', 'col.compare'],
     grid: 'minmax(160px,2fr) 0.8fr 1.4fr 1.2fr 1.9fr 0.9fr',
   },
+  /*
+   * KİOSK BİR TASARIM DEĞİL, BİTMİŞ ÜRÜN.
+   *
+   * Öteki iki sekme kabin seçtiriyor; kullanıcı sonra ondan bir ekran
+   * KURUYOR (sütun, satır, birleşim). Kiosk öyle değil: gövdesi, ekranı
+   * ve ölçüsü fabrikada belli. Bu yüzden burada tablo değil KART var ve
+   * sütun tanımı yok — tablo bloğu bu sekmede hiç çizilmiyor.
+   */
+  kiosk: {
+    labelKey: 'msm.tabKiosk',
+    kart: true,
+  },
 }
 
 // Model listesinde ekran yapılandırması yok; modelin KENDİ mesafesi gösterilir.
@@ -45,6 +59,13 @@ const viewingDistance = baseViewingDistance
 
 // Bir seçenek: string veya { l, info, min, max }
 const optLabel = (o) => (typeof o === 'string' ? o : o.l)
+
+/* Kiosk sekmesinin beslendiği tablo — mekânda çizilen gövdeyle aynı kaynak. */
+const kioskKartlari = () =>
+  KIOSK_GRUPLARI.map((g) => ({
+    ...g,
+    modeller: KIOSK_MODELLERI.filter((m) => m.grup === g.anahtar),
+  })).filter((g) => g.modeller.length > 0)
 
 function buildFilters(tab) {
   if (tab === 'videowall') {
@@ -322,6 +343,8 @@ const MAX_COMPARE = 4
 export default function ModelSelectModal({ open, onClose, cabinets, onChoose, onWizard = null }) {
   const { t, lang } = useLang()
   const [tab, setTab] = useState('led')
+  /* Kiosk sekmesinde seçilen modelin kodu; tablo seçimiyle karışmasın. */
+  const [kioskKod, setKioskKod] = useState(null)
   /*
    * Dar telefonlarda on bir filtre düğmesi alt alta sarıp modalın tamamını
    * kaplıyor, model listesi alt çubuğun arkasında kalıyordu. Telefonda şerit
@@ -400,7 +423,16 @@ export default function ModelSelectModal({ open, onClose, cabinets, onChoose, on
 
   if (!open) return null
 
-  const cfg = TAB_META[tab]
+  /*
+   * TABLO TANIMI HER ZAMAN GEÇERLİ BİR SEKMEDEN.
+   *
+   * Kiosk sekmesinin sütunları yok (orada kart var, tablo yok) ama tablo
+   * bloğu yine de çiziliyor — yalnızca gizleniyor. Tanım boş kalınca
+   * sütun döngüsü hata veriyor ve uygulama açılışta hata ekranına
+   * düşüyordu. Kart sekmelerinde LED tanımı kullanılıyor: görünmeyen bir
+   * tabloya hangi sütunların verildiğinin bir önemi yok.
+   */
+  const cfg = TAB_META[tab]?.columnKeys ? TAB_META[tab] : TAB_META.led
   const filterCount = Object.values(filters).reduce((n, arr) => n + arr.length, 0)
 
   const toggleFilter = (label, opt) => {
@@ -418,6 +450,7 @@ export default function ModelSelectModal({ open, onClose, cabinets, onChoose, on
   const switchTab = (key) => {
     setTab(key)
     setSelectedId(null)
+    setKioskKod(null)
     setFilters({})
     setOpenFilter(null)
     setTypeFilter('all')
@@ -478,6 +511,8 @@ export default function ModelSelectModal({ open, onClose, cabinets, onChoose, on
       : rows
 
   const selected = rows.find((r) => r.id === selectedId) || null
+  /* Alt barda yazan ad: kabin sekmelerinde model kodu, kioskta kiosk kodu. */
+  const secilenAd = tab === 'kiosk' ? (kioskKod ? kioskModeli(kioskKod).kod : null) : selected?.modelCode || null
 
   // Satıra çift tıklama: seç ve pop-up’ı kapat
   const confirmChoice = (c) => {
@@ -562,7 +597,64 @@ export default function ModelSelectModal({ open, onClose, cabinets, onChoose, on
             ekranda kapalı başlıyor — seçilmiş filtre varsa sayısı düğmede
             yazıyor, yani kapalıyken de ne olduğu belli.
           */}
-          <div className="mb-3 flex flex-wrap items-center gap-2 shrink-0">
+          {/*
+            ───────────────────────────────────────────────────────────────
+            KİOSK SEKMESİ — TABLO DEĞİL KART.
+
+            Kabin sekmelerinde kullanıcı bir kabin seçip ondan ekran
+            kuruyor: sütun, satır, birleşim. Kioskta kurulacak bir şey yok,
+            ürün olduğu gibi geliyor. Bu yüzden burada filtre ve tablo
+            değil, modelin kendi çizimini gösteren kartlar var — çizim
+            mekândakiyle aynı tablodan (bkz. kioskModelleri.js), yani
+            kartta görülen şekil ile sahnede duran gövde ayrışamıyor.
+            ───────────────────────────────────────────────────────────────
+          */}
+          {tab === 'kiosk' && (
+            <div className="flex-1 min-h-[220px] overflow-y-auto pb-3">
+              {kioskKartlari().map((g) => (
+                <div key={g.anahtar} className="mb-4">
+                  <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400">
+                    {t(g.etiket)}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                    {g.modeller.map((m) => {
+                      const o = kioskOlcusu(m)
+                      const secili = kioskKod === m.kod
+                      return (
+                        <button
+                          key={m.kod}
+                          type="button"
+                          onClick={() => setKioskKod(m.kod)}
+                          onDoubleClick={() => {
+                            onChoose({ kioskKod: m.kod })
+                            onClose()
+                          }}
+                          className={`flex flex-col items-center gap-2 rounded-xl border p-3 transition-colors ${
+                            secili
+                              ? 'border-brand border-2 bg-brand-tint dark:bg-[#1b2436]'
+                              : 'border-neutral-200 dark:border-[#2c333f] hover:border-brand'
+                          }`}
+                        >
+                          <KioskSimge model={m} boy={96} />
+                          <span className="text-[12.5px] font-semibold text-neutral-700 dark:text-neutral-200">
+                            {m.kod}
+                          </span>
+                          <span className="text-[11.5px] tabular-nums text-neutral-500 dark:text-neutral-400">
+                            {o.enCm} × {o.boyCm} × {o.derinlikCm} cm
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
+              <p className="m-0 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
+                {t('msm.kioskOlcuNotu')}
+              </p>
+            </div>
+          )}
+
+          <div className={`mb-3 flex-wrap items-center gap-2 shrink-0 ${tab === 'kiosk' ? 'hidden' : 'flex'}`}>
             <div className="relative min-w-[160px] flex-1">
               <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-neutral-500">
                 <circle cx="11" cy="11" r="7" />
@@ -692,7 +784,7 @@ export default function ModelSelectModal({ open, onClose, cabinets, onChoose, on
             Taban yükseklik verilince gövde taşıyor ve DİKEY KAYIYOR — liste
             kaydırarak erişilebilir hale geliyor.
           */}
-          <div className="flex-1 flex flex-col min-h-[220px] overflow-x-auto">
+          <div className={`flex-1 flex-col min-h-[220px] overflow-x-auto ${tab === 'kiosk' ? 'hidden' : 'flex'}`}>
           <div className="min-w-[680px] flex-1 flex flex-col min-h-[220px]">
           {/* Tablo başlığı — sıralanabilir sütunlar */}
           <div
@@ -840,11 +932,12 @@ export default function ModelSelectModal({ open, onClose, cabinets, onChoose, on
         {/* Alt: Seç butonu */}
         {/* Alt bar — seçilen model solda, onay sağda */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 px-4 sm:px-6 py-3 border-t border-neutral-200 dark:border-[#2c333f] bg-neutral-50 dark:bg-[#1b2029] shrink-0 rounded-b-2xl sm:rounded-b-3xl">
+          {/* Kiosk sekmesinde seçim tablodan değil karttan geliyor. */}
           <div className="min-w-0 text-sm">
-            {selected ? (
+            {secilenAd ? (
               <>
                 <span className="text-neutral-500 dark:text-neutral-400">{t('mse.selectedModel')}: </span>
-                <span className="font-semibold text-brand">{selected.modelCode}</span>
+                <span className="font-semibold text-brand">{secilenAd}</span>
               </>
             ) : (
               <span className="text-neutral-400 dark:text-neutral-500">{t('msm.pickHint')}</span>
@@ -852,15 +945,22 @@ export default function ModelSelectModal({ open, onClose, cabinets, onChoose, on
           </div>
           <button
             type="button"
-            disabled={!selected}
+            disabled={!secilenAd}
             onClick={() => {
+              if (tab === 'kiosk') {
+                if (kioskKod) {
+                  onChoose({ kioskKod })
+                  onClose()
+                }
+                return
+              }
               if (selected) {
                 onChoose(selected)
                 onClose()
               }
             }}
             className={`rounded-lg px-6 sm:px-10 py-2.5 min-h-[44px] text-sm font-semibold text-white transition-colors w-full sm:w-auto shrink-0 ${
-              selected
+              secilenAd
                 ? 'bg-brand hover:bg-brand-dark'
                 : 'bg-neutral-300 dark:bg-[#2c333f] dark:text-neutral-500 cursor-not-allowed'
             }`}
