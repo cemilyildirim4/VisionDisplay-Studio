@@ -23,11 +23,16 @@ export const OBSERVATION_WRITE_ENABLED = TESTER_ROLE_ENABLED
 export const CHAT_LOG_ENABLED = true
 
 /**
- * KIOSK GÖVDESİ GEÇİCİ OLARAK KAPALI.
+ * KİOSK GÖVDESİ AÇIK.
  *
- * Gövde ölçüleri (ayak yüksekliği, kasa payı) henüz netleşmedi; seçenek
- * açıkken müşteriye doğrulanmamış bir ölçüyle çizim gösteriliyor. Kod
- * yerinde duruyor, yalnızca arayüzde görünmüyor: ölçüler oturunca bu
- * bayrak true yapılacak.
+ * Bir süre kapalıydı: gövde ölçüleri (ayak yüksekliği, kasa payı)
+ * netleşmemişti ve seçenek açıkken müşteriye doğrulanmamış bir ölçüyle
+ * çizim gösteriliyordu.
+ *
+ * ÖLÇÜ DURUMU DEĞİŞMEDİ, KARAR DEĞİŞTİ. Katalogda hâlâ santim yok; gövde
+ * ekranın kendi ölçüsünün katlarıyla tanımlı (bkz. kioskModelleri.js).
+ * Yani çizim ORANTILI doğru, MUTLAK ölçüsü doğrulanmamış. Ürün kararı:
+ * kiosk seçeneği görünsün; gerçek santimler gelince tabloya yazılacak ve
+ * o zaman şekil değişmeyecek, yalnızca ölçü gerçekleşecek.
  */
-export const KIOSK_GOVDESI_ACIK = false
+export const KIOSK_GOVDESI_ACIK = true

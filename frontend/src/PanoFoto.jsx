@@ -23,7 +23,7 @@
  */
 
 import { fotoYerlesim, govdeOlculeri } from './sahneler.js'
-import KioskGovde from './KioskGovde.jsx'
+import KioskGovde3D from './KioskGovde3D.jsx'
 import { yonDonusumu } from './hooks/useYon.js'
 import DuvarDilim from './DuvarDilim.jsx'
 import DuvarKose from './DuvarKose.jsx'
@@ -463,6 +463,16 @@ export default function PanoFoto({
             ÖLÇEK EKRANDAN. Gerçek santim ölçüsü katalogda yok; gövde
             ekranın kendi ölçüsüne göre büyüyüp küçülüyor (bkz.
             kioskModelleri.js). Ölçüler geldiğinde tabloya yazılacak.
+
+            GÖVDE ÜÇ BOYUTLU (bkz. KioskGovde3D). Düz çizim bir levha
+            gibiydi: ekrana yön verilip kiosk döndürüldüğünde arkasında
+            hiçbir şey olmadığı görülüyordu. Artık her parça derinliği
+            boyunca geriye uzuyor, yani kiosk gerçek bir kutu.
+
+            preserve-3d BURADA DA GEREKLİ: bu kutu kendi 3B dönüşümünü
+            yapmıyor ama çocuklarınınkini düzleştirmemeli. Üstteki sarmal
+            zaten ekranla aynı açıyı veriyor (yonDonusumu), yani kiosk
+            ekranla birlikte dönüyor — ikisi tek parça.
           */}
           {kioskModel && (
             <div
@@ -472,9 +482,10 @@ export default function PanoFoto({
                 top: ekranAlt - ekranHpx,
                 width: ekranWpx,
                 height: ekranHpx,
+                transformStyle: 'preserve-3d',
               }}
             >
-              <KioskGovde model={kioskModel} ekranW={ekranWpx} ekranH={ekranHpx} />
+              <KioskGovde3D model={kioskModel} ekranW={ekranWpx} ekranH={ekranHpx} />
             </div>
           )}
         </div>

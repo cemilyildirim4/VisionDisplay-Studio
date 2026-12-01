@@ -14150,6 +14150,108 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                   {ozelSahne ? t('scene.customChange') : t('scene.customAdd')}
                 </button>
                 )}
+
+                {/*
+                  ───────────────────────────────────────────────────────────
+                  KİOSK MEKÂNIN ALTINDA — ÖLÇÜMÜN DEĞİL.
+
+                  Seçenek "Ölçüm" bölümünün içindeydi ve o bölüm yalnızca
+                  kendi fotoğrafında, üstelik ölçüm akışı KAPALIYKEN
+                  görünüyor. Ölçüm bitince bölüm de kapanıyor, yani kiosk
+                  seçeneğinin göründüğü bir an pratikte kalmıyordu: ölçüldü,
+                  kullanıcı kiosku hiçbir yoldan açamıyor.
+
+                  Kiosk ekranın ÖLÇÜSÜYLE değil, duracağı MEKÂNLA ilgili bir
+                  seçim. Bu yüzden Mekân bölümünde, mekân kartlarının hemen
+                  altında: kioskun çizildiği her mekânda (AVM, dış mekân,
+                  kendi fotoğrafın) görünüyor.
+                  ───────────────────────────────────────────────────────────
+                */}
+                {KIOSK_GOVDESI_ACIK && surukleAktif && (
+                  <div className="mt-2">
+                    <div className="flex items-center justify-between gap-3 mb-1.5">
+                      <span className="text-[14px] text-neutral-600 dark:text-neutral-400">
+                        {t('scene.kiosk')}
+                      </span>
+                      <div className="flex rounded-lg border border-neutral-200 dark:border-[#2c333f] overflow-hidden">
+                        {[true, false].map((v) => (
+                          <button
+                            key={String(v)}
+                            type="button"
+                            onClick={() => setKioskVar(v)}
+                            className={`py-1.5 px-3 text-[13px] font-medium transition-colors ${
+                              kioskVar === v
+                                ? 'bg-brand text-white'
+                                : 'text-neutral-600 dark:text-neutral-400 hover:text-brand'
+                            }`}
+                          >
+                            {t(v ? 'scene.kioskOn' : 'scene.kioskOff')}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {/*
+                      MODEL KARTLARI — katalogdaki ürünler.
+
+                      Eskiden beş satır yazı vardı ve hiçbiri gerçek bir
+                      ürün değildi; kullanıcı neyi seçtiğini ancak mekâna
+                      bakınca görüyordu. Kartta modelin kendi çizimi ve
+                      kodu duruyor, çizim de mekândakiyle aynı tablodan
+                      geliyor (bkz. kioskModelleri.js).
+                    */}
+                    {kioskVar && (
+                      <div className="mt-1">
+                        <div className="mb-1 text-[14px] text-neutral-600 dark:text-neutral-400">
+                          {t('kiosk.model')}
+                        </div>
+                        {KIOSK_GRUPLARI.map((g) => {
+                          const uyeler = KIOSK_MODELLERI.filter((m) => m.grup === g.anahtar)
+                          if (!uyeler.length) return null
+                          return (
+                            <div key={g.anahtar} className="mb-2">
+                              <div className="mb-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
+                                {t(g.etiket)}
+                              </div>
+                              <div className="grid grid-cols-3 gap-1.5">
+                                {uyeler.map((m) => (
+                                  <button
+                                    key={m.kod}
+                                    type="button"
+                                    onClick={() => setKioskKod(m.kod)}
+                                    title={m.kod}
+                                    className={`flex flex-col items-center gap-1 rounded-lg border p-1.5 transition-colors ${
+                                      kioskKod === m.kod
+                                        ? 'border-2 border-brand bg-brand/5 dark:bg-brand/10'
+                                        : 'border-neutral-200 hover:border-brand dark:border-[#2c333f]'
+                                    }`}
+                                  >
+                                    <KioskSimge model={m} boy={46} />
+                                    <span className="w-full truncate text-center text-[11.5px] font-semibold tabular-nums text-neutral-700 dark:text-neutral-200">
+                                      {m.kod}
+                                    </span>
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )
+                        })}
+                        {/* Ölçü uydurulmuyor; durum açıkça yazıyor. */}
+                        <p className="m-0 text-[12.5px] leading-snug text-neutral-500 dark:text-neutral-400">
+                          {t('kiosk.olcuNotu')}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/*
+                  YÖN VER KALDIRILDI — yerini dört köşe yerleşimi aldı.
+                  Tek açıyla döndürmek yamuk bir yüzeye tam oturmuyordu; dört
+                  köşe hem kesin hem kullanıcının denetiminde. Sürükleyerek
+                  taşıma eskisi gibi açık.
+                */}
+
+
                 </PanelBolum>
 
                 {/*
@@ -15505,96 +15607,6 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                   duvara monte: ekranların çoğu öyle kuruluyor ve gövde
                   çizmemek en az varsayım içeren seçenek.
                 */}
-                {/*
-                  Ölçüm akışı sürerken gizli: ekranın gövdesiyle ilgisi yok.
-                  KIOSK_GOVDESI_ACIK: gövde ölçüleri netleşene kadar seçenek
-                  arayüzde hiç görünmüyor (kod duruyor, bkz. featureFlags).
-                */}
-                {KIOSK_GOVDESI_ACIK && surukleAktif && !olcuAcik && (
-                  <div className="mt-2">
-                    <div className="flex items-center justify-between gap-3 mb-1.5">
-                      <span className="text-[14px] text-neutral-600 dark:text-neutral-400">
-                        {t('scene.kiosk')}
-                      </span>
-                      <div className="flex rounded-lg border border-neutral-200 dark:border-[#2c333f] overflow-hidden">
-                        {[true, false].map((v) => (
-                          <button
-                            key={String(v)}
-                            type="button"
-                            onClick={() => setKioskVar(v)}
-                            className={`py-1.5 px-3 text-[13px] font-medium transition-colors ${
-                              kioskVar === v
-                                ? 'bg-brand text-white'
-                                : 'text-neutral-600 dark:text-neutral-400 hover:text-brand'
-                            }`}
-                          >
-                            {t(v ? 'scene.kioskOn' : 'scene.kioskOff')}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    {/*
-                      MODEL KARTLARI — katalogdaki ürünler.
-
-                      Eskiden beş satır yazı vardı ve hiçbiri gerçek bir
-                      ürün değildi; kullanıcı neyi seçtiğini ancak mekâna
-                      bakınca görüyordu. Kartta modelin kendi çizimi ve
-                      kodu duruyor, çizim de mekândakiyle aynı tablodan
-                      geliyor (bkz. kioskModelleri.js).
-                    */}
-                    {kioskVar && (
-                      <div className="mt-1">
-                        <div className="mb-1 text-[14px] text-neutral-600 dark:text-neutral-400">
-                          {t('kiosk.model')}
-                        </div>
-                        {KIOSK_GRUPLARI.map((g) => {
-                          const uyeler = KIOSK_MODELLERI.filter((m) => m.grup === g.anahtar)
-                          if (!uyeler.length) return null
-                          return (
-                            <div key={g.anahtar} className="mb-2">
-                              <div className="mb-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
-                                {t(g.etiket)}
-                              </div>
-                              <div className="grid grid-cols-3 gap-1.5">
-                                {uyeler.map((m) => (
-                                  <button
-                                    key={m.kod}
-                                    type="button"
-                                    onClick={() => setKioskKod(m.kod)}
-                                    title={m.kod}
-                                    className={`flex flex-col items-center gap-1 rounded-lg border p-1.5 transition-colors ${
-                                      kioskKod === m.kod
-                                        ? 'border-2 border-brand bg-brand/5 dark:bg-brand/10'
-                                        : 'border-neutral-200 hover:border-brand dark:border-[#2c333f]'
-                                    }`}
-                                  >
-                                    <KioskSimge model={m} boy={46} />
-                                    <span className="w-full truncate text-center text-[11.5px] font-semibold tabular-nums text-neutral-700 dark:text-neutral-200">
-                                      {m.kod}
-                                    </span>
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          )
-                        })}
-                        {/* Ölçü uydurulmuyor; durum açıkça yazıyor. */}
-                        <p className="m-0 text-[12.5px] leading-snug text-neutral-500 dark:text-neutral-400">
-                          {t('kiosk.olcuNotu')}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/*
-                  YÖN VER KALDIRILDI — yerini dört köşe yerleşimi aldı.
-                  Tek açıyla döndürmek yamuk bir yüzeye tam oturmuyordu; dört
-                  köşe hem kesin hem kullanıcının denetiminde. Sürükleyerek
-                  taşıma eskisi gibi açık.
-                */}
-
-
                 {/*
                   ORTALA — yalnızca ekran mekân içinde taşınmışken görünür.
                   Fotoğraflı mekânda ekran sürüklenerek taşınabiliyor; bu düğme

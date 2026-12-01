@@ -301,6 +301,31 @@ export const KIOSK_MODELLERI = [
   },
 ]
 
+/*
+ * ═══════════════════════════════════════════════════════════════════════
+ * KİOSKUN DERİNLİĞİ — ÜÇÜNCÜ BOYUT.
+ *
+ * Tablodaki her şey ekranın ÖNÜNDEN bakıldığı hâliyle yazılı: en ve boy
+ * var, derinlik yok. Gövde de o yüzden düz bir levha gibi çiziliyordu;
+ * döndürülünce arkasında hiçbir şey olmadığı görülüyordu.
+ *
+ * Derinlik de tablonun kendi birimiyle: ekranın GENİŞLİĞİNİN katı. Gerçek
+ * santim ölçüsü katalogda henüz yok (bkz. dosyanın başı); geldiğinde her
+ * kayda derinlik alanını yazmak yetiyor, buradaki grup varsayılanı
+ * yalnızca yazılmamış kayıtlar için.
+ *
+ * Değerler gövdenin kendi biçiminden: totem ince ve derin değil; self
+ * servis kiosku kasalı, pult ise masa derinliğinde; duvara monte olan en
+ * ince. Hepsi ekranın enine oranlı, yani ekran büyüdükçe gövde de
+ * orantılı kalınlaşıyor.
+ * ═══════════════════════════════════════════════════════════════════════
+ */
+const GRUP_DERINLIK = { totem: 0.34, self: 0.62, duvar: 0.18, pult: 0.72 }
+
+/** Modelin derinliği — ekran genişliğinin katı. */
+export const kioskDerinligi = (m) =>
+  m?.derinlik > 0 ? m.derinlik : GRUP_DERINLIK[m?.grup] ?? 0.3
+
 /** Kod ile model; bulunamazsa ilk totem. */
 export const kioskModeli = (kod) => KIOSK_MODELLERI.find((m) => m.kod === kod) || KIOSK_MODELLERI[0]
 
