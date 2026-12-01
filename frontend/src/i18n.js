@@ -855,6 +855,11 @@ const dict = {
   'yer.yerlesti': { tr: 'yerleşti', en: 'placed', ar: 'تم الوضع' },
   'yer.duzenleKisa': { tr: 'Düzenle', en: 'Adjust', ar: 'عدّل' },
   'yer.sigdirildi': { tr: 'alana sığdırıldı', en: 'fitted to the area', ar: 'ملائمة للمنطقة' },
+  'yer.yaklasikOlcu': {
+    tr: 'Bu alan referansın ölçüldüğü yüzeyde görünmüyor; buradaki ölçü yaklaşık.',
+    en: 'This area does not appear to be on the surface the reference was measured on; the size here is approximate.',
+    ar: 'لا تبدو هذه المنطقة على السطح الذي قيس عليه المرجع؛ القياس هنا تقريبي.',
+  },
   'yer.duzenleNot': {
     tr: 'Düzenle, o ekranın köşelerini yeniden açar. Ölçüm silinmez.',
     en: 'Adjust reopens that screen’s corners. The measurement is kept.',

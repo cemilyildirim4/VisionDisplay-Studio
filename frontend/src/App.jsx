@@ -7389,13 +7389,22 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       const g = dortgenGercekOlcu(koseler, a, b, cm, asal, odak)
       if (g?.enCm > 0 && g?.boyCm > 0) return { enCm: g.enCm, boyCm: g.boyCm }
     }
+    /*
+     * BURAYA DÜŞMEK "ÖLÇÜ YAKLAŞIK" DEMEK.
+     *
+     * Perspektifi hesaba katan yol iki durumda sonuç vermiyor: yüzey tam
+     * karşıdan görünüyor (orada düz hesap zaten DOĞRU) ya da referans bu
+     * yüzeyde değil (bkz. alanOlcu.js → referans düzlem denetimi).
+     * İkincisinde düz hesap eğimi saymadığı için şaşıyor; sayı makul ama
+     * kesin değil. Bayrak, kullanıcıya bunu söyleyebilmek için.
+     */
     const olcekPxM = alanOlcegiPxM || cizimOlcek
     if (!(olcekPxM > 0)) return null
     const uzak = (p, q) => Math.hypot(p.x - q.x, p.y - q.y)
     const enPx = (uzak(koseler[0], koseler[1]) + uzak(koseler[3], koseler[2])) / 2
     const boyPx = (uzak(koseler[0], koseler[3]) + uzak(koseler[1], koseler[2])) / 2
     if (!(enPx > 1) || !(boyPx > 1)) return null
-    return { enCm: (enPx / olcekPxM) * 100, boyCm: (boyPx / olcekPxM) * 100 }
+    return { enCm: (enPx / olcekPxM) * 100, boyCm: (boyPx / olcekPxM) * 100, yaklasik: true }
   }
 
   /*
@@ -10368,6 +10377,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       boyM: (boyM * r) / r0,
       alanEnM: olcu.enCm / 100,
       alanBoyM: olcu.boyCm / 100,
+      /* Ölçü düz hesaptan geldiyse kullanıcıya söyleniyor. */
+      yaklasik: !!olcu.yaklasik,
       degisti: c !== c0 || r !== r0,
     }
   }
@@ -14810,7 +14821,29 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                               sayıyı iki yerde hesaplamak ikisinin ayrışması
                               demek olurdu (bkz. alanaSigdirmaHesabi).
                             */
-                            yerSayi={yerAktif ? yerlesmisIdler.filter((id) => yerlesecekIdler.includes(id)).length + 1 : 0}
+                            /*
+                              SAYAÇ TOPLAMI AŞMIYOR.
+
+                              "Yerleşen + 1" yazıyordu; doğru okunuşu
+                              "şu an kaçıncı ekrandasın". Üç ekran da
+                              yerleştikten sonra birini DÜZENLE ile geri
+                              açınca yerleşen 3 kalıyor ve sayaç "4 / 3"
+                              oluyordu — olmayan bir dördüncü ekran.
+
+                              Düzenlenen ekran zaten yerleşmişse kendi
+                              sırası yazılıyor; yeni bir ekran
+                              yerleştiriliyorsa yerleşen + 1, toplamla
+                              sınırlı.
+                            */
+                            yerSayi={(() => {
+                              if (!yerAktif) return 0
+                              const sira = yerlesecekIdler.indexOf(yerEkran?.id)
+                              if (yerEkran?.id && yerlesmisIdler.includes(yerEkran.id)) {
+                                return sira >= 0 ? sira + 1 : 1
+                              }
+                              const yerlesen = yerlesmisIdler.filter((id) => yerlesecekIdler.includes(id)).length
+                              return Math.min(yerlesen + 1, yerlesecekIdler.length)
+                            })()}
                             yerToplam={yerlesecekIdler.length}
                             yerKoseSayisi={yerNokta.length}
                             yerAktifKabin={yerAktifOzet ? (yerAktifOzet.ayar?.cols || 1) + ' × ' + (yerAktifOzet.ayar?.rows || 1) : ''}
@@ -14829,6 +14862,13 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                                     .replace('{1}', mYazi(yerAktifOzet.boyM))
                                 : ''
                             }
+                            /*
+                              ÖLÇÜ YAKLAŞIKSA ÖNCE O SÖYLENİYOR.
+                              Kullanıcı "Alana sığdır" sonucuna bakıp karar
+                              veriyor; sayının nereden geldiğini bilmeden
+                              verdiği karar kendi kararı değil.
+                            */
+                            yerOlcuUyarisi={yerNokta.length === 4 && yerSigdirma?.yaklasik ? t('yer.yaklasikOlcu') : ''}
                             yerSigdirNot={
                               yerNokta.length !== 4
                                 ? ''

@@ -126,6 +126,8 @@ function SihirbazKart({
   yerAlanYazi = '',
   yerYerlestirNot = '',
   yerSigdirNot = '',
+  /* Ölçü kendi düzleminden değil düz hesaptan geldiyse dolu gelir. */
+  yerOlcuUyarisi = '',
   yerSigdirHazir = false,
   /* Kenarlardan köşe bulma — yerleştirme adımının kendi alt kipi. */
   yerKenarKipi = false,
@@ -1006,6 +1008,17 @@ function SihirbazKart({
                           {yerSigdirNot && (
                             <p className="mt-1 mb-0 text-[11.5px] leading-snug text-neutral-600 dark:text-neutral-400">
                               {yerSigdirNot}
+                            </p>
+                          )}
+                          {/*
+                            ÖLÇÜ YAKLAŞIKSA UYARI — turuncu, sayının hemen altında.
+                            Alan referansın ölçüldüğü yüzeyde değilse
+                            perspektif hesabı kurulamıyor ve ölçü düz
+                            hesaptan geliyor (bkz. alanOlcu.js).
+                          */}
+                          {yerOlcuUyarisi && (
+                            <p className="mt-1 mb-0 text-[11.5px] leading-snug text-amber-600 dark:text-amber-400">
+                              {yerOlcuUyarisi}
                             </p>
                           )}
                         </>

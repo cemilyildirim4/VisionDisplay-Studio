@@ -647,6 +647,8 @@ export function dortgenGercekOlcu(koseler, refA, refB, refCm, asal, odakTahmin =
   const X2 = duzleme(p2)
   const X3 = duzleme(p3)
   if (!X0 || !X1 || !X2 || !X3) return null
+  /* Köşeler kameranın ÖNÜNDE olmalı; arkası bir çözüm değil. */
+  if (!(X0.z > 0) || !(X1.z > 0) || !(X2.z > 0) || !(X3.z > 0)) return null
 
   /* Karşılıklı kenarların ortalaması: işaretleme gürültüsüne karşı. */
   const enBirim = (uzunluk(X0, X1) + uzunluk(X3, X2)) / 2
@@ -658,6 +660,39 @@ export function dortgenGercekOlcu(koseler, refA, refB, refCm, asal, odakTahmin =
   const B = duzleme(refB)
   const refBirim = uzunluk(A, B)
   if (!(refBirim > 0)) return null
+  /*
+   * ───────────────────────────────────────────────────────────────────
+   * REFERANS BU YÜZEYDE DEĞİLSE ÖLÇÜ YOK.
+   *
+   * Bütün yöntem tek bir şeye dayanıyor: referansın işaretlenen alanla
+   * AYNI düzlemde olması. Ancak o zaman "referansı bu düzleme iz düşür,
+   * santime eşitle" adımı bir anlam taşıyor.
+   *
+   * Referans arka duvarda, işaretlenen alan YAN duvardaysa iz düşürme
+   * geometrik olarak boş bir işlem: referansın ışını yan duvarın
+   * düzlemini bambaşka bir yerde — çoğu zaman kameranın ARKASINDA —
+   * kesiyor. Hesap yine de bir sayı üretiyordu ve o sayı sessizce
+   * kullanılıyordu. Ölçüldü (yapay kamera, 2,00 × 1,00 m lik yan duvar
+   * alanı, referans arka duvarda): sonuç 0,25 × 0,13 m — %88 küçük.
+   * Kullanıcı tarafında görünüşü: "Alana sığdır" koca bir duvara tek
+   * kabin koyuyor ve "bu alana daha fazla kabin sığmıyor" diyor.
+   *
+   * İKİ DENETİM. Referansın iki ucu da bu düzlemde kameranın ÖNÜNE
+   * düşmeli; ve düştükleri derinlik, dörtgenin kendi derinlik
+   * aralığına yakın olmalı. Aynı duvardaki bir referans bu aralığın
+   * içinde kalıyor (payı üç kat); başka bir yüzeydeki referans
+   * tipik olarak kat kat uzakta ya da negatif derinlikte çıkıyor.
+   *
+   * Denetim düşerse null dönüyor: çağıran taraf tek ölçekli düz hesaba
+   * iniyor. O da eğimli yüzeyde şaşıyor ama makul bir sayı veriyor;
+   * yanlış ama makul, saçmadan iyidir.
+   * ───────────────────────────────────────────────────────────────────
+   */
+  if (!(A.z > 0) || !(B.z > 0)) return null
+  const enYakin = Math.min(X0.z, X1.z, X2.z, X3.z)
+  const enUzak = Math.max(X0.z, X1.z, X2.z, X3.z)
+  const refDisinda = (d) => d < enYakin / 3 || d > enUzak * 3
+  if (refDisinda(A.z) || refDisinda(B.z)) return null
   const cmBirim = refCm / refBirim
 
   const enCm = enBirim * cmBirim
