@@ -261,6 +261,17 @@ const dict = {
   'secim.ipucu': { tr: 'Birden fazla ekran seçmek için Shift + tıkla', en: 'Shift + click to select several screens', ar: 'Shift + نقر لتحديد عدة شاشات' },
   'icerik.tekGorsel': { tr: 'Tek görsel', en: 'One image', ar: 'صورة واحدة' },
   'icerik.ayriGorsel': { tr: 'Her ekran ayrı', en: 'Separate per screen', ar: 'صورة لكل شاشة' },
+  'icerik.boluns': { tr: 'Ekranlara böl', en: 'Split across screens', ar: 'تقسيم على الشاشات' },
+  'icerik.bolNot': {
+    tr: 'Tek görsel bütün ekranlara bölünerek dağıtılıyor.',
+    en: 'One image is split across all screens.',
+    ar: 'تُقسَّم صورة واحدة على جميع الشاشات.',
+  },
+  'icerik.ayriNot': {
+    tr: 'Her ekran görselin tamamını ayrı ayrı gösteriyor.',
+    en: 'Each screen shows the whole image on its own.',
+    ar: 'تعرض كل شاشة الصورة كاملة بمفردها.',
+  },
   'icerik.grupGorseli': { tr: 'Birleşimin görseli kullanılıyor', en: 'Using the joined group image', ar: 'تُستخدم صورة المجموعة' },
   'icerik.ortak': { tr: 'Ortak görsel', en: 'Shared image', ar: 'صورة مشتركة' },
   'content.ekleKisa': { tr: 'Görsel / video', en: 'Image / video', ar: 'صورة / فيديو' },

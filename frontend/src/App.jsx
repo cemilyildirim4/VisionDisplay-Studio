@@ -13640,6 +13640,36 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                           </div>
 
                           {/*
+                            GÖRSEL PAYLAŞIMI — İÇERİĞİN HEMEN ALTINDA.
+
+                            Birden çok ekran varsa tek görsel VARSAYILAN
+                            olarak hepsine bölünerek dağıtılıyor (bkz.
+                            grup.tekGorsel, doğuşta true). Bu düğmeler o
+                            kararı geri alabilmek için: "Her ekran ayrı"
+                            denince her ekran görselin tamamını gösteriyor.
+
+                            Yeri İÇERİK bölümü, çünkü soru içeriğe ait:
+                            "bu görsel kaç ekrana yayılacak". Tek ekranda
+                            paylaşılacak bir şey olmadığı için hiç çıkmıyor.
+                          */}
+                          {grup && grup.uyeler?.length > 1 && (
+                            <div className="mt-2">
+                              <Segmented
+                                cols={2}
+                                value={grup.tekGorsel === false ? 'ayri' : 'tek'}
+                                onChange={(v) => setGrup((g) => (g ? { ...g, tekGorsel: v === 'tek' } : g))}
+                                options={[
+                                  { v: 'tek', l: t('icerik.boluns') },
+                                  { v: 'ayri', l: t('icerik.ayriGorsel') },
+                                ]}
+                              />
+                              <div className="mt-1 text-[12.5px] leading-snug text-neutral-500 dark:text-neutral-400">
+                                {t(grup.tekGorsel === false ? 'icerik.ayriNot' : 'icerik.bolNot')}
+                              </div>
+                            </div>
+                          )}
+
+                          {/*
                             PAYLAŞIM NOTU.
                             Görselin bu ekrana nereden geldiğini söylüyor;
                             paylaşımda olmayan ekranda hiç çıkmıyor çünkü
@@ -14025,30 +14055,19 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                   )}
 
                   {/*
-                    GÖRSEL PAYLAŞIMI VE AYIRMA — HEP GÖRÜNÜYOR.
+                    AYIRMA — HEP GÖRÜNÜYOR.
 
                     Eskiden yalnızca birleşim kurulduktan sonra beliriyordu;
-                    kullanıcı seçeneklerin varlığını ancak bir tipe tıklayınca
-                    öğreniyordu. Ekran tipi düğmeleri gibi hep duruyorlar,
+                    kullanıcı seçeneğin varlığını ancak bir tipe tıklayınca
+                    öğreniyordu. Ekran tipi düğmeleri gibi hep duruyor,
                     birleşim yokken sönük ve tıklanamaz.
+
+                    GÖRSEL PAYLAŞIMI ARTIK BURADA DEĞİL. "Tek görsel /
+                    Her ekran ayrı" ikilisi bu satırda 11 puntoluk iki
+                    düğmeydi; görseli seçen kullanıcı buraya değil İÇERİK
+                    bölümüne bakıyor ve ayarın varlığını fark etmiyordu.
+                    Aynı ayarı iki yerde tutmamak için oraya taşındı.
                   */}
-                  <div className="order-6 flex min-w-0 flex-1 overflow-hidden rounded-lg border border-neutral-200 dark:border-[#2c333f]">
-                    {[true, false].map((v) => (
-                      <button
-                        key={String(v)}
-                        type="button"
-                        disabled={!grup}
-                        onClick={() => setGrup((g) => (g ? { ...g, tekGorsel: v } : g))}
-                        className={`flex-1 px-0.5 py-0.5 text-[11px] leading-tight disabled:opacity-40 ${
-                          grup && (grup.tekGorsel !== false) === v
-                            ? 'bg-brand text-white'
-                            : 'text-neutral-600 dark:text-neutral-300'
-                        }`}
-                      >
-                        {v ? t('icerik.tekGorsel') : t('icerik.ayriGorsel')}
-                      </button>
-                    ))}
-                  </div>
                   <button
                     type="button"
                     disabled={!grup}
