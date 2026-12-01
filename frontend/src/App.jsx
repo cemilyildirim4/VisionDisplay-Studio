@@ -5550,15 +5550,26 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      * Çizimden okunamıyorsa yerleştirmede saklanan köşeler kullanılıyor:
      * ekran yer değiştirirken dörtgenini kaybetmiyor.
      */
-    const hamKose =
-      Array.isArray(koseMutlak) && koseMutlak.length === 4
-        ? koseMutlak
-        : Array.isArray(yerKoseRef.current[aktifEkranId]) && yerKoseRef.current[aktifEkranId].length === 4
-          ? yerKoseRef.current[aktifEkranId]
-          : null
-    const yerliKose = hamKose ? hamKose.map(tuvalOrana) : null
+    /*
+     * ───────────────────────────────────────────────────────────────────
+     * KAYNAKLAR SIRAYLA DENENİYOR.
+     *
+     * Kaynak seçimi yalnızca "dört köşe var mı" diye bakıyordu: çizimdeki
+     * köşeler DÖRT AMA GEÇERSİZ olduğunda (tuval daha ölçülmemiş, dörtgen
+     * bozulmuş) yedek kaynağa hiç geçilmiyor, kayıt oran: null ile
+     * yazılıyordu. Fotoğrafta yalnızca dörtgeni olan ekran çizildiği için
+     * o ekran ortadan kaybolurdu.
+     *
+     * Artık her kaynak kendi başına sınanıyor: çizimdeki köşeler, olmazsa
+     * yerleştirmede saklananlar, o da olmazsa en son görülen dörtgen
+     * (bkz. sonOranRef). Üçü de boşsa ekranın gerçekten yeri yoktur.
+     * ───────────────────────────────────────────────────────────────────
+     */
     const oran =
-      yerliKose && !yerliKose.some((q) => !Number.isFinite(q?.x) || !Number.isFinite(q?.y)) ? yerliKose : null
+      koseOrani(koseMutlak) ||
+      koseOrani(yerKoseRef.current[aktifEkranId]) ||
+      sonOranRef.current[aktifEkranId] ||
+      null
     if (scene !== 'ozel' || !oran) {
       return {
         id: aktifEkranId ?? yeniEkranKimligi(),
@@ -9724,6 +9735,42 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * çalışmıyordu. Dörtgenler konuldukları anda burada birikiyor.
    */
   const yerKoseRef = useRef({})
+
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * SON BİLİNEN DÖRTGEN — EKRAN BAŞINA, ÜÇÜNCÜ KAYNAK.
+   *
+   * Elde duran ekranın dörtgeni iki yerden okunuyordu: çizimdeki köşeler
+   * (koseMutlak) ve yerleştirmede saklananlar (yerKoseRef). Ölçüldü: ikisi
+   * de boş kalabiliyor. O anda başka bir ekrana geçilirse elde duran ekran
+   * dörtgensiz sabitleniyor ve fotoğrafta yalnızca dörtgeni olan ekran
+   * çizildiği için ortadan kayboluyor.
+   *
+   * Burada ekranın en son GEÇERLİ dörtgeni oranla saklanıyor. Hiçbir şey
+   * hesaplamıyor, yalnızca hatırlıyor: iki asıl kaynak da boşsa kayıt
+   * buradan tamamlanabiliyor.
+   *
+   * TEK BAŞINA YETMİYOR, ÇÜNKÜ ASIL KAYIP DAHA ÖNCEDE. Ölçülen durumda
+   * ekran "yerleşmiş" sayılıyor (yerlesmisIdler içinde) ama köşeleri
+   * hiçbir kaynakta yok — yani dörtgen ya hiç saklanmamış ya da arada
+   * silinmiş. Buradaki hatırlama o durumu kurtarmıyor; yerleştirme
+   * defterinin kendisi ayrıca incelenecek. Kayıt yine de duruyor: köşeler
+   * bir kez görüldükten sonra kaybolursa ekran artık yerinde kalıyor.
+   * ═══════════════════════════════════════════════════════════════════════
+   */
+  const sonOranRef = useRef({})
+  /** Tuval köşelerini orana çeviriyor; geçersizse null. */
+  const koseOrani = (kose) => {
+    if (!Array.isArray(kose) || kose.length !== 4) return null
+    const o = kose.map(tuvalOrana)
+    return o.some((q) => !Number.isFinite(q?.x) || !Number.isFinite(q?.y)) ? null : o
+  }
+  useEffect(() => {
+    if (scene !== 'ozel' || !aktifEkranId) return
+    const o = koseOrani(koseMutlak)
+    if (o) sonOranRef.current[aktifEkranId] = o
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [koseMutlak, aktifEkranId, scene])
   /*
    * İŞARETLENEN DÜZLEMLER AYRI TUTULUYOR.
    *
