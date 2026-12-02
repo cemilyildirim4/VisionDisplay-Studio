@@ -465,6 +465,7 @@ function GorselUyumu({
   onKirp,
   onEsnet,
   onKaydir,
+  onOneri,
 }) {
   const [dogal, setDogal] = useState(null)
   useEffect(() => {
@@ -597,15 +598,30 @@ function GorselUyumu({
           .replace('{0}', String(Math.round(resW)))
           .replace('{1}', String(Math.round(resH)))}
       </p>
+      {/*
+        ÖNERİ OKUNACAK BİR CÜMLE DEĞİL, BASILACAK BİR DÜĞME.
+
+        Öneri yalnızca yazıyordu: "bu görsele uyan duvar 1,28 × 0,64 m
+        · 4 × 4 kabin". Kullanıcı okuyup uyarının kaybolmasını bekliyor,
+        kaybolmayınca da öneriyi hatalı sanıyordu — oysa öneriyi kimse
+        uygulamamıştı; sütun/satırı elle değiştirmesi gerekiyordu.
+        Basılınca ızgara o sayıya geçiyor, tek ekranlıysa duvar da
+        önerilen ölçüye iniyor; uyarı kendiliğinden kalkıyor.
+      */}
       {oneri ? (
-        <p className="m-0 mt-1 text-[12px] leading-snug text-amber-700/90 dark:text-amber-300/90">
+        <button
+          type="button"
+          onClick={() => onOneri?.(oneri)}
+          className="mt-1 block w-full rounded-md border border-amber-400/70 px-2 py-1 text-left text-[12px] leading-snug text-amber-700 transition-colors hover:bg-amber-100 dark:border-amber-500/40 dark:text-amber-300 dark:hover:bg-amber-500/15"
+        >
           {t('kirp.oneri')
             .replace('{0}', mYazi ? mYazi(oneri.enM) : oneri.enM.toFixed(2))
             .replace('{1}', mYazi ? mYazi(oneri.boyM) : oneri.boyM.toFixed(2))
             .replace('{2}', String(oneri.sut))
             .replace('{3}', String(oneri.sat))
-            .replace('{4}', birim || '')}
-        </p>
+            .replace('{4}', birim || '')}{' '}
+          <span className="font-semibold underline">{t('kirp.oneriUygula')}</span>
+        </button>
       ) : null}
       {kirp ? (
         <div className="mt-1.5 flex items-center gap-2">
@@ -14477,6 +14493,29 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                               })
                             }
                             onKaydir={(p) => setIcerikKirpma((m) => ({ ...m, [e.id]: p }))}
+                            onOneri={(o) => {
+                              /* Düzenlenen ekran elde, duranlar kayıtta. */
+                              if (e.id === aktifEkranId) {
+                                setCols(o.sut)
+                                setRows(o.sat)
+                              } else {
+                                setSabitEkranlar((l) =>
+                                  l.map((x) =>
+                                    x.id === e.id
+                                      ? { ...x, ayar: { ...(x.ayar || {}), cols: o.sut, rows: o.sat } }
+                                      : x,
+                                  ),
+                                )
+                              }
+                              /*
+                               * Duvar bütün ekranların ortak ölçüsü: ancak tek
+                               * ekran varken onun ölçüsüne indirilebilir.
+                               */
+                              if (ekranOzetleri.length === 1) {
+                                setWidth(Math.round(o.enM * 100) / 100)
+                                setHeight(Math.round(o.boyM * 100) / 100)
+                              }
+                            }}
                           />
 
                           {/*

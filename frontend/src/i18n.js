@@ -1486,6 +1486,7 @@ const dict = {
   'kirp.esnet': { tr: 'Esnet', en: 'Stretch', ar: 'تمديد' },
   'kirp.kaydir': { tr: 'Sürükleyerek kaydır', en: 'Drag to reposition', ar: 'اسحب لتغيير الموضع' },
   'kirp.kaydirDugme': { tr: 'Kaydır', en: 'Reposition', ar: 'تحريك' },
+  'kirp.oneriUygula': { tr: 'Uygula', en: 'Apply', ar: 'تطبيق' },
   'kirp.oneri': {
     tr: 'Bu görsele uyan duvar: {0} × {1} m · {2} × {3} {4}',
     en: 'Wall that fits this image: {0} × {1} m · {2} × {3} {4}',
