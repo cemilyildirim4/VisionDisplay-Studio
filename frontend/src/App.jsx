@@ -1828,6 +1828,15 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * kurulduğunda içine yazılıyor, kiosk seçimi de oradan çağırıyor.
    */
   const ortalaRef = useRef(null)
+  /* Her ekranın en son hesaplanmış içerik dilimi (bkz. bolunmusDilimler). */
+  const sonDilimRef = useRef({})
+  /*
+   * Konan dörtgenler ve en son görülen oranlar — tanımları aşağıdaydı,
+   * bölünmüş içerik hesabı (bolunmusDilimler) onlardan ÖNCE çalışıyor.
+   * Açıklamaları kendi kullanım yerlerinde duruyor.
+   */
+  const yerKoseRef = useRef({})
+  const sonOranRef = useRef({})
   /*
    * KİOSKTAN ÖNCEKİ DUVAR ÖLÇÜSÜ.
    *
@@ -9385,7 +9394,43 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      * resim ekranlara gerçek genişlikleri oranında bölünüyor
      * (bkz. icerikBolme).
      */
-    if (scene === 'ozel') return null
+    /*
+     * ═══════════════════════════════════════════════════════════════
+     * FOTOĞRAFTA TÜRETME YOK, KENAR YAPIŞTIRMA VAR.
+     *
+     * Burada hiçbir şey döndürülmüyordu: her ekran yalnızca kullanıcının
+     * tıkladığı dört köşede duruyor. Doğru olan bu — ama birleşik bir
+     * grupta ekranlar köşede BİRBİRİNE DEĞMEK zorunda; elle konan
+     * köşeler birkaç piksel şaşınca aralarında boşluk kalıyor ve tek
+     * görselin bölünmesi de o boşlukta kopuyordu.
+     *
+     * Şekil hâlâ türetilmiyor: her ekranın SAĞ kenarı olduğu gibi
+     * kalıyor, yalnızca SOL kenarı komşusunun sağ kenarına taşınıyor.
+     * Yani kullanıcının koyduğu köşeler bozulmuyor, yalnızca dikiş
+     * kapanıyor. Yerleştirilmemiş ekran zinciri bölüyor.
+     * ═══════════════════════════════════════════════════════════════
+     */
+    if (scene === 'ozel') {
+      const kayitlar = new Map(sabitEkranlar.map((e) => [e.id, e]))
+      const koseAl = (id) =>
+        id === aktifEkranId ? koseMutlak : kayitlar.get(id)?.oran?.map(oranTuvale)
+      const yapisik = new Map()
+      /* Köşe sırası: [solÜst, sağÜst, sağAlt, solAlt] (bkz. koseSirala). */
+      let oncekiSag = null
+      for (const id of grup.uyeler) {
+        const k = koseAl(id)
+        if (!Array.isArray(k) || k.length !== 4 || k.some((p) => !Number.isFinite(p?.x))) {
+          oncekiSag = null
+          continue
+        }
+        const y = oncekiSag
+          ? [{ ...oncekiSag[0] }, { ...k[1] }, { ...k[2] }, { ...oncekiSag[1] }]
+          : k.map((p) => ({ ...p }))
+        yapisik.set(id, y)
+        oncekiSag = [y[1], y[2]]
+      }
+      return yapisik.size ? yapisik : null
+    }
     if (!(fotoYer?.genislik > 0)) return null
     const odak =
       fotoOdak > 1
@@ -9576,8 +9621,17 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     for (const e of sabitEkranlar) {
       const kume = paylasimKumesi(e.id)
       if (!kume) continue
-      /* Birleşmiş gruptaki ekran kendi kaydında değil, türetilmiş yerinde. */
-      const k = grupKoseleri?.get(e.id) || e.oran?.map(oranTuvale)
+      /*
+       * Birleşmiş gruptaki ekran kendi kaydında değil, yapıştırılmış
+       * yerinde. Kayıt bir an için dörtgenini kaybederse yerleştirmede
+       * saklanan köşeler ve en son görülen dörtgen yedek: ekranın
+       * çizimi BAŞKA bir ekranın seçilmesiyle değişmemeli.
+       */
+      const k =
+        grupKoseleri?.get(e.id) ||
+        e.oran?.map(oranTuvale) ||
+        yerKoseRef.current[e.id] ||
+        sonOranRef.current[e.id]?.map(oranTuvale)
       adaylar.push({
         id: e.id,
         koseler: Array.isArray(k) && k.length === 4 ? k : null,
@@ -9615,11 +9669,28 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       if (!d) continue
       for (const [id, v] of d) harita.set(id, v)
       /*
-       * Aynı içeriği bölünmüş seçmiş ama yeri henüz belli olmayan ekran:
-       * içerik çizmiyor. Tamamını çizerse görsel tekrarlanmış görünüyor.
+       * ═══════════════════════════════════════════════════════════════
+       * YERİ BELLİ OLMAYAN EKRAN — SON BİLİNEN DİLİMİYLE.
+       *
+       * Yeri olmayan ekran içerik çizmiyordu (tamamını çizerse görsel
+       * tekrarlanmış görünüyor). Ama "yeri yok" durumu bir AN için de
+       * oluşabiliyor: başka bir ekran seçilince eldeki dörtgen bir
+       * çizimlik boşalıyor ve o ekran simsiyah kalıyordu. Kullanıcının
+       * gördüğü hata buydu: hangi ekranın görüntülü olduğu, seçili
+       * ekrana göre değişiyordu.
+       *
+       * Bir kez dilimi hesaplanmış ekran o dilimi koruyor; yalnızca hiç
+       * yerleştirilmemiş ekran boş kalıyor.
+       * ═══════════════════════════════════════════════════════════════
        */
-      for (const x of liste) if (!x.koseler) harita.set(x.id, { bos: true })
+      for (const x of liste) {
+        if (x.koseler) continue
+        const son = sonDilimRef.current[x.id]
+        harita.set(x.id, son || { bos: true })
+      }
     }
+    /* Hesaplanan dilimler hatırlanıyor (bkz. yukarıdaki yedek). */
+    for (const [id, v] of harita) if (!v?.bos) sonDilimRef.current[id] = v
     return harita.size ? harita : null
   })()
 
@@ -10212,7 +10283,6 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * yazılan dörtgen henüz yerine geçmemiş oluyordu ve yapışma hiç
    * çalışmıyordu. Dörtgenler konuldukları anda burada birikiyor.
    */
-  const yerKoseRef = useRef({})
 
   /*
    * ═══════════════════════════════════════════════════════════════════════
@@ -10236,7 +10306,6 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * bir kez görüldükten sonra kaybolursa ekran artık yerinde kalıyor.
    * ═══════════════════════════════════════════════════════════════════════
    */
-  const sonOranRef = useRef({})
   /** Tuval köşelerini orana çeviriyor; geçersizse null. */
   const koseOrani = (kose) => {
     if (!Array.isArray(kose) || kose.length !== 4) return null
@@ -12799,6 +12868,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
               }
               tuvalW={tuvalBoyut.w}
               tuvalH={tuvalBoyut.h}
+              /* Secili olan da olmayan da AYNI cizimle: sadelik ortak. */
+              sade={!showMeasurements}
               cols={cols}
               rows={rows}
               content={content}

@@ -32,6 +32,8 @@ export default function EkEkranlar({
   /* Ekranın kendi kaydında yoksa panelden gelen değerler kullanılıyor. */
   model = null,
   resolution = null,
+  /* Olculer gizliyken ekran SADE ciziliyor; secili olan da olmayan da. */
+  sade = false,
   curveAmount = 60,
   /* Oran (0..1) → mutlak tuval pikseli. App.jsx'teki dönüşümün aynısı. */
   oranTuvale,
@@ -173,6 +175,7 @@ export default function EkEkranlar({
               type={ayar.type}
               model={model}
               resolution={resolution}
+              sade={sade}
               curveAmount={ayar.curveAmount}
               leftCols={ayar.leftCols}
               rightCols={ayar.rightCols}
@@ -192,7 +195,7 @@ export default function EkEkranlar({
                 style={{
                   position: 'absolute',
                   inset: 0,
-                  boxShadow: 'inset 0 0 0 3px #2962ad',
+                  boxShadow: 'inset 0 0 0 1.5px #2962ad',
                   pointerEvents: 'none',
                   zIndex: 5,
                 }}

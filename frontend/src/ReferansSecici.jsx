@@ -28,8 +28,16 @@ import { cizgiyiUzat } from './alanKenar.js'
  * görünüyor, merkezde de 1 pikselik bir nokta var. Tıklama/sürükleme alanı
  * ayrı ve hâlâ geniş (VURUS) — küçük işaret fareyle tutmayı zorlaştırmıyor.
  */
-const R = 4.5
-const R_SECILI = 6
+/*
+ * İŞARETLER KÜÇÜK, VURUŞ ALANI BÜYÜK.
+ *
+ * Halkalar ve çizgiler kalındı: nokta koyarken işaretin kendisi altındaki
+ * pikseli örtüyor, kullanıcı tam olarak nereye bastığını göremiyordu.
+ * Çizim inceldi (1–1,5 piksel, sık kesikli), halkalar küçüldü; tutma ve
+ * tıklama alanı (VURUS) ise aynı kaldı, yani nokta yine kolay yakalanıyor.
+ */
+const R = 3.2
+const R_SECILI = 4.4
 const VURUS = 18
 
 export default function ReferansSecici({
@@ -418,10 +426,10 @@ export default function ReferansSecici({
             points={dortgen}
             fill="rgba(22,163,74,0.10)"
             stroke="rgba(0,0,0,0.45)"
-            strokeWidth="5.5"
-            strokeDasharray="8 5"
+            strokeWidth="2.2"
+            strokeDasharray="3 3"
           />
-          <polygon points={dortgen} fill="none" stroke={renk} strokeWidth="3" strokeDasharray="8 5" />
+          <polygon points={dortgen} fill="none" stroke={renk} strokeWidth="1.4" strokeDasharray="3 3" />
         </>
       )}
 
@@ -434,7 +442,7 @@ export default function ReferansSecici({
             r="10"
             fill="none"
             stroke="#f59e0b"
-            strokeWidth="2.5"
+            strokeWidth="1.4"
             pointerEvents="none"
           />
           <circle cx={yapisan.x} cy={yapisan.y} r="2" fill="#f59e0b" pointerEvents="none" />
@@ -458,8 +466,8 @@ export default function ReferansSecici({
             x2={imlec.x}
             y2={imlec.y}
             stroke="rgba(0,0,0,0.4)"
-            strokeWidth="4.5"
-            strokeDasharray="5 6"
+            strokeWidth="2"
+            strokeDasharray="3 3"
             pointerEvents="none"
           />
           <line
@@ -468,8 +476,8 @@ export default function ReferansSecici({
             x2={imlec.x}
             y2={imlec.y}
             stroke={renk}
-            strokeWidth="2.4"
-            strokeDasharray="5 6"
+            strokeWidth="1.2"
+            strokeDasharray="3 3"
             pointerEvents="none"
           />
           {/* Yarım çizginin uzantısı: kesişimin yeri şimdiden belli olsun. */}
@@ -483,8 +491,8 @@ export default function ReferansSecici({
                   x2={u[1].x}
                   y2={u[1].y}
                   stroke={renk}
-                  strokeWidth="1.4"
-                  strokeDasharray="7 7"
+                  strokeWidth="1"
+                  strokeDasharray="3 3"
                   opacity="0.45"
                   pointerEvents="none"
                 />
@@ -498,8 +506,8 @@ export default function ReferansSecici({
               x2={noktalar[0].x}
               y2={noktalar[0].y}
               stroke={renk}
-              strokeWidth="1.6"
-              strokeDasharray="5 6"
+              strokeWidth="1.2"
+              strokeDasharray="3 3"
               opacity="0.4"
               pointerEvents="none"
             />
@@ -526,13 +534,13 @@ export default function ReferansSecici({
                   x2={u[1].x}
                   y2={u[1].y}
                   stroke={renk}
-                  strokeWidth="1.6"
-                  strokeDasharray="7 7"
+                  strokeWidth="1.2"
+                  strokeDasharray="3 3"
                   opacity="0.55"
                 />
               )}
-              <line x1={c[0].x} y1={c[0].y} x2={c[1].x} y2={c[1].y} stroke="rgba(0,0,0,0.45)" strokeWidth="5.5" />
-              <line x1={c[0].x} y1={c[0].y} x2={c[1].x} y2={c[1].y} stroke={renk} strokeWidth="3" />
+              <line x1={c[0].x} y1={c[0].y} x2={c[1].x} y2={c[1].y} stroke="rgba(0,0,0,0.45)" strokeWidth="2.2" />
+              <line x1={c[0].x} y1={c[0].y} x2={c[1].x} y2={c[1].y} stroke={renk} strokeWidth="1.4" />
             </g>
           )
         })}
@@ -540,7 +548,7 @@ export default function ReferansSecici({
       {/* Bulunan köşe: eklemeden önce nerede olacağı görünüyor. */}
       {kesisimNoktasi && (
         <g pointerEvents="none">
-          <circle cx={kesisimNoktasi.x} cy={kesisimNoktasi.y} r="11" fill="none" stroke="#f59e0b" strokeWidth="2.5" />
+          <circle cx={kesisimNoktasi.x} cy={kesisimNoktasi.y} r="11" fill="none" stroke="#f59e0b" strokeWidth="1.4" />
           <circle cx={kesisimNoktasi.x} cy={kesisimNoktasi.y} r="2.5" fill="#f59e0b" />
         </g>
       )}
@@ -552,16 +560,16 @@ export default function ReferansSecici({
             points={yol}
             fill="none"
             stroke="rgba(0,0,0,0.45)"
-            strokeWidth="5.5"
-            strokeDasharray="8 5"
+            strokeWidth="2.2"
+            strokeDasharray="3 3"
             strokeLinejoin="round"
           />
           <polyline
             points={yol}
             fill="none"
             stroke={renk}
-            strokeWidth="3"
-            strokeDasharray="8 5"
+            strokeWidth="1.4"
+            strokeDasharray="3 3"
             strokeLinejoin="round"
           />
         </>
@@ -569,8 +577,8 @@ export default function ReferansSecici({
 
       {cizgiKipi && a && b && (
         <>
-          <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="rgba(0,0,0,0.45)" strokeWidth="5.5" strokeDasharray="8 5" />
-          <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={renk} strokeWidth="3" strokeDasharray="8 5" />
+          <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="rgba(0,0,0,0.45)" strokeWidth="2.2" strokeDasharray="3 3" />
+          <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={renk} strokeWidth="1.4" strokeDasharray="3 3" />
           {/*
             PİKSEL ROZETİ KALDIRILDI.
 
@@ -710,7 +718,7 @@ export default function ReferansSecici({
             r={i === secili ? R_SECILI : R}
             fill="none"
             stroke="#fff"
-            strokeWidth={i === secili ? 3.5 : 3}
+            strokeWidth={i === secili ? 1.8 : 1.4}
             opacity="0.9"
             pointerEvents="none"
           />
@@ -720,7 +728,7 @@ export default function ReferansSecici({
             r={i === secili ? R_SECILI : R}
             fill="none"
             stroke={renk}
-            strokeWidth={i === secili ? 2 : 1.4}
+            strokeWidth={i === secili ? 1.2 : 1}
             pointerEvents="none"
           />
           {/* Tam konum: halkanın ortasındaki tek nokta. */}
@@ -737,7 +745,7 @@ export default function ReferansSecici({
             fontWeight="700"
             fill={renk}
             stroke="#fff"
-            strokeWidth="2.5"
+            strokeWidth="1.4"
             paintOrder="stroke"
             pointerEvents="none"
           >
