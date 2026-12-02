@@ -15,6 +15,8 @@ public class Campaign
     public int Version { get; set; } = 1;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    /// <summary>Veritabanı sütunu değil; liste/detayda kullanım sayısı.</summary>
+    public int UsageCount { get; set; }
     public List<CampaignTier> Tiers { get; set; } = [];
 }
 

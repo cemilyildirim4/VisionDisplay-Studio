@@ -88,6 +88,7 @@ public sealed class CampaignRepository : ICampaignRepository
             ActiveOnly = activeOnly,
         })).ToList();
         await AttachChildrenAsync(connection, campaigns);
+        await AttachUsageCountsAsync(connection, campaigns);
         return campaigns;
     }
 
@@ -304,6 +305,7 @@ public sealed class CampaignRepository : ICampaignRepository
         var campaign = await connection.QueryFirstOrDefaultAsync<Campaign>(sql, new { Id = id }, transaction);
         if (campaign is null) return null;
         await AttachChildrenAsync(connection, [campaign], transaction);
+        await AttachUsageCountsAsync(connection, [campaign], transaction);
         return campaign;
     }
 
@@ -331,6 +333,32 @@ public sealed class CampaignRepository : ICampaignRepository
             tier.Rewards = byTier.TryGetValue(tier.Id, out var list) ? list : [];
         foreach (var campaign in campaigns)
             campaign.Tiers = byCampaign.TryGetValue(campaign.Id, out var list) ? list : [];
+    }
+
+    private static async Task AttachUsageCountsAsync(
+        IDbConnection connection,
+        List<Campaign> campaigns,
+        IDbTransaction? transaction = null)
+    {
+        if (campaigns.Count == 0) return;
+        const string sql = @"
+            SELECT campaign_id AS CampaignId, COUNT(1)::int AS Cnt
+            FROM campaign_usages
+            WHERE campaign_id = ANY(@Ids)
+            GROUP BY campaign_id";
+        var rows = await connection.QueryAsync<UsageCountRow>(
+            sql,
+            new { Ids = campaigns.Select(c => c.Id).ToArray() },
+            transaction);
+        var map = rows.ToDictionary(r => r.CampaignId, r => r.Cnt);
+        foreach (var campaign in campaigns)
+            campaign.UsageCount = map.TryGetValue(campaign.Id, out var n) ? n : 0;
+    }
+
+    private sealed class UsageCountRow
+    {
+        public int CampaignId { get; set; }
+        public int Cnt { get; set; }
     }
 
     private static async Task InsertTiersAsync(IDbConnection connection, IDbTransaction tx, Campaign campaign)

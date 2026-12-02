@@ -317,7 +317,7 @@ public class InMemoryCampaignRepository : ICampaignRepository
         }
     }
 
-    private static Campaign Clone(Campaign c) => new()
+    private Campaign Clone(Campaign c) => new()
     {
         Id = c.Id,
         Name = c.Name,
@@ -332,6 +332,7 @@ public class InMemoryCampaignRepository : ICampaignRepository
         Version = c.Version,
         CreatedAt = c.CreatedAt,
         UpdatedAt = c.UpdatedAt,
+        UsageCount = _usages.Count(u => u.CampaignId == c.Id),
         Tiers = c.Tiers.Select(t => new CampaignTier
         {
             Id = t.Id,

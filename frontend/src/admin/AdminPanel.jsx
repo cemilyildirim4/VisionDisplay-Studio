@@ -9,6 +9,7 @@ import { TESTER_ROLE_ENABLED } from '../featureFlags.js'
 import { useSession } from '../SessionContext.jsx'
 import HardwareCatalogSection from './HardwareCatalogSection.jsx'
 import LaborMultiplierSection from './LaborMultiplierSection.jsx'
+import CampaignsSection from './CampaignsSection.jsx'
 import { mmYazi } from '../birim.js'
 import { turkiyeTarihSaat } from '../turkiyeSaati.js'
 import { taslagiSil } from '../tasarimTaslagi.js'
@@ -20,7 +21,7 @@ import { taslagiSil } from '../tasarimTaslagi.js'
  * Gruplar:
  *  - Genel:   Dashboard (özet + analitik)
  *  - Ürün:    Modeller, Seriler, Donanım, İşçilik Çarpanı
- *  - Satış:   Teklifler, Kayıtlı Projeler
+ *  - Satış:   Teklifler, Kayıtlı Projeler, Kampanyalar
  *  - Sistem:  Sohbet Kayıtları, Geri Bildirimler, Kullanıcılar
  *
  * Veriler doğrudan API üzerinden okunur/yazılır; API kapalıysa ekran uyarı gösterir
@@ -57,6 +58,7 @@ const TAB_GROUPS = [
     items: [
       { key: 'quotes', label: 'Teklifler' },
       { key: 'configs', label: 'Kayıtlı Projeler' },
+      { key: 'campaigns', label: 'Kampanyalar' },
     ],
   },
   {
@@ -466,10 +468,11 @@ export default function AdminPanel() {
     logout()
   }
 
-  const askConfirm = (title, body, onConfirm) => {
+  const askConfirm = (title, body, onConfirm, confirmLabel) => {
     setConfirm({
       title,
       body,
+      confirmLabel,
       onConfirm: async () => {
         setConfirm(null)
         await onConfirm()
@@ -1212,6 +1215,7 @@ export default function AdminPanel() {
         open={!!confirm}
         title={confirm?.title}
         body={confirm?.body}
+        confirmLabel={confirm?.confirmLabel}
         onCancel={() => setConfirm(null)}
         onConfirm={confirm?.onConfirm}
       />
@@ -1930,6 +1934,10 @@ export default function AdminPanel() {
               </div>
             </div>
           </>
+        )}
+
+        {tab === 'campaigns' && (
+          <CampaignsSection oturumDustu={oturumDustu} askConfirm={askConfirm} />
         )}
 
         {/* ================= TEKLİFLER ================= */}
