@@ -263,6 +263,29 @@ export default function Birlesim2D({
     parcalar.map((p) => ({ w: p.w, t: p.t, yuvarlak: !!p.e.yuvarlakSag })),
   ).map((d) => ({ ...d, p: parcalar[d.i], dilim: d.yay }))
   if (!dilimler.length) return null
+  /*
+   * ═══════════════════════════════════════════════════════════════════
+   * YAN YÜZ YALNIZCA YÜZEYİN BİTTİĞİ YERDE.
+   *
+   * Her dilim kendi iki yan yüzünü çiziyordu. Düz bir ekranda bu yüzler
+   * komşu dilimin içinde kalıp görünmüyor; YUVARLAK birleşimde ise
+   * dilimler birbirine göre birkaç derece dönük olduğu için aralarından
+   * sıyrılıp görüntünün ÜSTÜNE gri dikey çizgiler olarak çıkıyorlardı.
+   * Kullanıcının gördüğü hata buydu: kavisli tasarımın her yerinde çizgi.
+   *
+   * Kabin tek bir kutu: yan yüzü yalnızca yüzeyin BİTTİĞİ yerde var —
+   * dizinin iki ucunda ve köşeli bir eklemin iki yanında. Yuvarlak
+   * eklemde iki ekran tek yüzey olduğu için orada da yan yüz yok.
+   * ═══════════════════════════════════════════════════════════════════
+   */
+  const ayniYuzey = (k) => {
+    const a = dilimler[k]
+    const b = dilimler[k + 1]
+    if (!a || !b) return false
+    if (a.p === b.p) return true
+    return !!a.p.e.yuvarlakSag
+  }
+
   /* Ölçüm kancası dilim sırasını buradan okuyor (bkz. useLayoutEffect). */
   bilgiRef.current = dilimler.map((d) => ({
     id: d.p.e.id,
@@ -609,6 +632,9 @@ export default function Birlesim2D({
           }deg)`
           /* Gövde yalnızca gerçek derinlik varsa; bir pikselin altı görünmez. */
           const govdeVar = derinlikPx >= 1
+          /* Yan yüz yalnızca yüzeyin bittiği kenarda (bkz. ayniYuzey). */
+          const solKenar = i === 0 || !ayniYuzey(i - 1)
+          const sagKenar = !ayniYuzey(i)
           /*
            * Yan yüz dilimin kenarına taşınıp derinliğin ortasına çekiliyor ve
            * 90° çevrilerek yan düzleme yatıyor: z ekseninde 0 ile -derinlik
@@ -644,8 +670,8 @@ export default function Birlesim2D({
                     transform: `${yerlesim} translateZ(${-derinlikPx}px)`,
                   }}
                 />
-                <div data-govde="1" style={yanYuz(-1)} />
-                <div data-govde="1" style={yanYuz(1)} />
+                {solKenar && <div data-govde="1" style={yanYuz(-1)} />}
+                {sagKenar && <div data-govde="1" style={yanYuz(1)} />}
               </>
             )}
             <div

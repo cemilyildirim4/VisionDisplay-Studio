@@ -3343,7 +3343,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     /* Köşe biçimi (köşeli/yuvarlak) ayarlanabilir her birleşimde geçerli. */
     const koseBicimleri =
       ayarlanir && Array.isArray(grup.eklemler)
-        ? Array.from({ length: uyeSayisi - 1 }, (_, j) => grup.eklemler[j]?.kose || 'koseli')
+        ? Array.from({ length: uyeSayisi - 1 }, (_, j) => grup.eklemler[j]?.kose || 'yuvarlak')
         : null
     const geo = birlesimGeometrisi(uyeParcalari, aci, grup.lYon || 'ice', koseBicimleri)
     /*
@@ -6186,13 +6186,25 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             ? 90
             : eklemVarsayilanAcisi(sonTip, j, sirali.length, aci ?? 135)),
         /*
-         * L, U ve küp KÖŞELİ doğuyor: köşesi yuvarlatılmış bir L artık
-         * L gibi okunmuyor. Aynı tip içinde kullanıcının seçimi korunuyor.
+         * ═══════════════════════════════════════════════════════════
+         * EKLEM YUVARLAK DOĞUYOR.
+         *
+         * Köşeli doğuyordu ("köşesi yuvarlatılmış bir L artık L gibi
+         * okunmuyor" diye). Gerçek kurulumda öyle değil: iki ekran
+         * birleştiğinde LED köşede BÜKÜLÜYOR, araya kabin kalınlığı ya
+         * da koyu bir dikiş girmiyor. Köşeli varsayılan olduğu sürece
+         * kullanıcı her birleşimde ayrıca Yuvarlak’a basmak zorundaydı
+         * ve basmayınca köşede gri bir bant görüyordu.
+         *
+         * Köşeli seçeneği duruyor: köşeye düz kabin konan kurulumlar da
+         * var. Yalnızca varsayılan değişti. Aynı tip içinde kullanıcının
+         * seçimi yine korunuyor.
+         * ═══════════════════════════════════════════════════════════
          */
         kose:
           GRUP_TAM_SAYI[sonTip] && eski?.tip !== sonTip
-            ? 'koseli'
-            : eski?.eklemler?.[j]?.kose || 'koseli',
+            ? 'yuvarlak'
+            : eski?.eklemler?.[j]?.kose || 'yuvarlak',
       })),
     }))
   }
@@ -6485,7 +6497,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
           uyeler: kalan,
           eklemler: Array.from({ length: kalan.length - 1 }, (_, j) => ({
             aci: eklemVarsayilanAcisi('acili', j, kalan.length, g.aci ?? 135),
-            kose: g.eklemler?.[j]?.kose || 'koseli',
+            kose: g.eklemler?.[j]?.kose || 'yuvarlak',
           })),
         })
       } else {
@@ -14186,7 +14198,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                                 ...g,
                                 eklemler: Array.from({ length: eklemSayisi }, (_, j) => ({
                                   aci: aci(j),
-                                  kose: g.eklemler?.[j]?.kose || 'koseli',
+                                  kose: g.eklemler?.[j]?.kose || 'yuvarlak',
                                 })),
                               }
                             })
@@ -14302,10 +14314,30 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                           const solSira = ekranParcalari.find((x) => x.id === id)?.sira ?? j + 1
                           const sagSira =
                             ekranParcalari.find((x) => x.id === grup.uyeler[j + 1])?.sira ?? j + 2
-                          const deger =
+                          /*
+                           * ═══════════════════════════════════════════
+                           * DIŞA DÖNÜNCE AÇI DA DÖNÜYOR: 90 → 270.
+                           *
+                           * Saklanan açı her zaman İÇERİDEN ölçülen açı
+                           * (10–180); yön ayrı bir alanda (lYon). Kutuda
+                           * da hep o sayı yazıyordu: kullanıcı "Dışa
+                           * doğru"ya basınca ekranlar dönüyor ama kutuda
+                           * yine 90 duruyordu. Oysa aynı köşe dışarıdan
+                           * 270 derecedir; sayı yönü söylemiyordu.
+                           *
+                           * Kutuda artık BAKILAN TARAFTAN ölçülen açı
+                           * yazıyor. 180’den büyük bir sayı yazmak da
+                           * köşeyi dışa çeviriyor, yani düğmeye basmakla
+                           * sayıyı yazmak aynı şey. İkisi toplamda hep
+                           * 360 ediyor: içe 135 ↔ dışa 225.
+                           * ═══════════════════════════════════════════
+                           */
+                          const disaDonuk = (grup.lYon || 'ice') === 'disa'
+                          const icAci =
                             grup.eklemler?.[j]?.aci ??
                             eklemVarsayilanAcisi(grupTipi, j, grup.uyeler.length)
-                          const disinda = !(deger >= 90 && deger <= 180)
+                          const deger = disaDonuk && icAci !== 180 ? 360 - icAci : icAci
+                          const disinda = !(icAci >= 90 && icAci <= 180)
                           return (
                             <div key={id} className="flex min-w-0 flex-col gap-1">
                               <div className="flex min-w-0 items-center gap-1.5">
@@ -14315,11 +14347,14 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                                 <input
                                   type="number"
                                   min="10"
-                                  max="180"
+                                  max="350"
                                   step="1"
                                   value={deger}
                                   onChange={(e) => {
-                                    const v = Number(e.target.value)
+                                    const yazilan = Number(e.target.value)
+                                    /* 180’in üstü dışa dönük köşe demek. */
+                                    const disa = Number.isFinite(yazilan) && yazilan > 180
+                                    const v = disa ? 360 - yazilan : yazilan
                                     setGrup((g) => {
                                       if (!g) return g
                                       const liste = Array.from(
@@ -14328,7 +14363,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                                           aci:
                                             g.eklemler?.[k]?.aci ??
                                             eklemVarsayilanAcisi(g.tip, k, g.uyeler.length),
-                                          kose: g.eklemler?.[k]?.kose || 'koseli',
+                                          kose: g.eklemler?.[k]?.kose || 'yuvarlak',
                                         }),
                                       )
                                       liste[j] = {
@@ -14336,12 +14371,17 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                                           ? v
                                           : eklemVarsayilanAcisi(g.tip, j, g.uyeler.length),
                                         /* Köşe biçimi açı yazılırken kaybolmuyor. */
-                                        kose: g.eklemler?.[j]?.kose || 'koseli',
+                                        kose: g.eklemler?.[j]?.kose || 'yuvarlak',
                                       }
-                                      return { ...g, eklemler: liste }
+                                      /*
+                                       * Yön grubun tamamına ait: bir köşeye 270
+                                       * yazmak bütün grubu dışa çeviriyor — "Dışa
+                                       * doğru" düğmesine basmakla aynı şey.
+                                       */
+                                      return { ...g, eklemler: liste, lYon: disa ? 'disa' : 'ice' }
                                     })
                                   }}
-                                  className="w-14 shrink-0 rounded-md border border-neutral-300 bg-white px-1.5 py-1 text-[15px] text-neutral-800 outline-none focus:border-brand dark:border-[#39414f] dark:bg-[#232936] dark:text-neutral-200"
+                                  className="w-16 shrink-0 rounded-md border border-neutral-300 bg-white px-1.5 py-1 text-[15px] tabular-nums text-neutral-800 outline-none focus:border-brand dark:border-[#39414f] dark:bg-[#232936] dark:text-neutral-200"
                                 />
                                 <span className="shrink-0 text-[15px] text-neutral-500 dark:text-neutral-400">°</span>
                               </div>
@@ -14360,7 +14400,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                                             aci:
                                               g.eklemler?.[q]?.aci ??
                                               eklemVarsayilanAcisi(g.tip, q, g.uyeler.length),
-                                            kose: g.eklemler?.[q]?.kose || 'koseli',
+                                            kose: g.eklemler?.[q]?.kose || 'yuvarlak',
                                           }),
                                         )
                                         liste[j] = { ...liste[j], kose: kb }
@@ -14368,7 +14408,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                                       })
                                     }
                                     className={`flex-1 px-1 py-1 text-[12px] ${
-                                      (grup.eklemler?.[j]?.kose || 'koseli') === kb
+                                      (grup.eklemler?.[j]?.kose || 'yuvarlak') === kb
                                         ? 'bg-brand text-white'
                                         : 'text-neutral-600 dark:text-neutral-300'
                                     }`}

@@ -129,6 +129,29 @@ export default function FotoYerlesim3D({
   ).map((x) => ({ ...x, p: parcalar[x.i], dilim: x.yay }))
   if (!dilimler.length) return null
 
+  /*
+   * ═══════════════════════════════════════════════════════════════════
+   * YAN YÜZ YALNIZCA YÜZEYİN BİTTİĞİ YERDE.
+   *
+   * Her dilim kendi iki yan yüzünü çiziyordu. Düz bir ekranda bu yüzler
+   * komşu dilimin içinde kalıp görünmüyor; YUVARLAK birleşimde ise
+   * dilimler birbirine göre birkaç derece dönük olduğu için aralarından
+   * sıyrılıp görüntünün ÜSTÜNE gri dikey çizgiler olarak çıkıyorlardı.
+   * Kullanıcının gördüğü hata buydu: kavisli tasarımın her yerinde çizgi.
+   *
+   * Kabin tek bir kutu: yan yüzü yalnızca yüzeyin BİTTİĞİ yerde var —
+   * dizinin iki ucunda ve köşeli bir eklemin iki yanında. Yuvarlak
+   * eklemde iki ekran tek yüzey olduğu için orada da yan yüz yok.
+   * ═══════════════════════════════════════════════════════════════════
+   */
+  const ayniYuzey = (k) => {
+    const a = dilimler[k]
+    const b = dilimler[k + 1]
+    if (!a || !b) return false
+    if (a.p === b.p) return true
+    return !!a.p.e.yuvarlakSag
+  }
+
   let zx = 0
   let zz = 0
   for (const s of dilimler) {
@@ -270,6 +293,9 @@ export default function FotoYerlesim3D({
              * Scene3D); kalınlığı girilmemiş modelde hiç çizilmiyor.
              */
             const govdeVar = derinlikPx >= 1
+            /* Yan yüz yalnızca yüzeyin bittiği kenarda (bkz. ayniYuzey). */
+            const solKenar = i === 0 || !ayniYuzey(i - 1)
+            const sagKenar = !ayniYuzey(i)
             const yanYuz = (yon) => ({
               position: 'absolute',
               left: 0,
@@ -298,8 +324,8 @@ export default function FotoYerlesim3D({
                       transform: `${yerlesim} translateZ(${-derinlikPx}px)`,
                     }}
                   />
-                  <div style={yanYuz(-1)} />
-                  <div style={yanYuz(1)} />
+                  {solKenar && <div style={yanYuz(-1)} />}
+                  {sagKenar && <div style={yanYuz(1)} />}
                 </>
               )}
               <div
