@@ -1224,6 +1224,18 @@ export default function WallPreview({
   const donuk = !!(donus && (donus.yaw || donus.egim))
 
   /*
+   * TEK EKRAN + TASARIM EKRANI: DONDURME YOK.
+   *
+   * Dondurme coklu yerlesim icindi: L ya da U bir tasarimin yan kolunu
+   * gormenin baska yolu yok. Tek bir dikdortgen ekranda ise kazanci yok,
+   * zarari var: kullanicinin tasarimi kaydirmak ya da tiklamak icin
+   * yaptigi her surukleme ekrani cevirip olcu etiketlerini sekle
+   * bindiriyordu. Sahnelerde (AVM, meydan, kendi fotografi) duruyor;
+   * orada bakis acisi tasarimin bir parcasi.
+   */
+  const donusVar = !!onDonus && (sahneVar || (screens?.length || 0) > 1)
+
+  /*
    * "YÖNÜ SIFIRLA" VARSAYILAN BAKIŞA DÖNDÜRÜYOR.
    *
    * Varsayılan bakış artık her zaman karşıdan değil: çoklu tasarım, bir
@@ -1238,7 +1250,7 @@ export default function WallPreview({
   /* Fareyle döndürme: basıldığı yer ve o andaki açı. */
   const donusBas = useRef(null)
   const donusBaslat = (ev) => {
-    if (!onDonus || ev.button !== 0) return
+    if (!donusVar || ev.button !== 0) return
     donusBas.current = {
       x: ev.clientX,
       y: ev.clientY,
@@ -1970,9 +1982,9 @@ export default function WallPreview({
                     alignItems: 'flex-end',
                     justifyContent: 'center',
                     opacity: ekranGizle ? 0 : undefined,
-                    cursor: onDonus ? 'grab' : undefined,
+                    cursor: donusVar ? 'grab' : undefined,
                     /* Dokunmatikte kaydırma yerine döndürme. */
-                    touchAction: onDonus ? 'none' : undefined,
+                    touchAction: donusVar ? 'none' : undefined,
                   }}
                   onPointerDown={donusBaslat}
                   onPointerMove={donusSurdur}
@@ -2763,7 +2775,7 @@ export default function WallPreview({
               onPointerMove={kose ? undefined : donusSurdur}
               onPointerUp={kose ? undefined : donusBitir}
               onPointerCancel={kose ? undefined : donusBitir}
-              onDoubleClick={kose ? undefined : () => onDonus?.({ yaw: 0, egim: 0 })}
+              onDoubleClick={donusVar && !kose ? () => onDonus?.({ yaw: 0, egim: 0 }) : undefined}
               style={{
                 width: screenW,
                 height: screenH,
@@ -2774,9 +2786,9 @@ export default function WallPreview({
                     : undefined,
                 /* Homografi köşeden ölçüyor; kendi ekseninde dönüş merkezden. */
                 transformOrigin: kose ? '0 0' : '50% 50%',
-                cursor: !kose && onDonus ? 'grab' : undefined,
+                cursor: !kose && donusVar ? 'grab' : undefined,
                 /* Dokunmatikte kaydırma yerine döndürme. */
-                touchAction: !kose && onDonus ? 'none' : undefined,
+                touchAction: !kose && donusVar ? 'none' : undefined,
                 /* Duvarı aşan tasarım: ince kırmızı çizgi (bkz. tasmaCizgi). */
                 outline: tasmaCizgi ? '1px solid #dc2626' : undefined,
                 outlineOffset: tasmaCizgi ? '1px' : undefined,

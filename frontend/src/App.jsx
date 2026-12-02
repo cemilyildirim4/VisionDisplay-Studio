@@ -467,6 +467,10 @@ function GorselUyumu({ t, url, resW, resH, kirp, kaydir, onKirp, onEsnet, onKayd
 
   const tutamak = useRef(null)
   const kutuRef = useRef(null)
+  const dugmeRef = useRef(null)
+  /* Onizleme ayri bir katmanda acilip kapaniyor; yeri dugmeye gore. */
+  const [acik, setAcik] = useState(false)
+  const [yer, setYer] = useState(null)
 
   if (!url || !(resW > 0) || !(resH > 0) || !(dogal?.w > 0) || !(dogal?.h > 0)) return null
   const ekranOran = resW / resH
@@ -483,6 +487,33 @@ function GorselUyumu({ t, url, resW, resH, kirp, kaydir, onKirp, onEsnet, onKayd
   const olcek = Math.max(onEn / dogal.w, onBoy / dogal.h)
   const tasmaX = Math.max(0, dogal.w * olcek - onEn)
   const tasmaY = Math.max(0, dogal.h * olcek - onBoy)
+
+  /*
+   * ONIZLEME PANELDE DEGIL, USTTE ACILIYOR.
+   *
+   * Onizleme kartin icinde duruyordu: 168 piksellik kare + aciklama
+   * satiri, kartin neredeyse yarisi. Oysa kaydirma bir kerelik bir is;
+   * surekli ekranda durmasi gerekmiyor. Artik kartta yalnizca "Kaydir"
+   * dugmesi var, onizleme basildiginda aciliyor.
+   *
+   * Katman "fixed": yan panel kayan bir alan, icine mutlak konumla
+   * konan bir kutu panelin kenarinda kirpilirdi. Konum dugmenin ekran
+   * uzerindeki yerinden hesaplaniyor, asagi sigmazsa yukari aciliyor.
+   */
+  const katmanEn = onEn + 16
+  const katmanBoy = onBoy + 46
+  const ac = () => {
+    const r = dugmeRef.current?.getBoundingClientRect()
+    if (!r) return
+    const sol = Math.max(8, Math.min(window.innerWidth - katmanEn - 8, r.left))
+    const altta = r.bottom + 6
+    const ust =
+      altta + katmanBoy > window.innerHeight - 8
+        ? Math.max(8, r.top - katmanBoy - 6)
+        : altta
+    setYer({ sol, ust })
+    setAcik(true)
+  }
 
   const basla = (ev) => {
     if (!kirp) return
@@ -511,37 +542,26 @@ function GorselUyumu({ t, url, resW, resH, kirp, kaydir, onKirp, onEsnet, onKayd
           .replace('{1}', String(Math.round(resH)))}
       </p>
       {kirp ? (
-        <>
-          <div
-            ref={kutuRef}
-            onPointerDown={basla}
-            onPointerMove={kaydirmayiSurdur}
-            onPointerUp={bitir}
-            onPointerCancel={bitir}
-            className="mt-2 cursor-grab touch-none overflow-hidden rounded border border-amber-300 active:cursor-grabbing dark:border-amber-500/40"
-            style={{
-              width: onEn,
-              height: onBoy,
-              maxWidth: '100%',
-              backgroundImage: `url("${url}")`,
-              backgroundSize: 'cover',
-              backgroundPosition: `${x * 100}% ${y * 100}%`,
-              backgroundRepeat: 'no-repeat',
+        <div className="mt-1.5 flex items-center gap-2">
+          <button
+            type="button"
+            ref={dugmeRef}
+            onClick={ac}
+            className="shrink-0 rounded-md border border-amber-400 px-2 py-1 text-[12.5px] font-semibold text-amber-700 transition-colors hover:bg-amber-100 dark:border-amber-500/50 dark:text-amber-300 dark:hover:bg-amber-500/15"
+          >
+            {t('kirp.kaydirDugme')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAcik(false)
+              onEsnet()
             }}
-          />
-          <div className="mt-1.5 flex items-center gap-2">
-            <span className="text-[12px] text-amber-700 dark:text-amber-300">
-              {t('kirp.kaydir')}
-            </span>
-            <button
-              type="button"
-              onClick={onEsnet}
-              className="ml-auto shrink-0 rounded-md border border-amber-400 px-2 py-1 text-[12.5px] font-medium text-amber-700 transition-colors hover:bg-amber-100 dark:border-amber-500/50 dark:text-amber-300 dark:hover:bg-amber-500/15"
-            >
-              {t('kirp.esnet')}
-            </button>
-          </div>
-        </>
+            className="ml-auto shrink-0 rounded-md border border-amber-400 px-2 py-1 text-[12.5px] font-medium text-amber-700 transition-colors hover:bg-amber-100 dark:border-amber-500/50 dark:text-amber-300 dark:hover:bg-amber-500/15"
+          >
+            {t('kirp.esnet')}
+          </button>
+        </div>
       ) : (
         <button
           type="button"
@@ -551,6 +571,46 @@ function GorselUyumu({ t, url, resW, resH, kirp, kaydir, onKirp, onEsnet, onKayd
           {t('kirp.doldur')}
         </button>
       )}
+      {kirp && acik && yer ? (
+        <>
+          {/* Disariya basinca kapaniyor. */}
+          <div className="fixed inset-0 z-[60]" onPointerDown={() => setAcik(false)} />
+          <div
+            className="fixed z-[61] rounded-lg border border-amber-300 bg-white p-2 shadow-xl dark:border-amber-500/40 dark:bg-[#1d222b]"
+            style={{ left: yer.sol, top: yer.ust, width: katmanEn }}
+          >
+            <div
+              ref={kutuRef}
+              onPointerDown={basla}
+              onPointerMove={kaydirmayiSurdur}
+              onPointerUp={bitir}
+              onPointerCancel={bitir}
+              className="cursor-grab touch-none overflow-hidden rounded border border-amber-300 active:cursor-grabbing dark:border-amber-500/40"
+              style={{
+                width: onEn,
+                height: onBoy,
+                maxWidth: '100%',
+                backgroundImage: `url("${url}")`,
+                backgroundSize: 'cover',
+                backgroundPosition: `${x * 100}% ${y * 100}%`,
+                backgroundRepeat: 'no-repeat',
+              }}
+            />
+            <div className="mt-1.5 flex items-center gap-2">
+              <span className="text-[11.5px] leading-tight text-neutral-500 dark:text-neutral-400">
+                {t('kirp.kaydir')}
+              </span>
+              <button
+                type="button"
+                onClick={() => setAcik(false)}
+                className="ml-auto shrink-0 rounded-md border border-neutral-300 px-2 py-0.5 text-[12px] font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-[#39414f] dark:text-neutral-300 dark:hover:bg-[#262c36]"
+              >
+                {t('kirp.tamam')}
+              </button>
+            </div>
+          </div>
+        </>
+      ) : null}
     </div>
   )
 }

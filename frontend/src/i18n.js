@@ -1485,6 +1485,8 @@ const dict = {
   'kirp.doldur': { tr: 'Kırparak doldur', en: 'Crop to fill', ar: 'قص للملء' },
   'kirp.esnet': { tr: 'Esnet', en: 'Stretch', ar: 'تمديد' },
   'kirp.kaydir': { tr: 'Sürükleyerek kaydır', en: 'Drag to reposition', ar: 'اسحب لتغيير الموضع' },
+  'kirp.kaydirDugme': { tr: 'Kaydır', en: 'Reposition', ar: 'تحريك' },
+  'kirp.tamam': { tr: 'Tamam', en: 'Done', ar: 'تم' },
   'kiosk.totemInce': { tr: 'İnce totem', en: 'Slim totem', ar: 'توتم نحيف' },
   'kiosk.totemGenis': { tr: 'Geniş totem', en: 'Wide totem', ar: 'توتم عريض' },
   'kiosk.pult': { tr: 'Dokunmatik pult', en: 'Touch lectern', ar: 'منصة لمسية' },
