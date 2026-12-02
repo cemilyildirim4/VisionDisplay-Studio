@@ -449,7 +449,23 @@ function eklemVarsayilanAcisi(tip, j, uyeSayisi, aciliAci = 180) {
  * görülen şey tasarımda görünenin aynısı.
  * ═══════════════════════════════════════════════════════════════════════
  */
-function GorselUyumu({ t, url, resW, resH, kirp, kaydir, onKirp, onEsnet, onKaydir }) {
+function GorselUyumu({
+  t,
+  url,
+  resW,
+  resH,
+  kabinEnM,
+  kabinBoyM,
+  sut,
+  sat,
+  birim,
+  mYazi,
+  kirp,
+  kaydir,
+  onKirp,
+  onEsnet,
+  onKaydir,
+}) {
   const [dogal, setDogal] = useState(null)
   useEffect(() => {
     setDogal(null)
@@ -477,6 +493,46 @@ function GorselUyumu({ t, url, resW, resH, kirp, kaydir, onKirp, onEsnet, onKayd
   const gorselOran = dogal.w / dogal.h
   /* Oran farkı %12nin altındaysa ezilme gözle görülmüyor: susuyoruz. */
   if (!kirp && Math.abs(gorselOran / ekranOran - 1) < 0.12) return null
+
+  /*
+   * ═══════════════════════════════════════════════════════════════
+   * "PEKİ KAÇ KABİN OLMALI?" — UYARI ARTIK CEVABINI DA VERİYOR.
+   *
+   * Uyarı yalnızca ekranın piksel ölçüsünü söylüyordu. Kullanıcının
+   * elindeki fotoğraf çoğu zaman hazır: değiştirilecek olan duvar.
+   * Ama duvar serbest ölçü değil, kabin ızgarası — "görsele uyması
+   * için 2,34 m yap" demek işe yaramıyor, satın alınacak şey kabin.
+   *
+   * Bu yüzden öneri KABİN SAYISI olarak çıkıyor: kabin sayısı aşağı
+   * yukarı aynı kalacak biçimde (yani ekran aynı büyüklükte, aynı
+   * maliyette) sütun/satır oranı görselin oranına en yakın olan
+   * ızgara aranıyor. Dört yuvarlama adayı denenip en iyisi alınıyor;
+   * bulunan oran hâlâ %12den uzaksa öneri yazılmıyor — yanlış bir
+   * sayı vermektense susmak daha iyi.
+   * ═══════════════════════════════════════════════════════════════
+   */
+  const oneri = (() => {
+    if (!(kabinEnM > 0) || !(kabinBoyM > 0)) return null
+    const adet = Math.max(1, (Number(sut) || 1) * (Number(sat) || 1))
+    /* Hedef sütun/satır oranı: görselin oranını kabin oranına çeviriyor. */
+    const R = (gorselOran * kabinBoyM) / kabinEnM
+    const c0 = Math.sqrt(adet * R)
+    const s0 = Math.sqrt(adet / R)
+    let iyi = null
+    for (const c of [Math.floor(c0), Math.ceil(c0)]) {
+      for (const r of [Math.floor(s0), Math.ceil(s0)]) {
+        const cc = Math.max(1, c)
+        const rr = Math.max(1, r)
+        const oran = (cc * kabinEnM) / (rr * kabinBoyM)
+        const fark = Math.abs(oran / gorselOran - 1)
+        if (!iyi || fark < iyi.fark) iyi = { sut: cc, sat: rr, fark }
+      }
+    }
+    if (!iyi || iyi.fark >= 0.12) return null
+    /* Zaten o ızgaradaysa önerecek bir şey yok. */
+    if (iyi.sut === Number(sut) && iyi.sat === Number(sat)) return null
+    return { ...iyi, enM: iyi.sut * kabinEnM, boyM: iyi.sat * kabinBoyM }
+  })()
 
   const x = Math.max(0, Math.min(1, kaydir?.x ?? 0.5))
   const y = Math.max(0, Math.min(1, kaydir?.y ?? 0.5))
@@ -541,6 +597,16 @@ function GorselUyumu({ t, url, resW, resH, kirp, kaydir, onKirp, onEsnet, onKayd
           .replace('{0}', String(Math.round(resW)))
           .replace('{1}', String(Math.round(resH)))}
       </p>
+      {oneri ? (
+        <p className="m-0 mt-1 text-[12px] leading-snug text-amber-700/90 dark:text-amber-300/90">
+          {t('kirp.oneri')
+            .replace('{0}', mYazi ? mYazi(oneri.enM) : oneri.enM.toFixed(2))
+            .replace('{1}', mYazi ? mYazi(oneri.boyM) : oneri.boyM.toFixed(2))
+            .replace('{2}', String(oneri.sut))
+            .replace('{3}', String(oneri.sat))
+            .replace('{4}', birim || '')}
+        </p>
+      ) : null}
       {kirp ? (
         <div className="mt-1.5 flex items-center gap-2">
           <button
@@ -9865,6 +9931,11 @@ function App({ theme, onToggleTheme: temaDegistir }) {
         boyM: spec?.H || 0,
         resW: spec?.resW || 0,
         resH: spec?.resH || 0,
+        /* Görsele uyan duvarı önerebilmek için (bkz. GorselUyumu). */
+        kabinEnM: (ekranModeli?.widthMm || 0) / 1000,
+        kabinBoyM: (ekranModeli?.heightMm || 0) / 1000,
+        sut,
+        sat,
         /* İçeriği olmayan eski kayıt elde duran ekranın içeriğini gösteriyor. */
         /*
          * KÜÇÜK RESİM, EKRANIN GERÇEKTEN GÖSTERDİĞİ İÇERİK.
@@ -14337,6 +14408,12 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                             url={icerikHavuzuTam.find((h) => h.id === e.havuzId)?.url || null}
                             resW={e.resW}
                             resH={e.resH}
+                            kabinEnM={e.kabinEnM}
+                            kabinBoyM={e.kabinBoyM}
+                            sut={e.sut}
+                            sat={e.sat}
+                            birim={birimSozcugu(selectedModel?.productType, t)}
+                            mYazi={mYazi}
                             kirp={!!icerikKirpma[e.id]}
                             kaydir={icerikKirpma[e.id] || null}
                             onKirp={() =>

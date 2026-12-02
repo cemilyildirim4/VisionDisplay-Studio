@@ -1486,6 +1486,11 @@ const dict = {
   'kirp.esnet': { tr: 'Esnet', en: 'Stretch', ar: 'تمديد' },
   'kirp.kaydir': { tr: 'Sürükleyerek kaydır', en: 'Drag to reposition', ar: 'اسحب لتغيير الموضع' },
   'kirp.kaydirDugme': { tr: 'Kaydır', en: 'Reposition', ar: 'تحريك' },
+  'kirp.oneri': {
+    tr: 'Bu görsele uyan duvar: {0} × {1} m · {2} × {3} {4}',
+    en: 'Wall that fits this image: {0} × {1} m · {2} × {3} {4}',
+    ar: 'الجدار المناسب لهذه الصورة: {0} × {1} م · {2} × {3} {4}',
+  },
   'kirp.tamam': { tr: 'Tamam', en: 'Done', ar: 'تم' },
   'kiosk.totemInce': { tr: 'İnce totem', en: 'Slim totem', ar: 'توتم نحيف' },
   'kiosk.totemGenis': { tr: 'Geniş totem', en: 'Wide totem', ar: 'توتم عريض' },
