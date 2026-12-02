@@ -6251,6 +6251,17 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     setSabitEkranlar((l) => [...l, kayit])
     yeniEkranaBasla()
     /*
+     * YENİ EKRAN BİRLEŞİK GÖRSELLE GELİYOR.
+     *
+     * Paylaşım ayarı bir kez "Her ekran ayrı" yapılınca grupta öyle
+     * kalıyordu (bkz. tekGorsel: eski?.tekGorsel ?? true). Sonradan
+     * eklenen ekran da o ayarı devralıp kendi başına siyah duruyordu;
+     * oysa yeni bir ekran eklemenin olağan sebebi görseli büyütmek.
+     * Ekleme anında paylaşım birleşiğe dönüyor — kullanıcı isterse
+     * yine "Her ekran ayrı"ya alabiliyor.
+     */
+    setGrup((g) => (g ? { ...g, tekGorsel: true } : g))
+    /*
      * FOTOĞRAFLI SAHNEDE PAYLAŞTIRMA YOK.
      *
      * Orada ekranın ölçüsü duvardan değil, fotoğrafta İŞARETLENEN alandan
@@ -11752,10 +11763,37 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     return { wm: duvarOlcu.wm, hm: duvarOlcu.hm, yuzde: oran * 100 }
   }, [duvarOlcu, tasarimWm])
 
+  /*
+   * ═══════════════════════════════════════════════════════════════
+   * FOTOĞRAFTA EKRANLAR AYNI DUVARI PAYLAŞMIYOR.
+   *
+   * Ölçüt, bütün ekranların eni TOPLANIP tanıtılan tek duvarla
+   * karşılaştırılmasıydı. Sahnelerde doğru: orada ekranlar gerçekten
+   * yan yana aynı duvara asılıyor ve ekran eklenince paylar yeniden
+   * bölünüyor (bkz. duvariPaylastir). Kendi fotoğrafında ise o
+   * bölüştürme bilerek yapılmıyor — her ekran kullanıcının ayrı ayrı
+   * işaretlediği yüzeye konuyor.
+   *
+   * Sonuç: fotoğrafta ikinci ekranı ekler eklemez "tasarım duvara
+   * sığmıyor" çıkıyordu, üstelik resimde hiçbir şey değişmeden —
+   * çünkü yeni ekran henüz yerleştirilmemişti bile.
+   *
+   * Orada ölçüt artık toplam değil, EN BÜYÜK TEK EKRAN: tek bir ekran
+   * bile tanıtılan duvardan büyükse uyarı hâlâ doğru ve gerekli.
+   * ═══════════════════════════════════════════════════════════════
+   */
   const duvaraSigma = useMemo(() => {
     if (lTipiVar) return null
     if (!duvarOlcu || !(tasarimWm > 0) || !(tasarimHm > 0)) return null
-    const sigiyor = tasarimWm <= duvarOlcu.wm + 1e-6 && tasarimHm <= duvarOlcu.hm + 1e-6
+    const fotoCoklu = scene === 'ozel' && ozelSahne && (ekranParcalari?.length || 0) > 1
+    const olcutEn = fotoCoklu
+      ? Math.max(...ekranParcalari.map((x) => Number(x.wm) || 0))
+      : tasarimWm
+    const olcutBoy = fotoCoklu
+      ? Math.max(...ekranParcalari.map((x) => Number(x.hm) || 0))
+      : tasarimHm
+    if (!(olcutEn > 0) || !(olcutBoy > 0)) return null
+    const sigiyor = olcutEn <= duvarOlcu.wm + 1e-6 && olcutBoy <= duvarOlcu.hm + 1e-6
     if (sigiyor) return null
     const kw = (previewModel?.widthMm || 0) / 1000
     const kh = (previewModel?.heightMm || 0) / 1000
@@ -11767,8 +11805,20 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       satir: enCokSatir,
       wm: enCokSutun * kw,
       hm: enCokSatir * kh,
+      /* Uyarıda yazılan ölçü, karşılaştırmada kullanılanla aynı olmalı. */
+      olcutEn,
+      olcutBoy,
     }
-  }, [lTipiVar, duvarOlcu, tasarimWm, tasarimHm, previewModel])
+  }, [
+    lTipiVar,
+    duvarOlcu,
+    tasarimWm,
+    tasarimHm,
+    previewModel,
+    scene,
+    ozelSahne,
+    ekranParcalari,
+  ])
 
   /*
    * MESAFE KARTI BOŞSA HİÇ ÇİZİLMİYOR.
@@ -16482,8 +16532,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                         {t('scene.tooBigForWall')}{' '}
                         {t('scene.wallIs')} {duvaraSigma.duvar.wm.toFixed(2).replace('.', ',')} ×{' '}
                         {duvaraSigma.duvar.hm.toFixed(2).replace('.', ',')} m,{' '}
-                        {t('scene.designIs')} {tasarimWm.toFixed(2).replace('.', ',')} ×{' '}
-                        {tasarimHm.toFixed(2).replace('.', ',')} m.
+                        {t('scene.designIs')}{' '}
+                        {duvaraSigma.olcutEn.toFixed(2).replace('.', ',')} ×{' '}
+                        {duvaraSigma.olcutBoy.toFixed(2).replace('.', ',')} m.
                         {duvaraSigma.sutun > 0 && duvaraSigma.satir > 0 && (
                           <>
                             {' '}
