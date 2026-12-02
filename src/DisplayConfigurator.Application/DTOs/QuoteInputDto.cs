@@ -72,6 +72,12 @@ public class QuoteInputDto
     /// <summary>Seçilen kabin. Tekliften PDF yeniden üretilirken bu kimlik gerekir.</summary>
     public int? CabinId { get; set; }
 
+    /// <summary>Uygulanacak kampanya. İndirim tutarı istemciden alınmaz; sunucu yeniden hesaplar.</summary>
+    public int? CampaignId { get; set; }
+
+    /// <summary>Seçilen kademe ödül alternatifi.</summary>
+    public int? RewardOptionId { get; set; }
+
     /// <summary>Tuval görüntüsü. Listeye yazılmaz; teklif kaydında saklanır.</summary>
     public string? PreviewImageBase64 { get; set; }
 }

@@ -1,4 +1,5 @@
 using DisplayConfigurator.Application.DTOs;
+using DisplayConfigurator.Application.Engine;
 using DisplayConfigurator.Application.Interfaces;
 using DisplayConfigurator.Domain.Entities;
 
@@ -191,4 +192,164 @@ public class InMemorySystemSettingsRepository : ISystemSettingsRepository
         LaborCostMultiplier = value;
         return Task.CompletedTask;
     }
+}
+
+public class InMemoryCampaignRepository : ICampaignRepository
+{
+    private readonly Dictionary<int, Campaign> _campaigns = new();
+    private readonly List<CampaignUsage> _usages = [];
+    private readonly List<QuoteCampaignSnapshot> _snapshots = [];
+    private int _campaignSeq = 1;
+    private int _tierSeq = 1;
+    private int _rewardSeq = 1;
+    private int _usageSeq = 1;
+    private int _snapshotSeq = 1;
+
+    public void Seed(Campaign campaign)
+    {
+        if (campaign.Id <= 0) campaign.Id = _campaignSeq++;
+        else _campaignSeq = Math.Max(_campaignSeq, campaign.Id + 1);
+        AssignChildren(campaign);
+        _campaigns[campaign.Id] = Clone(campaign);
+    }
+
+    public Task<IReadOnlyList<Campaign>> ListAsync(bool includeArchived, bool activeOnly)
+    {
+        var items = _campaigns.Values
+            .Where(c => includeArchived || !c.IsArchived)
+            .Where(c => !activeOnly || c.IsActive)
+            .Select(Clone)
+            .ToList();
+        return Task.FromResult<IReadOnlyList<Campaign>>(items);
+    }
+
+    public Task<Campaign?> GetByIdAsync(int id) =>
+        Task.FromResult(_campaigns.TryGetValue(id, out var c) ? Clone(c) : null);
+
+    public Task<Campaign> CreateAsync(Campaign campaign)
+    {
+        campaign.Id = _campaignSeq++;
+        campaign.Version = 1;
+        campaign.CreatedAt = DateTime.UtcNow;
+        campaign.UpdatedAt = campaign.CreatedAt;
+        AssignChildren(campaign);
+        _campaigns[campaign.Id] = Clone(campaign);
+        return Task.FromResult(Clone(campaign));
+    }
+
+    public Task<Campaign?> UpdateAsync(Campaign campaign, int expectedVersion)
+    {
+        if (!_campaigns.TryGetValue(campaign.Id, out var existing)) return Task.FromResult<Campaign?>(null);
+        if (existing.IsArchived || existing.Version != expectedVersion) return Task.FromResult<Campaign?>(null);
+        campaign.Version = existing.Version + 1;
+        campaign.CreatedAt = existing.CreatedAt;
+        campaign.UpdatedAt = DateTime.UtcNow;
+        AssignChildren(campaign);
+        _campaigns[campaign.Id] = Clone(campaign);
+        return Task.FromResult<Campaign?>(Clone(campaign));
+    }
+
+    public Task<bool> SetActiveAsync(int id, bool isActive, int expectedVersion)
+    {
+        if (!_campaigns.TryGetValue(id, out var existing) || existing.IsArchived || existing.Version != expectedVersion)
+            return Task.FromResult(false);
+        existing.IsActive = isActive;
+        existing.Version++;
+        existing.UpdatedAt = DateTime.UtcNow;
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> ArchiveAsync(int id, int expectedVersion)
+    {
+        if (!_campaigns.TryGetValue(id, out var existing) || existing.Version != expectedVersion)
+            return Task.FromResult(false);
+        existing.IsArchived = true;
+        existing.IsActive = false;
+        existing.Version++;
+        existing.UpdatedAt = DateTime.UtcNow;
+        return Task.FromResult(true);
+    }
+
+    public Task<int> CountUsagesAsync(int campaignId) =>
+        Task.FromResult(_usages.Count(u => u.CampaignId == campaignId));
+
+    public Task<int> CountUsagesForCustomerAsync(int campaignId, string customerKey) =>
+        Task.FromResult(_usages.Count(u => u.CampaignId == campaignId && u.CustomerKey == customerKey));
+
+    public Task<QuoteCampaignSnapshot> SaveSnapshotWithUsageAsync(
+        QuoteCampaignSnapshot snapshot,
+        CampaignUsage usage,
+        int? totalUsageLimit,
+        int? perCustomerLimit)
+    {
+        if (!_campaigns.ContainsKey(usage.CampaignId))
+            throw new CampaignException("Kampanya bulunamadı.");
+        var total = _usages.Count(u => u.CampaignId == usage.CampaignId);
+        if (totalUsageLimit is > 0 && total >= totalUsageLimit.Value)
+            throw new CampaignException("Kampanya toplam kullanım limitine ulaşıldı.");
+        var perCustomer = _usages.Count(u => u.CampaignId == usage.CampaignId && u.CustomerKey == usage.CustomerKey);
+        if (perCustomerLimit is > 0 && perCustomer >= perCustomerLimit.Value)
+            throw new CampaignException("Bu müşteri için kampanya kullanım limitine ulaşıldı.");
+
+        snapshot.Id = _snapshotSeq++;
+        snapshot.AppliedAt = DateTime.UtcNow;
+        _snapshots.Add(snapshot);
+        usage.Id = _usageSeq++;
+        usage.CreatedAt = DateTime.UtcNow;
+        _usages.Add(usage);
+        return Task.FromResult(snapshot);
+    }
+
+    public Task<QuoteCampaignSnapshot?> GetSnapshotAsync(int quoteId, int revision) =>
+        Task.FromResult(_snapshots.FirstOrDefault(s => s.QuoteId == quoteId && s.Revision == revision));
+
+    private void AssignChildren(Campaign campaign)
+    {
+        foreach (var tier in campaign.Tiers)
+        {
+            if (tier.Id <= 0) tier.Id = _tierSeq++;
+            tier.CampaignId = campaign.Id;
+            foreach (var reward in tier.Rewards)
+            {
+                if (reward.Id <= 0) reward.Id = _rewardSeq++;
+                reward.CampaignTierId = tier.Id;
+            }
+        }
+    }
+
+    private static Campaign Clone(Campaign c) => new()
+    {
+        Id = c.Id,
+        Name = c.Name,
+        Description = c.Description,
+        Currency = c.Currency,
+        StartsAt = c.StartsAt,
+        EndsAt = c.EndsAt,
+        IsActive = c.IsActive,
+        IsArchived = c.IsArchived,
+        TotalUsageLimit = c.TotalUsageLimit,
+        PerCustomerUsageLimit = c.PerCustomerUsageLimit,
+        Version = c.Version,
+        CreatedAt = c.CreatedAt,
+        UpdatedAt = c.UpdatedAt,
+        Tiers = c.Tiers.Select(t => new CampaignTier
+        {
+            Id = t.Id,
+            CampaignId = t.CampaignId,
+            Name = t.Name,
+            BasePrice = t.BasePrice,
+            SortOrder = t.SortOrder,
+            Rewards = t.Rewards.Select(r => new CampaignRewardOption
+            {
+                Id = r.Id,
+                CampaignTierId = r.CampaignTierId,
+                ProductKind = r.ProductKind,
+                ProductId = r.ProductId,
+                RewardType = r.RewardType,
+                DiscountType = r.DiscountType,
+                DiscountValue = r.DiscountValue,
+                IsActive = r.IsActive,
+            }).ToList(),
+        }).ToList(),
+    };
 }

@@ -1,0 +1,138 @@
+using DisplayConfigurator.Application.Engine;
+using DisplayConfigurator.Domain.Entities;
+using Xunit;
+
+namespace DisplayConfigurator.Tests;
+
+public class CampaignCalculatorTests
+{
+    [Fact]
+    public void NetSubtotal_IsHardwarePlusLabor_ExVatAndGift()
+    {
+        Assert.Equal(12500.50m, CampaignCalculator.NetSubtotal(12000.25m, 500.25m));
+    }
+
+    [Fact]
+    public void NetSubtotal_RejectsNegative()
+    {
+        Assert.Throws<CampaignException>(() => CampaignCalculator.NetSubtotal(-1m, 0m));
+        Assert.Throws<CampaignException>(() => CampaignCalculator.NetSubtotal(0m, -0.01m));
+    }
+
+    [Fact]
+    public void Gift_CustomerPaysZero_AndStoresCatalogValue()
+    {
+        var option = new CampaignRewardOption
+        {
+            RewardType = CampaignRewardTypes.Gift,
+            ProductKind = CampaignProductKinds.MiniPc,
+            ProductId = 7,
+        };
+        var reward = CampaignCalculator.ComputeReward(option, 450.00m);
+        Assert.Equal(CampaignRewardTypes.Gift, reward.RewardType);
+        Assert.Equal(0m, reward.CustomerAmount);
+        Assert.Equal(450.00m, reward.GiftValue);
+        Assert.Equal(450.00m, reward.DiscountAmount);
+    }
+
+    [Fact]
+    public void PercentDiscount_UsesCatalogPrice()
+    {
+        var option = new CampaignRewardOption
+        {
+            RewardType = CampaignRewardTypes.Discount,
+            DiscountType = CampaignDiscountTypes.Percentage,
+            DiscountValue = 10m,
+        };
+        var reward = CampaignCalculator.ComputeReward(option, 200m);
+        Assert.Equal(20m, reward.DiscountAmount);
+        Assert.Equal(180m, reward.CustomerAmount);
+        Assert.Equal(0m, reward.GiftValue);
+        Assert.Equal(10m, reward.DiscountRate);
+    }
+
+    [Fact]
+    public void FixedDiscount_CannotExceedCatalogPrice_OrGoNegative()
+    {
+        var option = new CampaignRewardOption
+        {
+            RewardType = CampaignRewardTypes.Discount,
+            DiscountType = CampaignDiscountTypes.FixedAmount,
+            DiscountValue = 250m,
+        };
+        var reward = CampaignCalculator.ComputeReward(option, 200m);
+        Assert.Equal(200m, reward.DiscountAmount);
+        Assert.Equal(0m, reward.CustomerAmount);
+    }
+
+    [Fact]
+    public void PercentDiscount_RejectsOver100()
+    {
+        var option = new CampaignRewardOption
+        {
+            RewardType = CampaignRewardTypes.Discount,
+            DiscountType = CampaignDiscountTypes.Percentage,
+            DiscountValue = 101m,
+        };
+        Assert.Throws<CampaignException>(() => CampaignCalculator.ComputeReward(option, 100m));
+    }
+
+    [Fact]
+    public void SelectHighestTier_PicksOnlyTheBestMatch()
+    {
+        var tiers = new[]
+        {
+            Tier(1, "Bronz", 1000m, 1),
+            Tier(2, "Gümüş", 5000m, 2),
+            Tier(3, "Altın", 10000m, 3),
+        };
+        var selected = CampaignCalculator.SelectHighestTier(tiers, 6000m, "USD", null);
+        Assert.NotNull(selected);
+        Assert.Equal(2, selected!.Id);
+        Assert.Equal("Gümüş", selected.Name);
+    }
+
+    [Fact]
+    public void SelectHighestTier_DoesNotQualifyBelowBase()
+    {
+        var tiers = new[] { Tier(1, "Bronz", 1000m, 1) };
+        Assert.Null(CampaignCalculator.SelectHighestTier(tiers, 999.99m, "USD", null));
+    }
+
+    [Fact]
+    public void TryCampaign_ConvertsBasePriceWithUsdTryRate()
+    {
+        var tiers = new[] { Tier(1, "TRY eşik", 40000m, 1) };
+        var selected = CampaignCalculator.SelectHighestTier(tiers, 1000m, "TRY", 40m);
+        Assert.NotNull(selected);
+        Assert.Null(CampaignCalculator.SelectHighestTier(tiers, 999m, "TRY", 40m));
+    }
+
+    [Fact]
+    public void IsLive_RespectsArchiveActiveAndDates()
+    {
+        var now = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+        var live = new Campaign { IsActive = true, StartsAt = now.AddDays(-1), EndsAt = now.AddDays(1) };
+        Assert.True(CampaignCalculator.IsLive(live, now));
+        Assert.False(CampaignCalculator.IsLive(new Campaign { IsActive = false }, now));
+        Assert.False(CampaignCalculator.IsLive(new Campaign { IsActive = true, IsArchived = true }, now));
+        Assert.False(CampaignCalculator.IsLive(new Campaign { IsActive = true, StartsAt = now.AddDays(1) }, now));
+        Assert.False(CampaignCalculator.IsLive(new Campaign { IsActive = true, EndsAt = now.AddSeconds(-1) }, now));
+    }
+
+    [Fact]
+    public void NormalizeCurrency_RejectsUnknown()
+    {
+        Assert.Equal("USD", CampaignCalculator.NormalizeCurrency("usd"));
+        Assert.Equal("TRY", CampaignCalculator.NormalizeCurrency("try"));
+        Assert.Throws<CampaignException>(() => CampaignCalculator.NormalizeCurrency("EUR"));
+    }
+
+    private static CampaignTier Tier(int id, string name, decimal basePrice, int sort) => new()
+    {
+        Id = id,
+        Name = name,
+        BasePrice = basePrice,
+        SortOrder = sort,
+    };
+}

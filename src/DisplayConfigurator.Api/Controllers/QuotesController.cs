@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using DisplayConfigurator.Api.ExceptionHandling;
 using DisplayConfigurator.Api.Security;
 using DisplayConfigurator.Application.DTOs;
+using DisplayConfigurator.Application.Engine;
 using DisplayConfigurator.Application.Interfaces;
 using DisplayConfigurator.Domain.Entities;
 
@@ -18,6 +19,7 @@ public class QuotesController : ControllerBase
     private readonly IQuoteRepository _quoteRepository;
     private readonly IConfigurationService _configurations;
     private readonly ICabinRepository _cabins;
+    private readonly ICampaignCalculationService _campaigns;
     private readonly IEmailService _emailService;
     private readonly IConfiguration _config;
 
@@ -25,12 +27,14 @@ public class QuotesController : ControllerBase
         IQuoteRepository quoteRepository,
         IConfigurationService configurations,
         ICabinRepository cabins,
+        ICampaignCalculationService campaigns,
         IEmailService emailService,
         IConfiguration config)
     {
         _quoteRepository = quoteRepository;
         _configurations = configurations;
         _cabins = cabins;
+        _campaigns = campaigns;
         _emailService = emailService;
         _config = config;
     }
@@ -175,6 +179,31 @@ public class QuotesController : ControllerBase
         };
 
         var created = await _quoteRepository.CreateAsync(quote);
+        if (input.CampaignId is > 0)
+        {
+            try
+            {
+                var totals = await ResolveCampaignTotalsAsync(input);
+                await _campaigns.ApplyToQuoteAsync(
+                    created.Id,
+                    created.Revision,
+                    created.UserId,
+                    CustomerKey(created),
+                    new CampaignEvaluateRequestDto
+                    {
+                        HardwareSubtotal = totals.HardwareSubtotal,
+                        LaborCost = totals.LaborCost,
+                        CampaignId = input.CampaignId,
+                        RewardOptionId = input.RewardOptionId,
+                    });
+            }
+            catch (Exception ex) when (ex is CampaignException or HardwareMatchException or ArgumentException)
+            {
+                await _quoteRepository.DeleteAsync(created.Id);
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
         var preview = PreviewImageCodec.Decode(input.PreviewImageBase64);
         if (preview != null)
             await _quoteRepository.SetPreviewImageAsync(created.Id, preview);
@@ -264,4 +293,34 @@ public class QuotesController : ControllerBase
 
     private static string? FirstNonEmpty(string? a, string? b) =>
         !string.IsNullOrWhiteSpace(a) ? a : (!string.IsNullOrWhiteSpace(b) ? b : null);
+
+    private async Task<(decimal HardwareSubtotal, decimal LaborCost)> ResolveCampaignTotalsAsync(QuoteInputDto input)
+    {
+        if (input.CabinId is not > 0 || input.Columns is not > 0 || input.Rows is not > 0)
+            throw new CampaignException("Kampanya uygulamak için kabin ve ölçü gerekir.");
+
+        var dto = new CreateConfigurationDto
+        {
+            ProjectName = FirstNonEmpty(input.ModelCode, "LED Ekran Projesi") ?? "LED Ekran Projesi",
+            CabinId = input.CabinId.Value,
+            Cols = Math.Clamp(input.Columns.Value, 1, 50),
+            Rows = Math.Clamp(input.Rows.Value, 1, 50),
+            HasMiniPc = input.HasMiniPc,
+            MiniPcId = input.MiniPcId,
+        };
+        if (dto.ProjectName.Length > 100)
+            dto.ProjectName = dto.ProjectName[..100];
+
+        var preview = await _configurations.PreviewAsync(dto);
+        return (preview.HardwareSubtotal, preview.LaborCost);
+    }
+
+    private static string CustomerKey(Quote quote)
+    {
+        var raw = FirstNonEmpty(quote.Email, quote.Phone)
+            ?? FirstNonEmpty(quote.CustomerName, quote.UserId?.ToString())
+            ?? $"quote:{quote.Id}";
+        var key = raw.Trim().ToLowerInvariant();
+        return key.Length <= 200 ? key : key[..200];
+    }
 }
