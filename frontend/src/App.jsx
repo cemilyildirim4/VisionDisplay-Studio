@@ -431,6 +431,131 @@ function eklemVarsayilanAcisi(tip, j, uyeSayisi, aciliAci = 180) {
 }
 
 /*
+ * ═══════════════════════════════════════════════════════════════════════
+ * GÖRSEL EKRANA UYUYOR MU — UYARI VE KIRPARAK DOLDURMA.
+ *
+ * Görsel varsayılan olarak ekranın dört köşesine ESNETİLİYOR. Oranlar
+ * yakınsa kimse farkı görmüyor; 16:9 bir fotoğraf dikey bir ekrana
+ * konunca ise insanlar eziliyor ve kullanıcı bunun kendi seçimi mi yoksa
+ * program hatası mı olduğunu bilmiyordu.
+ *
+ * Varsayılan değişmedi: esnetme duruyor. Yalnızca oran belirgin biçimde
+ * tutmuyorsa (%12den fazla) içeriğin altında küçük bir uyarı çıkıyor ve
+ * ekranın gerçek piksel ölçüsünü söylüyor — hazırlanacak görselin doğru
+ * boyutu bu. Yanındaki düğme görseli oranı korunarak büyütüp kırpıyor.
+ *
+ * KIRPILAN GÖRSEL SÜRÜKLENEBİLİR: hangi kısmın görüneceğine kullanıcı
+ * karar veriyor. Önizleme ekranın kendi oranında çiziliyor, yani kutuda
+ * görülen şey tasarımda görünenin aynısı.
+ * ═══════════════════════════════════════════════════════════════════════
+ */
+function GorselUyumu({ t, url, resW, resH, kirp, kaydir, onKirp, onEsnet, onKaydir }) {
+  const [dogal, setDogal] = useState(null)
+  useEffect(() => {
+    setDogal(null)
+    if (!url) return undefined
+    let gecerli = true
+    const im = new Image()
+    im.onload = () => {
+      if (gecerli && im.naturalWidth > 0) setDogal({ w: im.naturalWidth, h: im.naturalHeight })
+    }
+    im.src = url
+    return () => {
+      gecerli = false
+    }
+  }, [url])
+
+  const tutamak = useRef(null)
+  const kutuRef = useRef(null)
+
+  if (!url || !(resW > 0) || !(resH > 0) || !(dogal?.w > 0) || !(dogal?.h > 0)) return null
+  const ekranOran = resW / resH
+  const gorselOran = dogal.w / dogal.h
+  /* Oran farkı %12nin altındaysa ezilme gözle görülmüyor: susuyoruz. */
+  if (!kirp && Math.abs(gorselOran / ekranOran - 1) < 0.12) return null
+
+  const x = Math.max(0, Math.min(1, kaydir?.x ?? 0.5))
+  const y = Math.max(0, Math.min(1, kaydir?.y ?? 0.5))
+  /* Önizleme ekranın oranında; çok yassı ya da çok uzun olmasın diye sınırlı. */
+  const onEn = 168
+  const onBoy = Math.max(52, Math.min(150, Math.round(onEn / Math.max(0.2, ekranOran))))
+  /* cover ile aynı hesap: görsel kutuyu kaplayacak kadar büyüyor. */
+  const olcek = Math.max(onEn / dogal.w, onBoy / dogal.h)
+  const tasmaX = Math.max(0, dogal.w * olcek - onEn)
+  const tasmaY = Math.max(0, dogal.h * olcek - onBoy)
+
+  const basla = (ev) => {
+    if (!kirp) return
+    ev.preventDefault()
+    kutuRef.current?.setPointerCapture?.(ev.pointerId)
+    tutamak.current = { px: ev.clientX, py: ev.clientY, x, y }
+  }
+  const kaydirmayiSurdur = (ev) => {
+    const b = tutamak.current
+    if (!b) return
+    /* Sürüklediğin yön görselin kaydığı yön: sağa çekince konum azalıyor. */
+    const nx = tasmaX > 0 ? b.x - (ev.clientX - b.px) / tasmaX : b.x
+    const ny = tasmaY > 0 ? b.y - (ev.clientY - b.py) / tasmaY : b.y
+    onKaydir({ x: Math.max(0, Math.min(1, nx)), y: Math.max(0, Math.min(1, ny)) })
+  }
+  const bitir = (ev) => {
+    tutamak.current = null
+    kutuRef.current?.releasePointerCapture?.(ev.pointerId)
+  }
+
+  return (
+    <div className="mt-1.5 rounded-lg border border-amber-300 bg-amber-50 p-2 dark:border-amber-500/40 dark:bg-amber-500/10">
+      <p className="m-0 text-[12.5px] leading-snug text-amber-700 dark:text-amber-300">
+        {t('kirp.uyari')
+          .replace('{0}', String(Math.round(resW)))
+          .replace('{1}', String(Math.round(resH)))}
+      </p>
+      {kirp ? (
+        <>
+          <div
+            ref={kutuRef}
+            onPointerDown={basla}
+            onPointerMove={kaydirmayiSurdur}
+            onPointerUp={bitir}
+            onPointerCancel={bitir}
+            className="mt-2 cursor-grab touch-none overflow-hidden rounded border border-amber-300 active:cursor-grabbing dark:border-amber-500/40"
+            style={{
+              width: onEn,
+              height: onBoy,
+              maxWidth: '100%',
+              backgroundImage: `url("${url}")`,
+              backgroundSize: 'cover',
+              backgroundPosition: `${x * 100}% ${y * 100}%`,
+              backgroundRepeat: 'no-repeat',
+            }}
+          />
+          <div className="mt-1.5 flex items-center gap-2">
+            <span className="text-[12px] text-amber-700 dark:text-amber-300">
+              {t('kirp.kaydir')}
+            </span>
+            <button
+              type="button"
+              onClick={onEsnet}
+              className="ml-auto shrink-0 rounded-md border border-amber-400 px-2 py-1 text-[12.5px] font-medium text-amber-700 transition-colors hover:bg-amber-100 dark:border-amber-500/50 dark:text-amber-300 dark:hover:bg-amber-500/15"
+            >
+              {t('kirp.esnet')}
+            </button>
+          </div>
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={onKirp}
+          className="mt-1.5 w-full rounded-md border border-amber-400 px-2 py-1 text-[12.5px] font-semibold text-amber-700 transition-colors hover:bg-amber-100 dark:border-amber-500/50 dark:text-amber-300 dark:hover:bg-amber-500/15"
+        >
+          {t('kirp.doldur')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+/*
  * YÜRÜRLÜKTEKİ ŞEKİL — DÜĞMENİN MAVİ OLANI.
  *
  * Şekil düğmeleri (Düz / L / U) kısayol: yalnızca EKLEM AÇILARINI yazıyorlar,
@@ -1703,6 +1828,15 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * kurulduğunda içine yazılıyor, kiosk seçimi de oradan çağırıyor.
    */
   const ortalaRef = useRef(null)
+  /*
+   * KİOSKTAN ÖNCEKİ DUVAR ÖLÇÜSÜ.
+   *
+   * Kiosk seçilince duvar kioskun dış ölçüsüne kuruluyor (0,82 × 2,00
+   * gibi). LED modeline dönünce o ölçü olduğu gibi kalıyordu: kullanıcı
+   * hiç dokunmadığı duvarı bir anda kiosk boyunda buluyordu. Kiosktan
+   * önceki ölçü burada duruyor ve çıkışta geri yazılıyor.
+   */
+  const kiosktanOnceDuvar = useRef(null)
   /* Yere basan tipler: dikey yerleşimde zemine oturma bunlara uygulanıyor. */
   const ayakVar = !!kioskModel?.zemin
   /*
@@ -1772,6 +1906,22 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * ekranlar havuzdan seçiyor ve hiçbir adres kendiliğinden bırakılmıyor.
    */
   const [icerikHavuzu, setIcerikHavuzu] = useState([])
+  /*
+   * ═══════════════════════════════════════════════════════════════════
+   * KIRPILARAK DOLDURULAN GÖRSELLER.
+   *
+   * Varsayılan esnetme: görsel ekranın dört köşesine çekiliyor, oranı
+   * tutmuyorsa eziliyor. Kullanıcı istediğinde o ekranın görseli oranı
+   * korunarak büyütülüp kırpılıyor. Burada hangi ekranın kırpıldığı ve
+   * görselin hangi kısmının göründüğü duruyor: { ekranId: {x, y} },
+   * x/y 0 ile 1 arasında (0 sol/üst, 1 sağ/alt).
+   *
+   * Ayar ekranın kaydına değil ayrı bir haritaya yazılıyor: kayıt yolu
+   * (taslak, teklif, PDF) kırpmayı bilmiyor ve bilmesi de gerekmiyor —
+   * kırpma bir GÖRÜNÜM ayarı, ürünün bir özelliği değil.
+   * ═══════════════════════════════════════════════════════════════════
+   */
+  const [icerikKirpma, setIcerikKirpma] = useState({})
   /*
    * "Bölünmüş": bu ekran içeriği, aynı içeriği bölünmüş seçen ÖTEKİ
    * ekranlarla paylaşıyor (bkz. icerikBolme.js). Tek başınaysa etkisi yok.
@@ -1969,6 +2119,10 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const kioskSec = (kod) => {
     const m = kioskModeli(kod)
     if (!m) return
+    /* İlk kiosk seçiminde duvarın o anki ölçüsü saklanıyor. */
+    if (!kioskVar && !kiosktanOnceDuvar.current) {
+      kiosktanOnceDuvar.current = { en: width, boy: height }
+    }
     setKioskKod(m.kod)
     setKioskVar(true)
     /*
@@ -2072,6 +2226,12 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      * geri dönüş yolu bulunmuyordu.
      */
     setKioskVar(false)
+    /* Duvar, kiosktan önceki ölçüsüne dönüyor. */
+    if (kiosktanOnceDuvar.current) {
+      setWidth(kiosktanOnceDuvar.current.en)
+      setHeight(kiosktanOnceDuvar.current.boy)
+      kiosktanOnceDuvar.current = null
+    }
     // Başka bir modele geçmek, tasarımı baştan kurmak demek: eldeki kareler
     // artık gösterilmeyen bir ürünün fotoğrafı. Aynı model yeniden seçilirse
     // kareler durur (yanlışlıkla aynı satıra tıklamak çalışmayı silmesin).
@@ -3149,6 +3309,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
            görseli göstermesin. */
         content: e.content || 'led',
         contentUrl: e.contentUrl || null,
+        /* Kırparak doldurma: bkz. icerikKirpma. */
+        kirp: !!icerikKirpma[e.id],
+        kirpKaydir: icerikKirpma[e.id] || null,
         /*
          * PAYLAŞIM KÜMESİ — görsel yalnızca bu küme boyunca yayılıyor.
          * Kümede olmayan ekran görseli kendi tamamında gösteriyor ve
@@ -3527,6 +3690,23 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const govdeBoyKat = kioskSinir ? Math.max(1, kioskSinir.altE - kioskSinir.ustE) : 1
   const butunWm = tasarimWm * govdeEnKat
   const butunHm = tasarimHm * govdeBoyKat
+
+  /*
+   * BİRLEŞİMİN DERİNLİĞİ VAR MI — eklemlerden biri düz değilse var.
+   *
+   * Düz dizilmiş ekranlar duvara asılıyor; açılı, L, U ve küp ise odaya
+   * doğru uzanıp zemine basıyor (bkz. mekanKayma).
+   */
+  const grupDerinligiVar = (() => {
+    if (!grup || !Array.isArray(grup.uyeler) || grup.uyeler.length < 2) return false
+    if (grup.tip === 'kutu') return true
+    return grup.uyeler.slice(0, -1).some((_, j) => {
+      const a =
+        grup.eklemler?.[j]?.aci ??
+        eklemVarsayilanAcisi(grup.tip, j, grup.uyeler.length)
+      return Math.abs((Number(a) || 180) - 180) > 1
+    })
+  })()
 
   /*
    * GRUP DUVARDAN BÜYÜK MÜ — tek ekranın sınırı yetmiyor.
@@ -11474,11 +11654,28 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       const payX = Math.max(0, ((mekanDuvarWm - butunWm) * olcek) / 2)
       const payY = Math.max(0, ((mekanDuvarHm - butunHm) * olcek) / 2)
       /*
+       * ═══════════════════════════════════════════════════════════
+       * DERİNLİĞİ OLAN BİRLEŞİM ZEMİNDE DURUYOR.
+       *
+       * Tasarım duvarın tam ortasına konuyordu. Düz bir ekran için
+       * doğru: duvara asılır. Ama L, U ya da küp duvara asılmaz —
+       * kanatları odaya doğru uzanan, YERDE duran bir kurulumdur.
+       * Duvarın ortasında çizilince havada asılı duruyor, kanatların
+       * nereye bastığı anlaşılmıyordu.
+       *
+       * Dayanak DUVAR KUTUSUNUN alt kenarı: bu sahnelerde duvarın zeminle
+       * buluştuğu yer orası. Sahnenin zeminY çizgisi denendi, o çizgi
+       * duvarın dibinden biraz yukarıda kalıyor ve tasarım havada duruyor.
+       * ═══════════════════════════════════════════════════════════
+       */
+      const zeminTasarimi =
+        !kioskVar && !!grup && (grup.uyeler || []).length > 1 && grupDerinligiVar
+      /*
        * Taşınmadıysa kayma sıfır — duvarın tam ortası. Tek düzeltme,
        * gövdesi uzun bir kioskun kaidesinin tuvalin dışında kalmaması
        * (bkz. kioskiTuvaleAl); gövde zaten sığıyorsa sıfır dönüyor.
        */
-      if (!mekanTasindi) return { x: 0, y: kioskiTuvaleAl(0) }
+      if (!mekanTasindi) return { x: 0, y: zeminTasarimi ? payY : kioskiTuvaleAl(0) }
       return {
         x: Math.max(-payX, Math.min(payX, elleKayma.x)),
         y: kioskiTuvaleAl(Math.max(-payY, Math.min(payY, elleKayma.y))),
@@ -12158,6 +12355,13 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                * (bkz. bolunmusDilimler → bos). Tamamını çizmek, öteki
                * ekranlar parça gösterirken tekrar izlenimi veriyordu.
                */
+              /*
+               * Tek ekran dalında kırpma, kartta kullanılan ANAHTARIN
+               * aynısıyla okunuyor (bkz. GorselUyumu). Çoklu ekranda her
+               * ekran kendi ayarını şeritten alıyor (bkz. icerikProplari).
+               */
+              kirp={!!icerikKirpma[ekranOzetleri[0]?.id]}
+              kirpKaydir={icerikKirpma[ekranOzetleri[0]?.id] || null}
               content={bolunmusDilimler?.get(aktifEkranId)?.bos ? 'led' : content}
               contentUrl={bolunmusDilimler?.get(aktifEkranId)?.bos ? null : contentUrl}
               dilim={
@@ -12599,6 +12803,14 @@ function App({ theme, onToggleTheme: temaDegistir }) {
               rows={rows}
               content={content}
               contentUrl={contentUrl}
+              /*
+               * Tek ekran dalında kırpma, kartta kullanılan ANAHTARIN
+               * aynısıyla okunuyor: aktifEkranId ile özetin kimliği her
+               * zaman aynı değer olmuyor (biri null, öteki undefined) ve
+               * ayar yazıldığı hâlde çizime geçmiyordu.
+               */
+              kirp={!!icerikKirpma[ekranOzetleri[0]?.id]}
+              kirpKaydir={icerikKirpma[ekranOzetleri[0]?.id] || null}
               /* Ekranın kendi kaydında tip yoksa panelden gelen değerler. */
               model={previewModel}
               resolution={resolution}
@@ -13984,6 +14196,30 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                               + {t('content.ekleKisa')}
                             </button>
                           </div>
+
+                          {/*
+                            Görsel ekranın oranına uymuyorsa uyarı ve
+                            "Kırparak doldur" (bkz. GorselUyumu).
+                          */}
+                          <GorselUyumu
+                            t={t}
+                            url={icerikHavuzuTam.find((h) => h.id === e.havuzId)?.url || null}
+                            resW={e.resW}
+                            resH={e.resH}
+                            kirp={!!icerikKirpma[e.id]}
+                            kaydir={icerikKirpma[e.id] || null}
+                            onKirp={() =>
+                              setIcerikKirpma((m) => ({ ...m, [e.id]: { x: 0.5, y: 0.5 } }))
+                            }
+                            onEsnet={() =>
+                              setIcerikKirpma((m) => {
+                                const kalan = { ...m }
+                                delete kalan[e.id]
+                                return kalan
+                              })
+                            }
+                            onKaydir={(p) => setIcerikKirpma((m) => ({ ...m, [e.id]: p }))}
+                          />
 
                           {/*
                             GÖRSEL PAYLAŞIMI — İÇERİĞİN HEMEN ALTINDA.

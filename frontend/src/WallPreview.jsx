@@ -245,7 +245,7 @@ export function VideoLayer({ src, gw, gh, left, top, lit }) {
  */
 // AR/kamera ekranı da AYNI bileşeni kullanır: tasarım orada da birebir aynı
 // çizilsin, iki ayrı kod yolu birbirinden ayrı düşmesin diye dışa açıldı.
-export function Screen({ wPx, hPx, cols, rows, type, resolution, model, content, contentUrl, spanW, spanH, offsetX = 0, offsetY = 0, hideRegions = false, frameOnly = false, videoKapali = false, curveAmount = 60, leftCols, rightCols, lYon = 'ice', solKirim = 0, sagKirim = 0, sade = false, kenarsiz = false }) {
+export function Screen({ wPx, hPx, cols, rows, type, resolution, model, content, contentUrl, spanW, spanH, offsetX = 0, offsetY = 0, hideRegions = false, frameOnly = false, videoKapali = false, curveAmount = 60, leftCols, rightCols, lYon = 'ice', solKirim = 0, sagKirim = 0, sade = false, kenarsiz = false, kirp = false, kirpKaydir = null }) {
   const nCols = Math.max(1, cols)
   const nRows = Math.max(1, rows)
   const isNone = content === 'none'
@@ -312,12 +312,33 @@ export function Screen({ wPx, hPx, cols, rows, type, resolution, model, content,
    */
   const bgW = Math.ceil(gw) + 1
   const bgH = Math.ceil(gh) + 1
-  const bgFor = (leftGlobal) => ({
-    backgroundImage: bgImage || undefined,
-    backgroundSize: `${bgW}px ${bgH}px`,
-    backgroundPosition: `${-leftGlobal}px ${-offsetY}px`,
-    backgroundRepeat: 'no-repeat',
-  })
+  /*
+   * ═══════════════════════════════════════════════════════════════════
+   * KIRPARAK DOLDURMA.
+   *
+   * Varsayılan hâlâ ESNETME: görsel dört köşeden dört köşeye çekiliyor,
+   * oranı tutmazsa eziliyor. Kullanıcı "Kırparak doldur" dediğinde ise
+   * görselin oranı korunuyor, ekranı tamamen dolduracak kadar büyütülüp
+   * taşan kenarları kırpılıyor (CSS cover). Görselin hangi kısmının
+   * görüneceğini kaydırma oranı söylüyor: 0 sol/üst, 1 sağ/alt.
+   * ═══════════════════════════════════════════════════════════════════
+   */
+  const kirpX = Math.max(0, Math.min(1, kirpKaydir?.x ?? 0.5))
+  const kirpY = Math.max(0, Math.min(1, kirpKaydir?.y ?? 0.5))
+  const bgFor = (leftGlobal) =>
+    kirp
+      ? {
+          backgroundImage: bgImage || undefined,
+          backgroundSize: 'cover',
+          backgroundPosition: `${kirpX * 100}% ${kirpY * 100}%`,
+          backgroundRepeat: 'no-repeat',
+        }
+      : {
+          backgroundImage: bgImage || undefined,
+          backgroundSize: `${bgW}px ${bgH}px`,
+          backgroundPosition: `${-leftGlobal}px ${-offsetY}px`,
+          backgroundRepeat: 'no-repeat',
+        }
 
   // ---- KAVİSLİ: 2D Canvas ile içbükey warp (renderers/curvedRenderer.js) ----
   if (isCurved) {
@@ -1010,6 +1031,9 @@ export default function WallPreview({
   rows = 1,
   content = 'led',
   contentUrl = null,
+  /* Tek ekranda kırpma ayarı (bkz. Screen → bgFor). */
+  kirp = false,
+  kirpKaydir = null,
   screenType = 'flat',
   resolution = 'FHD',
   showMeasurements = true,
@@ -1671,8 +1695,11 @@ export default function WallPreview({
       const cizimW = gercekCizim ? s.gercekWPx ?? s.wPx : s.wPx
       const cizimX = gercekCizim ? s.gercekXStart ?? s.xStart : s.xStart
       const seritW = gercekCizim ? seritGercekWpx : totalWpx
+      /* Kırpma ekranın kendi ayarı; paylaşım/dilim hesabından bağımsız. */
+      const kirpma = { kirp: !!s.kirp, kirpKaydir: s.kirpKaydir || null }
       if (dilim) {
         return {
+          ...kirpma,
           spanW: seritW * dilim.sw,
           spanH: maxHpx * dilim.sh,
           offsetX: cizimX + seritW * dilim.sx,
@@ -1685,7 +1712,7 @@ export default function WallPreview({
       */
       const alan = s.paylasim ? paylasimAlanlari.get(s.paylasim) : null
       const kendi = s.gercekWm || s.wm
-      if (!alan || !(kendi > 0)) return { spanW: cizimW, spanH: s.hPx, offsetX: 0, offsetY: 0 }
+      if (!alan || !(kendi > 0)) return { ...kirpma, spanW: cizimW, spanH: s.hPx, offsetX: 0, offsetY: 0 }
       const oran = cizimW / kendi
       /*
        * DİKEYDE DE DİLİM — ekranlar farklı boyda olabiliyor.
@@ -1731,7 +1758,16 @@ export default function WallPreview({
     const allSharedContent = placed.every((s) => !s.content)
     const spanImg = content !== 'none' ? contentImage(content, contentUrl) : null
     const spanVideo = content !== 'none' ? videoSrcFor(content, contentUrl) : null
-    const useSingle = sekilUygun && allSharedContent && !!(spanImg || spanVideo)
+    /*
+     * KIRPILAN EKRAN TEK KATMANA GİREMEZ.
+     *
+     * Ortak katman görseli ŞERİDİN tamamına esnetiyor; kırpma ise ekranın
+     * kendi kutusuna göre hesaplanıyor (bkz. Screen → bgFor). Kırpılmış bir
+     * ekran varsa her ekran kendi içeriğini çiziyor.
+     */
+    const kirpanVar = (placed || []).some((x) => x.kirp)
+    const useSingle =
+      sekilUygun && allSharedContent && !kirpanVar && !!(spanImg || spanVideo)
     // Yayın var mı (kapalı panel ve boş çerçeve ışık saçmaz)
     const spanLit = content !== 'none' && content !== 'led'
 
@@ -2352,6 +2388,31 @@ export default function WallPreview({
                  */
                 const EN_AZ_ARA = 54
                 const SATIR = 26
+                /*
+                 * ═══════════════════════════════════════════════════
+                 * ETİKETLER TEK HİZADAN BAŞLIYOR VE TUVALDEN TAŞMIYOR.
+                 *
+                 * Her etiket KENDİ parçasının üst kenarına göre
+                 * konuyordu. L ve U’da parçaların üst kenarları
+                 * birbirinden çok farklı (yan kanatlar perspektifte
+                 * yukarı kaçıyor): etiketler merdiven gibi diziliyor,
+                 * üst üste biniyor ve en üstteki tuvalin dışına çıkıp
+                 * kırpılıyordu.
+                 *
+                 * Hepsi artık tasarımın EN ÜST noktasının üstünde, aynı
+                 * hizadan başlıyor. Yan yana düşenler yine birer satır
+                 * yukarı alınıyor, ama kaç satır çıkılabileceği yukarıda
+                 * kalan yere bağlı: tuvalin dışına taşmıyor.
+                 * ═══════════════════════════════════════════════════
+                 */
+                const TABAN_PAY = 34
+                const UST_PAY = 4
+                const enUst = Math.min(...parcaKutulari.map((k) => k.ust))
+                const taban = Math.max(
+                  UST_PAY,
+                  enUst - duvarKonum.ust - TABAN_PAY - ETIKET_ARALIK,
+                )
+                const enCokKat = Math.max(0, Math.floor((taban - UST_PAY) / SATIR))
                 let oncekiOrta = null
                 let kat = 0
                 return [...parcaKutulari]
@@ -2361,7 +2422,7 @@ export default function WallPreview({
                     const orta = (k.sol + k.sag) / 2
                     kat = oncekiOrta != null && orta - oncekiOrta < EN_AZ_ARA ? kat + 1 : 0
                     oncekiOrta = orta
-                    return { k, orta, kat }
+                    return { k, orta, kat: Math.min(kat, enCokKat) }
                   })
                   .map(({ k, orta, kat: katNo }) => (
                   <div
@@ -2370,7 +2431,7 @@ export default function WallPreview({
                     style={{
                       left: orta - duvarKonum.sol,
                       transform: 'translateX(-50%)',
-                      top: k.ust - duvarKonum.ust - 30 - ETIKET_ARALIK - katNo * SATIR,
+                      top: taban - katNo * SATIR,
                       zIndex: 5,
                     }}
                   >
@@ -2736,6 +2797,8 @@ export default function WallPreview({
               hideRegions={hideRegions}
               sade={sade}
               curveAmount={curveAmount}
+              kirp={kirp}
+              kirpKaydir={kirpKaydir}
               {...(dilim
                 ? {
                     spanW: screenW * dilim.sw,

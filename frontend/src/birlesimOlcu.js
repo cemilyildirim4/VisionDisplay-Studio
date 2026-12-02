@@ -28,29 +28,41 @@ const enOf = (p) => Number(p?.gercekWm ?? p?.wm) || 0
 const boyOf = (p) => Number(p?.hm) || 0
 
 /*
- * YUVARLAK BİRLEŞİM = TEK BİR YAY.
+ * YUVARLAK BİRLEŞİM = KÖŞEDE KISA BİR YAY.
  *
- * Yuvarlak eklemde yalnızca soldaki ekranın SON KABİNİ bükülüyordu: iki
- * yanı düz, ortasında kısa bir dönüş kalan bu biçim tasarımda hâlâ köşe
- * gibi — hatta araya sıkışmış ayrı bir parça gibi — duruyordu.
+ * Önce yalnızca soldaki ekranın SON KABİNİ bükülüyordu: araya sıkışmış
+ * ayrı bir parça gibi duruyordu. Sonra dönüş ZİNCİRİN TAMAMINA eşit
+ * dağıtıldı — bu sefer de U yarım silindire dönüştü: ortadaki ekran da
+ * büküldüğü için arka duvara yaslanan düz bir yüzey kalmıyor, üç ekran
+ * da aynı oranda kısalıyor ve hiçbiri "yan ekran" gibi okunmuyordu.
  *
- * Yuvarlak eklemle bağlanan ekranlar artık TEK ZİNCİR sayılıyor ve dönüş
- * zincirin tamamına eşit dağılıyor (sabit eğrilik). İki ekran kavisli tek
- * bir ekran gibi birleşiyor; bütün eklemler yuvarlaksa grup baştan sona
- * pürüzsüz bir yay oluyor. Köşeli eklem zinciri BÖLÜYOR, yani köşe olduğu
- * gibi kalıyor.
+ * Gerçek kurulumda bükülen şey EKRAN DEĞİL, KÖŞE: paneller düz kalıyor,
+ * yalnızca birleşim yerindeki birkaç modül bir yay çiziyor. Dönüş artık
+ * eklemin iki yanındaki kısa bir paya sıkıştırılıyor; payın dışında kalan
+ * her şey düz. U yine U: ortadaki ekran duvara yaslı ve düz, kanatlar
+ * kameraya doğru açılıyor.
+ *
+ * Köşeli eklem zinciri BÖLÜYOR, yani köşe keskin kalıyor.
  *
  * ÖLÇÜ DEĞİŞMİYOR: dilimler uç uca eklendiği için yay boyunca uzunluk
- * ekranların gerçek enlerinin toplamı, eklem açılarının toplamı da yayın
- * toplam bükülmesi. Yay, kırık çizginin ağırlıklı ortalama yönünü
- * koruyor: grup olduğu yerde duruyor, yalnızca köşesi açılıyor.
+ * ekranların gerçek enlerinin toplamı. Yayın payı iki komşudan da
+ * alındığı için ekranların kendi uzunlukları da korunuyor.
  *
  * Çizim (Birlesim2D) ile ölçü (burası) AYNI dilimleri kullanıyor; ayrı
  * hesaplansaydı duvarda yazan genişlik çizilenle tutmazdı.
  */
-/* Bir dilim en çok bu kadar derece dönüyor; parça başına dilim sınırı. */
+/* Bir dilim en çok bu kadar derece dönüyor; köşe başına dilim sınırı. */
 const DILIM_ACI = 3
 const EN_COK_DILIM = 12
+/*
+ * KÖŞE YAYININ HER BİR KOLA DÜŞEN PAYI — komşu ekranın eninin oranı.
+ *
+ * Mutlak bir santim veremiyoruz: bu hesap piksel biliyor, metre bilmiyor.
+ * Oran da yeterli; önemli olan payın ekranın küçük bir kısmı olması, yani
+ * panelin düz kalması. İki komşunun küçüğüne göre alınıyor ki kısa bir
+ * ekran baştan sona yaya dönüşmesin.
+ */
+const KOSE_PAYI = 0.12
 
 /**
  * Zincirin dilimleri: [{ i (parça sırası), w (en), t (açı), u0 (parçanın
@@ -61,46 +73,65 @@ const EN_COK_DILIM = 12
  */
 export function birlesimDilimleri(parcalar) {
   const p = Array.isArray(parcalar) ? parcalar : []
+  const n = p.length
   const aci = (k) => Number(p[k]?.t) || 0
-  const dilimler = []
-  let a = 0
-  while (a < p.length) {
-    /* Zincir köşeli eklemde bitiyor: yay yalnızca yuvarlak eklemleri kapsıyor. */
-    let b = a
-    while (b < p.length - 1 && p[b].yuvarlak) b++
-    const enler = []
-    for (let m = a; m <= b; m++) enler.push(Math.max(0, Number(p[m].w) || 0))
-    const boy = enler.reduce((t, w) => t + w, 0)
-    const donus = aci(b) - aci(a)
-    if (b === a || !(boy > 0) || Math.abs(donus) < 1e-6) {
-      /* Tek parça ya da dönüşü olmayan zincir: düz, eskisi gibi. */
-      for (let m = a; m <= b; m++) {
-        dilimler.push({ i: m, w: enler[m - a], t: aci(m), u0: 0, yay: false })
-      }
-    } else {
-      const egrilik = donus / boy
-      const ortalama = enler.reduce((t, w, k) => t + w * aci(a + k), 0) / boy
-      const bas = ortalama - donus / 2
-      let s = 0
-      for (let m = a; m <= b; m++) {
-        const w = enler[m - a]
-        /* Dilim sayısı parçanın KENDİ dönüşünden: az dönen az bölünüyor. */
-        const payDerece = (Math.abs(donus) * (w / boy) * 180) / Math.PI
-        const adet = Math.max(3, Math.min(EN_COK_DILIM, Math.ceil(payDerece / DILIM_ACI)))
-        const dw = w / adet
-        for (let q = 0; q < adet; q++) {
-          dilimler.push({
-            i: m,
-            w: dw,
-            t: bas + egrilik * (s + dw * (q + 0.5)),
-            u0: dw * q,
-            yay: true,
-          })
-        }
-        s += w
-      }
+  const en = (k) => Math.max(0, Number(p[k]?.w) || 0)
+
+  /* Eklem k (parça k ile k+1 arası) için KOL BAŞINA düşen yay uzunluğu. */
+  const pay = []
+  for (let k = 0; k < n - 1; k++) {
+    const donus = aci(k + 1) - aci(k)
+    if (!p[k]?.yuvarlak || Math.abs(donus) < 1e-6) {
+      pay.push(0)
+      continue
     }
-    a = b + 1
+    pay.push(Math.min(en(k), en(k + 1)) * KOSE_PAYI)
+  }
+
+  const dilimler = []
+  /* Yayı dilimlere bölen yardımcı: a0 açısından a1 açısına, boy uzunlukta. */
+  const yayEkle = (m, boy, a0, a1, u0) => {
+    const derece = (Math.abs(a1 - a0) * 180) / Math.PI
+    const adet = Math.max(1, Math.min(EN_COK_DILIM, Math.ceil(derece / DILIM_ACI)))
+    const dw = boy / adet
+    for (let q = 0; q < adet; q++) {
+      dilimler.push({
+        i: m,
+        w: dw,
+        /* Dilimin ORTASININ açısı: yay boyunca eşit dönüyor. */
+        t: a0 + ((a1 - a0) * (q + 0.5)) / adet,
+        u0: u0 + dw * q,
+        yay: true,
+      })
+    }
+    return boy
+  }
+
+  for (let m = 0; m < n; m++) {
+    const solPay = m > 0 ? pay[m - 1] : 0
+    const sagPay = m < n - 1 ? pay[m] : 0
+    const toplamPay = solPay + sagPay
+    const boy = en(m)
+    /* Pay ekranın tamamını yiyemez: düz kısım hep kalıyor. */
+    const olcek = toplamPay > boy * 0.8 && toplamPay > 0 ? (boy * 0.8) / toplamPay : 1
+    const sol = solPay * olcek
+    const sag = sagPay * olcek
+    let u = 0
+    if (sol > 0) {
+      /* Soldaki köşenin bu kola düşen yarısı: orta açıdan kendi açısına. */
+      u += yayEkle(m, sol, (aci(m - 1) + aci(m)) / 2, aci(m), u)
+    }
+    const duz = boy - sol - sag
+    if (duz > 1e-6) {
+      dilimler.push({ i: m, w: duz, t: aci(m), u0: u, yay: false })
+      u += duz
+    }
+    if (sag > 0) {
+      /* Sağdaki köşenin bu kola düşen yarısı: kendi açısından orta açıya. */
+      u += yayEkle(m, sag, aci(m), (aci(m) + aci(m + 1)) / 2, u)
+    }
+    /* Eni sıfır olan parça da listede kalsın: eşleme sıraya dayanıyor. */
+    if (u === 0) dilimler.push({ i: m, w: boy, t: aci(m), u0: 0, yay: false })
   }
   return dilimler
 }
