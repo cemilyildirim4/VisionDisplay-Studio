@@ -6,6 +6,7 @@ import { useLang } from './useLang.js'
 import { fmt } from './specsData.js'
 import { birimSozcugu } from './productType.js'
 import { viewingDistanceFor } from './viewingDistance.js'
+import { kioskModeli } from './kioskModelleri.js'
 import PrivacyModal from './PrivacyModal.jsx'
 import { API_URL, apiFetch } from './apiClient.js'
 import { rowsToXlsxBlob } from './xlsx.js'
@@ -507,8 +508,14 @@ export default function ExportModal({ open, onClose, summary, onMiniPc }) {
       [t('exp.pixels'), `${fmt(pikselW)} x ${fmt(pikselH)}`],
       [t('sp.totalCabinets'), toplamKabin],
       [t('sp.area'), `${fmt(toplamAlan, 2)} m2`],
-      /* Kiosk gövdesi seçilmediyse satır yok. */
-      ...(summary.kioskKod ? [[t('kiosk.model'), summary.kioskKod]] : []),
+      /*
+       * Kiosk gövdesi seçilmediyse satır yok. Yazan şey ürünün ADI:
+       * kod ('totem-ince') kayıtta tutuluyor ama müşteriye giden
+       * teklifte bir anlamı yok.
+       */
+      ...(summary.kioskKod
+        ? [[t('kiosk.model'), t(kioskModeli(summary.kioskKod).ad)]]
+        : []),
       /* Kalınlık bilgisi olmayan modelde satır yok: tahmin edilmiyor. */
       ...(summary.model?.depthMm > 0 ? [[t('sp.depth'), `${fmt(summary.model.depthMm)} mm`]] : []),
       [t('sp.weight'), `${fmt(agirlik, 1)} kg`],

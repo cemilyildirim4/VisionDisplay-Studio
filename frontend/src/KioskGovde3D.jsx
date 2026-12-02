@@ -5,7 +5,7 @@
  * koyuyordu: döndürüldüğünde arkasında hiçbir şey olmadığı görülüyor,
  * kiosk kâğıttan kesilmiş gibi duruyordu.
  *
- * Buradaki gövde bir PRİZMA: katalogdaki her parça, derinliği boyunca
+ * Buradaki gövde bir PRİZMA: tablodaki her parça, derinliği boyunca
  * geriye doğru uzatılıyor. Üç yüz takımı çiziliyor:
  *
  *   ÖN   — parçanın kendi şekli, z = 0 düzleminde
@@ -96,8 +96,11 @@ export default function KioskGovde3D({ model, ekranW, ekranH }) {
   const Y = (v) => (v - ustE) * ekranH
   const W = (sagE - solE) * ekranW
   const H = (altE - ustE) * ekranH
-  /* Derinlik ekranın GENİŞLİĞİNE oranlı (bkz. kioskDerinligi). */
-  const D = Math.max(1, kioskDerinligi(model) * ekranW)
+  /*
+   * Derinlik gövdenin santim ölçüsünden türüyor; o hesap ekranın kaç
+   * santim olduğunu bilmek zorunda, o da gövde sınırlarından çıkıyor.
+   */
+  const D = Math.max(1, kioskDerinligi(model, { solE, sagE, ustE, altE }) * ekranW)
 
   /*
    * PARÇALAR YAZILDIKLARI SIRADA ÇİZİLİYOR (düz çizimde de öyle): önce
@@ -107,28 +110,12 @@ export default function KioskGovde3D({ model, ekranW, ekranH }) {
   const yuzler = []
 
   /*
-   * ZEMİN GÖLGESİ — gövde havada durmasın (düz çizimdeki ellipse'in
-   * karşılığı). Düz duruyor, yatırılmıyor: yatırılmış bir gölge
-   * döndürülürken kutunun altından çıkıp ayrı bir parça gibi okunuyor.
+   * ZEMİN GÖLGESİ KALDIRILDI.
+   *
+   * Gövdenin altında soluk bir elips duruyordu. Zemin ve ışık ne olursa
+   * olsun aynı gri lekeyi çiziyor, döndürülünce de kutunun altından taşıp
+   * ayrı bir parça gibi okunuyordu.
    */
-  if (model.zemin) {
-    const zeminY = Y(1 + (model.taban || 0))
-    yuzler.push(
-      <div
-        key="golge"
-        style={{
-          position: 'absolute',
-          left: X(0.5) - ekranW * 0.9,
-          top: zeminY + ekranH * 0.02 - ekranH * 0.05,
-          width: ekranW * 1.8,
-          height: ekranH * 0.1,
-          borderRadius: '50%',
-          background: 'rgba(8, 12, 20, 0.34)',
-          pointerEvents: 'none',
-        }}
-      />,
-    )
-  }
 
   parcalar.forEach((q, i) => {
     const cokgen = parcaCokgeni(q)

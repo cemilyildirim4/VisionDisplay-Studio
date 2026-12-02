@@ -1,10 +1,10 @@
 /**
- * KİOSK GÖVDESİ — katalogdaki modelin çizimi.
+ * KİOSK GÖVDESİ — seçilen modelin çizimi.
  *
  * Gövde ekranın ETRAFINA çiziliyor: koordinatlar ekranın kendi
  * genişliğinin ve yüksekliğinin katı (bkz. kioskModelleri.js). Böylece
  * hangi ekran seçilirse seçilsin ekran gövdedeki yerine tam oturuyor ve
- * gövdenin geri kalanı katalogdaki oranda büyüyüp küçülüyor.
+ * gövdenin geri kalanı ürünün kendi oranında büyüyüp küçülüyor.
  *
  * EKRANIN KENDİSİ BURADA ÇİZİLMİYOR. Ekranı zaten tasarım katmanı
  * çiziyor; burada yalnızca arkasında ve çevresinde kalan gövde var.
@@ -14,14 +14,13 @@
  * html2canvas de SVG'yi sorunsuz çiziyor.
  */
 
-/* Zemine düşen gölge: gövdenin altında, hafif ve geniş. */
-const GOLGE_RENK = 'rgba(8, 12, 20, 0.34)'
-
 /**
  * @param {object} model   kioskModelleri.js kaydı
  * @param {number} ekranW  ekranın piksel genişliği
  * @param {number} ekranH  ekranın piksel yüksekliği
  */
+import { kioskEkranOlcusu } from './kioskModelleri.js'
+
 /**
  * Çizimin kapsadığı alan — bütün parçalar ve zemin içeride kalsın.
  * Hem gövde hem karttaki küçük simge aynı sınırı kullanıyor: ikisi
@@ -47,12 +46,16 @@ export function govdeSinirlari(model) {
     if (q.y < ustE) ustE = q.y
     if (q.y + q.boy > altE) altE = q.y + q.boy
   }
-  /* Gölge için altta biraz daha pay. */
-  if (model?.zemin) altE += 0.08
+  /*
+   * GÖLGE PAYI KALKTI. Altta gölge için 0,08 ekran boyu fazladan pay
+   * ayrılıyordu; gölge çizilmediği için bu pay yalnızca gövdeyi
+   * olduğundan uzun gösteriyor ve ekranın santim ölçüsünü kaydırıyordu
+   * (bkz. kioskEkranOlcusu).
+   */
   return { solE, sagE, ustE, altE }
 }
 
-export default function KioskGovde({ model, ekranW, ekranH, golge = true }) {
+export default function KioskGovde({ model, ekranW, ekranH }) {
   if (!model || !(ekranW > 0) || !(ekranH > 0)) return null
 
   const p = model.parcalar || []
@@ -63,7 +66,6 @@ export default function KioskGovde({ model, ekranW, ekranH, golge = true }) {
   const W = (sagE - solE) * ekranW
   const H = (altE - ustE) * ekranH
 
-  const zeminY = Y(1 + (model.taban || 0))
 
   return (
     <svg
@@ -80,18 +82,12 @@ export default function KioskGovde({ model, ekranW, ekranH, golge = true }) {
       aria-hidden="true"
     >
       {/*
-        ZEMİN GÖLGESİ — gövde havada durmasın.
-        Duvara monte modelde yok: orada gövde zemine değmiyor.
+        ZEMİN GÖLGESİ KALDIRILDI.
+
+        Gövdenin altına soluk bir elips çiziliyordu. Fotoğrafın kendi
+        ışığıyla hiçbir zaman tutmuyor, zemin desenli olduğunda ise
+        ürünün altına yapışmış gri bir leke gibi duruyordu.
       */}
-      {golge && model.zemin && (
-        <ellipse
-          cx={X(0.5)}
-          cy={zeminY + ekranH * 0.02}
-          rx={ekranW * 0.9}
-          ry={ekranH * 0.05}
-          fill={GOLGE_RENK}
-        />
-      )}
 
       {p.map((q, i) => {
         if (q.tur === 'yamuk') {
@@ -147,8 +143,17 @@ export function KioskSimge({ model, boy = 54 }) {
    * (CK serisi) kartın dışına taşardı.
    */
   const { solE, sagE, ustE, altE } = govdeSinirlari(model)
-  /* Kartta ekran her modelde aynı oranda: dikey, kabaca 9:16. */
-  const ORAN = 0.56
+  /*
+   * EKRAN ORANI MODELİN KENDİSİNDEN.
+
+   * Kartta ekran her modelde 9:16 dikey çiziliyordu; pultun ekranı
+   * yatay olduğu için kartta dikey, mekânda yatay görünüyordu. Oran
+   * artık gövdenin santim ölçüsünden türüyor (bkz. kioskEkranOlcusu),
+   * yani kartta görülen şekil mekândakiyle aynı.
+   */
+  const ekranOlcu = kioskEkranOlcusu(model, { solE, sagE, ustE, altE })
+  const ORAN =
+    ekranOlcu?.enCm > 0 && ekranOlcu?.boyCm > 0 ? ekranOlcu.enCm / ekranOlcu.boyCm : 0.56
   const genisBirim = sagE - solE
   const boyBirim = (altE - ustE) / ORAN
   const ekranW = boy / Math.max(genisBirim, boyBirim)
@@ -172,7 +177,7 @@ export function KioskSimge({ model, boy = 54 }) {
             'px)',
         }}
       >
-        <KioskGovde model={model} ekranW={ekranW} ekranH={ekranH} golge={false} />
+        <KioskGovde model={model} ekranW={ekranW} ekranH={ekranH} />
         {/* Ekranın kendisi: gövdenin üstünde açık bir dikdörtgen. */}
         <span
           className="absolute inset-0"

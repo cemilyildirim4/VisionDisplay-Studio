@@ -444,6 +444,15 @@ export function zeminOturmaKaymasi(
   ekranHpx,
   ayakVar = true,
   ekranWpx = 0,
+  /*
+   * SEÇİLEN KİOSKUN KENDİ KAİDESİ (piksel, ekranın alt kenarından).
+   *
+   * Verilmezse aşağıdaki genel direk+kaide hesabı kullanılıyor. O hesap
+   * ekranın boyuna oranlı bir ayak uyduruyordu; model tablosu geldikten
+   * sonra çizilen gövdenin kaidesi başka yerdeydi ve kiosk zemine
+   * basmıyor, zemine gömülüyor ya da havada duruyordu.
+   */
+  govdeAltPx = null,
 ) {
   if (!sahne || sahne.zeminY == null || !yer) return 0
   /*
@@ -461,7 +470,7 @@ export function zeminOturmaKaymasi(
    */
   const { direkM, kaideM } = govdeOlculeri(ekranHpx / pxPerM)
   const kasa = Math.max(3, Math.min(14, ekranWpx * 0.014))
-  const govde = ayakVar ? (direkM + kaideM) * pxPerM : kasa
+  const govde = govdeAltPx != null ? govdeAltPx : ayakVar ? (direkM + kaideM) * pxPerM : kasa
   return zeminPx - (ekranAlt + govde)
 }
 

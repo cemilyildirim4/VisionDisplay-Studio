@@ -22,7 +22,7 @@
  * ────────────────────────────────────────────────────────────────────────────
  */
 
-import { fotoYerlesim, govdeOlculeri } from './sahneler.js'
+import { fotoYerlesim } from './sahneler.js'
 import KioskGovde3D from './KioskGovde3D.jsx'
 import { yonDonusumu } from './hooks/useYon.js'
 import DuvarDilim from './DuvarDilim.jsx'
@@ -72,16 +72,11 @@ export default function PanoFoto({
   /* Mekânın gerçek ölçü etiketleri gösterilsin mi (Ölçüleri göster/gizle). */
   olcuGoster = false,
   /*
-   * EKRANIN DIS HATTI (0..1 aralikta noktalar, App.jsx).
-   *
-   * Duz ekranda null. L tipinde ve kavislide ekran dikdortgen degildir;
-   * kasa duz bir kutu olarak cizilirse kirilmanin oldugu yerde ekranin
-   * disina tasar ve arkada siyah bir kama gorunur. Kasa ayni hatta
-   * kirpilarak bu duzeltiliyor.
+   * ekranSekli ve ayakOrani ARTIK OKUNMUYOR. Genel metal kasayı ekranın
+   * dış hattına kırpmak ve taşıyıcı direği L köşesinin altına kaydırmak
+   * içindiler; ikisi de kalktı. Scene.jsx hâlâ gönderiyor (Salon ve
+   * Cephe ekranSekli’yi kullanıyor), burada karşılığı yok.
    */
-  ekranSekli = null,
-  /* Tasiyici direk L kosesinin altina gelsin diye (0..1). */
-  ayakOrani = 0.5,
   /* Ekrana verilen aci (bkz. hooks/useYon.js) — govde de ayni acida durur. */
   yon = null,
   /*
@@ -102,12 +97,11 @@ export default function PanoFoto({
   duvarKosesi = null,
   kayma = null,
   /*
-   * KIOSK TİPİ: duvar | dokunmatik | totem | masa | disMekan
-   * Ürün ailesiyle aynı adlar; duvar dışındaki tipler yere basıyor.
-   */
-  /*
-   * SEÇİLEN KİOSK MODELİ (bkz. kioskModelleri.js). Eski "kioskTipi"
-   * yerine geçti; tip adları katalogdaki ürünlerle örtüşmüyordu.
+   * SEÇİLEN KİOSK MODELİ (bkz. kioskModelleri.js).
+   *
+   * Eski "kioskTipi" dizgesinin (duvar | dokunmatik | totem | masa |
+   * disMekan) yerine geçti: o adların karşılığı olan bir ürün yoktu,
+   * gövdeler de elle çizilmişti.
    */
   kioskModel = null,
 }) {
@@ -138,91 +132,15 @@ export default function PanoFoto({
    */
   const dilimliDuvar =
     !!sahne.duvarKutu && duvarWmEtiket > 0 && duvarHmEtiket > 0 && pxPerM > 0
-  const kasa = Math.max(3, Math.min(14, ekranWpx * 0.014))
-  const ekranHm = ekranHpx / pxPerM
-  const { direkM, kaideM } = govdeOlculeri(ekranHm)
-  const direkH = direkM * pxPerM
-  const direkW = Math.min(0.45, Math.max(0.09, (ekranWpx / pxPerM) * 0.09)) * pxPerM
-  const kaideH = Math.max(2, kaideM * pxPerM)
+  /*
+   * GENEL AYAK ÖLÇÜLERİ (direk, kaide, kasa) ARTIK YOK.
+   *
+   * Gövdenin her parçası seçilen modelin kendi tablosundan geliyor
+   * (bkz. kioskModelleri.js); ekranın boyuna oranlı genel bir direk
+   * ile kaide, modelin gerçek kaidesinin üstüne ikinci bir ayak
+   * çiziyordu.
+   */
   const ekranAlt = tuvalH / 2 + ekranHpx / 2
-
-  /*
-   * KIOSK FOTOGRAFIN ICINDE KALSIN.
-   *
-   * Buyuk tasarimlarda ekran fotografin alt kenarindan tasabiliyor; ekranin
-   * tasmasi kasitli (mekan o kadar buyuk degil, bilgi bu), ama DIREK ve KAIDE
-   * fotografin disinda, bos zeminde asili kalinca kirik gorunuyordu. Govdenin
-   * dibi fotografin alt kenarini gecmiyor; gecmesi gerekiyorsa direk kisaliyor.
-   *
-   * Fotograf panelin merkezine gore olceklendigi icin alt kenarin yakinlik
-   * sonrasi yeri de ayni merkeze gore hesaplaniyor.
-   */
-  const panelMerkezY = tuvalH / 2
-  const fotoAlt = panelMerkezY + (yer.ust + yer.yukseklik - panelMerkezY) * yakinlik
-
-  /*
-   * Direk sabit boyda; kiosku zemine getiren sey App.jsx tarafindan
-   * uygulanan DIKEY KAYMA (bkz. zeminOturmaKaymasi). Ekran ve govde ayni
-   * kaymayi aldigi icin ikisi birlikte iniyor.
-   */
-  const direk = direkH
-
-  /*
-   * KASA KIRPMASI — ekranin dis hatti kutuya oturtuluyor.
-   *
-   * Noktalar 0..1 araliginda ve EKRAN kutusuna gore; kasa kutusu her
-   * yandan `kasa` kadar daha buyuk oldugu icin ayni oranlar buyuk kutuya
-   * uygulaniyor. Sonuc: dis kenarlarda duzgun bir cerceve payi, kirilma
-   * yerinde ekranla ayni egim.
-   */
-  const kasaKirpma =
-    ekranSekli && ekranSekli.length > 2
-      ? `polygon(${ekranSekli
-          .map(([nx, ny]) => {
-            /*
-             * Kavisli ekranin dis hatti kutunun bir parmak disina tasabiliyor;
-             * kirpma kutunun disini zaten gostermedigi icin degerler araliga
-             * cekiliyor. L tipinde noktalar zaten aralikta, bir sey degismez.
-             */
-            const x = Math.max(0, Math.min(1, nx)) * (ekranWpx + kasa * 2)
-            const y = Math.max(0, Math.min(1, ny)) * (ekranHpx + kasa * 2)
-            return `${x.toFixed(2)}px ${y.toFixed(2)}px`
-          })
-          .join(', ')})`
-      : null
-
-  /* Direk ve kaidenin yatay merkezi — L kosesinin altina gelir. */
-  const ayakX = tuvalW / 2 + (ayakOrani - 0.5) * ekranWpx
-
-  /*
-   * DIREGIN UST UCU.
-   *
-   * Duz ekranda ekranin dibi (ekranAlt). L tipinde ise ekranin alt kenari
-   * kosede YUKARI kiriliyor; direk kutunun dibinden baslarsa aradaki kama
-   * bos kalir ve direk ekrana degmiyormus gibi gorunur. Bu yuzden dis hattin
-   * kosedeki alt noktasi bulunup direk oraya kadar uzatiliyor.
-   */
-  const direkUst = (() => {
-    if (!ekranSekli || ekranSekli.length < 3) return ekranAlt
-    const kutuUst = tuvalH / 2 - ekranHpx / 2
-    const yakinlar = ekranSekli.filter(([nx, ny]) => ny > 0.5 && Math.abs(nx - ayakOrani) < 0.03)
-    if (!yakinlar.length) return ekranAlt
-    const ny = Math.min(...yakinlar.map(([, y]) => y))
-    return Math.min(ekranAlt, kutuUst + Math.max(0, Math.min(1, ny)) * ekranHpx)
-  })()
-
-  /*
-   * ZEMİN, SEÇİLEN MODELİN KENDİ ORANINDAN.
-   *
-   * Eskiden gövde yükseklikleri elle yazılmış metrelerdi (0,95 / 0,80 /
-   * 0,75) ve hiçbiri katalogdaki bir ürünün ölçüsü değildi. Model
-   * tablosundaki taban değeri ekranın alt kenarından kaç ekran boyu aşağıda
-   * durduğunu söylüyor; gerçek santim ölçüsü geldiğinde yalnızca o
-   * tablo değişecek.
-   */
-  const tabanY = ekranAlt + (kioskModel?.zemin ? (kioskModel.taban || 0) * ekranHpx : 0)
-  const metal = 'linear-gradient(180deg, #3a3f47 0%, #23272d 42%, #14171b 100%)'
-  const yanDestek = ekranWpx / pxPerM > 2.5
 
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -430,39 +348,28 @@ export default function PanoFoto({
             transformStyle: 'preserve-3d',
           }}
         >
-          <div
-            style={{
-              position: 'absolute',
-              left: tuvalW / 2 - ekranWpx / 2 - kasa,
-              top: tuvalH / 2 - ekranHpx / 2 - kasa,
-              width: ekranWpx + kasa * 2,
-              height: ekranHpx + kasa * 2,
-              background: metal,
-              /*
-               * Kirpma varken yuvarlak kose anlamsiz (kirpma zaten koseleri
-               * belirliyor) ve golge de kirpilirdi; duz ekranda ikisi de duruyor.
-               */
-              borderRadius: kasaKirpma ? 0 : Math.max(2, kasa * 0.35),
-              clipPath: kasaKirpma || undefined,
-              boxShadow: kasaKirpma
-                ? undefined
-                : 'inset 0 1px 0 rgba(255,255,255,0.16), inset 0 -1px 0 rgba(0,0,0,0.5), 0 10px 26px rgba(0,0,0,0.35)',
-            }}
-          />
-
           {/*
-            KİOSK GÖVDESİ — KATALOGDAKİ MODEL.
+            ESKİ METAL KASA KALDIRILDI.
+
+            Ekranın arkasına her modelde aynı gri metal çerçeve ve onun
+            altına kocaman bir düşen gölge çiziliyordu. Gövdeyi artık
+            modelin kendi tablosu çiziyor (aşağıda): çerçevenin rengi de
+            kalınlığı da ürünün kendisinden geliyor, o yüzden üstüne bir
+            de genel bir kasa koymak hem yanlış renk hem fazladan gölge
+            demekti.
+          */}
+          {/*
+            KİOSK GÖVDESİ — SEÇİLEN MODEL.
 
             Burada elle çizilmiş beş tip vardı (dokunmatik, totem, masa,
-            dış mekân, duvar) ve hiçbiri katalogdaki bir ürüne
-            benzemiyordu: müşteriye giden teklifte olmayan bir ürünün
-            resmi çıkıyordu. Gövde artık kioskModelleri.js tablosundan
-            geliyor; şekil, oran ve ekranın gövdedeki yeri katalogdaki
-            görselden.
+            dış mekân, duvar) ve hiçbiri gerçek bir ürüne benzemiyordu:
+            müşteriye giden teklifte olmayan bir ürünün resmi çıkıyordu.
+            Gövde artık kioskModelleri.js tablosundan geliyor; şekil ve
+            oran, fotoğrafı gönderilen üç üründen.
 
-            ÖLÇEK EKRANDAN. Gerçek santim ölçüsü katalogda yok; gövde
-            ekranın kendi ölçüsüne göre büyüyüp küçülüyor (bkz.
-            kioskModelleri.js). Ölçüler geldiğinde tabloya yazılacak.
+            ÖLÇEK GÖVDEDEN. Her modelin kendi santim ölçüsü var; ekranın
+            ölçüsü ondan türüyor (bkz. kioskEkranOlcusu), yani gövde ile
+            ekran hiçbir zaman birbirinden ayrışmıyor.
 
             GÖVDE ÜÇ BOYUTLU (bkz. KioskGovde3D). Düz çizim bir levha
             gibiydi: ekrana yön verilip kiosk döndürüldüğünde arkasında

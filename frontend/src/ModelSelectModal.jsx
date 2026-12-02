@@ -6,7 +6,7 @@ import { baseViewingDistance } from './viewingDistance.js'
 import ProductTypeBadge from './ProductTypeBadge.jsx'
 import { normalizeProductType, PRODUCT_TYPES } from './productType.js'
 import { mmYazi } from './birim.js'
-import { KIOSK_GRUPLARI, KIOSK_MODELLERI, kioskModeli, kioskOlcusu } from './kioskModelleri.js'
+import { KIOSK_MODELLERI, kioskModeli, kioskOlcusu } from './kioskModelleri.js'
 import { KioskSimge } from './KioskGovde.jsx'
 
 /**
@@ -60,12 +60,6 @@ const viewingDistance = baseViewingDistance
 // Bir seçenek: string veya { l, info, min, max }
 const optLabel = (o) => (typeof o === 'string' ? o : o.l)
 
-/* Kiosk sekmesinin beslendiği tablo — mekânda çizilen gövdeyle aynı kaynak. */
-const kioskKartlari = () =>
-  KIOSK_GRUPLARI.map((g) => ({
-    ...g,
-    modeller: KIOSK_MODELLERI.filter((m) => m.grup === g.anahtar),
-  })).filter((g) => g.modeller.length > 0)
 
 function buildFilters(tab) {
   if (tab === 'videowall') {
@@ -512,7 +506,7 @@ export default function ModelSelectModal({ open, onClose, cabinets, onChoose, on
 
   const selected = rows.find((r) => r.id === selectedId) || null
   /* Alt barda yazan ad: kabin sekmelerinde model kodu, kioskta kiosk kodu. */
-  const secilenAd = tab === 'kiosk' ? (kioskKod ? kioskModeli(kioskKod).kod : null) : selected?.modelCode || null
+  const secilenAd = tab === 'kiosk' ? (kioskKod ? t(kioskModeli(kioskKod).ad) : null) : selected?.modelCode || null
 
   // Satıra çift tıklama: seç ve pop-up’ı kapat
   const confirmChoice = (c) => {
@@ -611,43 +605,42 @@ export default function ModelSelectModal({ open, onClose, cabinets, onChoose, on
           */}
           {tab === 'kiosk' && (
             <div className="flex-1 min-h-[220px] overflow-y-auto pb-3">
-              {kioskKartlari().map((g) => (
-                <div key={g.anahtar} className="mb-4">
-                  <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400">
-                    {t(g.etiket)}
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                    {g.modeller.map((m) => {
-                      const o = kioskOlcusu(m)
-                      const secili = kioskKod === m.kod
-                      return (
-                        <button
-                          key={m.kod}
-                          type="button"
-                          onClick={() => setKioskKod(m.kod)}
-                          onDoubleClick={() => {
-                            onChoose({ kioskKod: m.kod })
-                            onClose()
-                          }}
-                          className={`flex flex-col items-center gap-2 rounded-xl border p-3 transition-colors ${
-                            secili
-                              ? 'border-brand border-2 bg-brand-tint dark:bg-[#1b2436]'
-                              : 'border-neutral-200 dark:border-[#2c333f] hover:border-brand'
-                          }`}
-                        >
-                          <KioskSimge model={m} boy={96} />
-                          <span className="text-[12.5px] font-semibold text-neutral-700 dark:text-neutral-200">
-                            {m.kod}
-                          </span>
-                          <span className="text-[11.5px] tabular-nums text-neutral-500 dark:text-neutral-400">
-                            {o.enCm} × {o.boyCm} × {o.derinlikCm} cm
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              ))}
+              {/*
+                GRUP BAŞLIKLARI KALKTI. Katalogdan türetilmiş on dört gövde
+                vardı ve totem/self-servis/pult diye ayrılıyordu. Geriye
+                fotoğrafı gönderilen üç ürün kaldı; üç karta başlık atmak
+                listeyi uzatmaktan başka bir şey yapmıyor.
+              */}
+              <div className="mb-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {KIOSK_MODELLERI.map((m) => {
+                  const o = kioskOlcusu(m)
+                  const secili = kioskKod === m.kod
+                  return (
+                    <button
+                      key={m.kod}
+                      type="button"
+                      onClick={() => setKioskKod(m.kod)}
+                      onDoubleClick={() => {
+                        onChoose({ kioskKod: m.kod })
+                        onClose()
+                      }}
+                      className={`flex flex-col items-center gap-2 rounded-xl border p-3 transition-colors ${
+                        secili
+                          ? 'border-brand border-2 bg-brand-tint dark:bg-[#1b2436]'
+                          : 'border-neutral-200 dark:border-[#2c333f] hover:border-brand'
+                      }`}
+                    >
+                      <KioskSimge model={m} boy={96} />
+                      <span className="text-[12.5px] font-semibold text-neutral-700 dark:text-neutral-200">
+                        {t(m.ad)}
+                      </span>
+                      <span className="text-[11.5px] tabular-nums text-neutral-500 dark:text-neutral-400">
+                        {o.enCm} × {o.boyCm} × {o.derinlikCm} cm
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
               <p className="m-0 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
                 {t('msm.kioskOlcuNotu')}
               </p>

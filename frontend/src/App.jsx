@@ -39,7 +39,7 @@ import { kupOlculeri, kupCizimKutusu, KUP_CIZIM_PAYI } from './Kup2D.jsx'
 import ReferansSecici from './ReferansSecici.jsx'
 import OlcuSihirbazi from './OlcuSihirbazi.jsx'
 import KalinlikKatmani from './KalinlikKatmani.jsx'
-import { KIOSK_GRUPLARI, KIOSK_MODELLERI, kioskModeli, kioskEkranOlcusu, kioskOlcusu } from './kioskModelleri.js'
+import { KIOSK_MODELLERI, kioskModeli, kioskEkranOlcusu } from './kioskModelleri.js'
 import { KioskSimge, govdeSinirlari } from './KioskGovde.jsx'
 import Onay from './Onay.jsx'
 import LKoseEkran from './LKoseEkran.jsx'
@@ -143,6 +143,16 @@ import {
 import { exif35mmOdak } from './exifOdak.js'
 import TasmaKatmani from './TasmaKatmani.jsx'
 import { cepheOlcek } from './Cephe.jsx'
+/*
+ * KİOSKUN ÇİZİLDİĞİ MEKÂNLAR.
+ *
+ * Gövde yalnızca zemini belli fotoğraflı mekânlarda çiziliyor (sahneler.js
+ * 'kiosk: true' ve kullanıcının kendi fotoğrafı). Çizilmiş iç/dış mekânda
+ * ve mekânsız görünümde kioskun duracağı bir zemin yok; kiosk seçiliyken
+ * mekân listesi bu üçe iniyor.
+ */
+const KIOSK_MEKANLARI = ['avm', 'meydan-gece', 'ozel']
+
 // SAHNELER (fotoğraflı mekânlar) şu an listede yok; sahneBul yine de gerekli
 // çünkü kayıtlı bir mekân geri açılırsa ölçek hesabı ondan çıkıyor.
 import {
@@ -1667,13 +1677,13 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * çizmemek en az varsayım içeren seçenek.
    */
   /*
-   * SEÇİLİ KİOSK MODELİ — katalogdaki ürün kodu.
+   * SEÇİLİ KİOSK MODELİ.
    *
-   * Eskiden beş uydurma "tip" vardı (dokunmatik, totem, masa, dış
-   * mekân, duvar); hiçbiri katalogdaki bir ürün değildi. Varsayılan en
-   * yalın totem.
+   * Listede fotoğrafı gönderilen üç ürün var (bkz. kioskModelleri.js);
+   * varsayılan en yalını. Eski kayıtlardaki katalog kodları artık
+   * karşılıksız: kioskModeli bulamadığında ilk modele düşüyor.
    */
-  const [kioskKod, setKioskKod] = useState('MB-T-300')
+  const [kioskKod, setKioskKod] = useState('totem-ince')
   const kioskModel = kioskModeli(kioskKod)
   /*
    * KİOSK GÖVDESİ ÇİZİLSİN Mİ?
@@ -1684,6 +1694,15 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    */
   /* Varsayılan: gövde YOK — ekranların çoğu duvara/panoya monteli. */
   const [kioskVar, setKioskVar] = useState(false)
+  /*
+   * MEKÂNDA ORTALAMA İŞLEVİNİN KÖPRÜSÜ.
+   *
+   * Kiosk seçilince tasarımın duvarın ortasına dönmesi gerekiyor, ama
+   * ortalama useSurukleme’den geliyor ve o kanca çizim ölçeğine bağlı
+   * olduğu için dosyanın çok aşağısında kuruluyor. Köprü bir ref: kanca
+   * kurulduğunda içine yazılıyor, kiosk seçimi de oradan çağırıyor.
+   */
+  const ortalaRef = useRef(null)
   /* Yere basan tipler: dikey yerleşimde zemine oturma bunlara uygulanıyor. */
   const ayakVar = !!kioskModel?.zemin
   /*
@@ -1966,28 +1985,75 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     const kaynak = selectedModel || cabinets?.[0] || previewModel
     if (!selectedModel && cabinets?.[0]) setSelectedModel(cabinets[0])
     /*
-     * DUVAR KİOSKUN KENDİ ÖLÇÜSÜ OLUYOR.
+     * KİOSKTA TEK EKRAN VAR.
      *
-     * Duvar, mekândaki ölçeğin dayanağı: sahne tasarımı ona göre büyütüp
-     * küçültüyor. Kiosk duvara monte bir ekran değil, yerde duran bir
-     * ürün; kapladığı yer kendi dış ölçüsü kadar. Varsayılan 1 × 1 m
-     * duvarla bırakılınca hem mekândaki ölçek yanlış çıkıyor hem de
-     * "Tasarım duvardan büyük" uyarısı duruyordu.
+     * Elde üç ekranlı bir dizi varken kiosk seçilirse üçü birden tek
+     * gövdenin içine çiziliyordu. Kiosk bitmiş bir ürün: ekranı bir
+     * tane ve ölçüsü gövdeden geliyor.
      */
-    const dis = kioskOlcusu(m)
-    if (dis?.enCm > 0 && dis?.boyCm > 0) {
-      setWidth(Number((dis.enCm / 100).toFixed(2)))
-      setHeight(Number((dis.boyCm / 100).toFixed(2)))
-    }
-    const olcu = kioskEkranOlcusu(m, govdeSinirlari(m))
+    setSabitEkranlar([])
+    setAktifEkranId(null)
+    setAktifSira(1)
+    setGrup(null)
+    setGrupSecim([])
+    const sinir = govdeSinirlari(m)
+    const olcu = kioskEkranOlcusu(m, sinir)
     const kw = (kaynak?.widthMm || 500) / 10
     const kh = (kaynak?.heightMm || 500) / 10
+    let sutun = cols
+    let satir = rows
     if (olcu && kw > 0 && kh > 0) {
       setOrientation('landscape')
-      /* Aşağı yuvarlanıyor: ekran gövdenin dışına taşmasın. */
-      setCols(Math.max(1, Math.min(EN_COK_KABIN_EKSEN, Math.floor(olcu.enCm / kw))))
-      setRows(Math.max(1, Math.min(EN_COK_KABIN_EKSEN, Math.round(olcu.boyCm / kh))))
+      /*
+       * EN YAKIN KABİN SAYISI — aşağı değil.
+       *
+       * Sütun sayısı aşağı yuvarlanıyordu ("ekran gövdenin dışına
+       * taşmasın" diye). Gövde ekrandan türediği için taşma diye bir şey
+       * yok; aşağı yuvarlama yalnızca ürünü inceltiyordu: 53 cm lik bir
+       * totem ekranı 32 cm lik kabinle 1 sütuna düşüyor ve kiosk 68 cm
+       * yerine 41 cm genişliğinde çiziliyordu.
+       *
+       * En yakına yuvarlayınca çizilen ürün gerçek ölçüsüne en yakın
+       * kabin düzeniyle kuruluyor; duvar da (aşağıda) o düzene göre
+       * hesaplandığı için ikisi birbirini tutuyor.
+       */
+      sutun = Math.max(1, Math.min(EN_COK_KABIN_EKSEN, Math.round(olcu.enCm / kw)))
+      satir = Math.max(1, Math.min(EN_COK_KABIN_EKSEN, Math.round(olcu.boyCm / kh)))
+      setCols(sutun)
+      setRows(satir)
     }
+    /*
+     * ═════════════════════════════════════════════════════════════════
+     * DUVAR = KİOSKUN TAM ÖLÇÜSÜ.
+     *
+     * Duvar kioskun katalog ölçüsüne kuruluyordu; kabin sayısı tam sayıya
+     * yuvarlandığı için gerçekte çizilen gövde ondan biraz küçük ya da
+     * büyük çıkıyor ve ya duvarda boşluk kalıyor ya da "tasarım duvardan
+     * büyük" uyarısı duruyordu.
+     *
+     * Ölçü artık yuvarlamadan SONRA hesaplanıyor: seçilen kabin sayısıyla
+     * çizilecek ekranın boyu, gövde katlarıyla çarpılıyor. Kiosk duvarı
+     * tam dolduruyor, ortalama da (aşağıda) onu tam ortaya koyuyor.
+     * ═════════════════════════════════════════════════════════════════
+     */
+    const enKat = Math.max(1, sinir.sagE - sinir.solE)
+    const boyKat = Math.max(1, sinir.altE - sinir.ustE)
+    const yukari = (metre) => Math.ceil(metre * 100) / 100
+    const enM = yukari(((sutun * kw) / 100) * enKat)
+    const boyM = yukari(((satir * kh) / 100) * boyKat)
+    if (enM > 0 && boyM > 0) {
+      setWidth(enM)
+      setHeight(boyM)
+    }
+    /*
+     * İLK GELİŞTE TASARIM ORTADA VE GERÇEK ÖLÇEĞİNDE.
+     *
+     * Elle taşıma kayması önceki üründen kalıyor, izleme mesafesi de
+     * kullanıcı bir kez dokunduysa kilitli kalıyordu: yeni seçilen kiosk
+     * mekânın bir kenarında ve olduğundan küçük açılıyordu.
+     */
+    ortalaRef.current?.()
+    setIzlemeM(null)
     if (!sahneBul(scene)?.kiosk && scene !== 'ozel') setScene('avm')
   }
 
@@ -1997,6 +2063,15 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       kioskSec(model.kioskKod)
       return
     }
+    /*
+     * KABİN SEÇMEK KİOSKTAN ÇIKMAKTIR.
+     *
+     * Kiosk kipindeyken panelin yarısı gizleniyor (tek ürün, tek ekran).
+     * Kullanıcı Kabin sekmesinden bir ürün seçtiyse artık kiosk değil bir
+     * ekran kuruyor demektir; gövde açık kalsaydı panel kilitli kalıyor ve
+     * geri dönüş yolu bulunmuyordu.
+     */
+    setKioskVar(false)
     // Başka bir modele geçmek, tasarımı baştan kurmak demek: eldeki kareler
     // artık gösterilmeyen bir ürünün fotoğrafı. Aynı model yeniden seçilirse
     // kareler durur (yanlışlıkla aynı satıra tıklamak çalışmayı silmesin).
@@ -3434,6 +3509,26 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const tasarimHm = cokluAktif ? kaplananBoy : ekranHm
 
   /*
+   * ═══════════════════════════════════════════════════════════════════
+   * KİOSKTA "TASARIM" EKRAN DEĞİL, GÖVDENİN TAMAMI.
+   *
+   * Mekândaki sığdırma, ortalama ve duvar sınırları ekranın metre
+   * ölçüsüne bakıyordu; kiosk gövdesi o hesabın tamamen dışındaydı.
+   * Sonuç: ekran alanın içinde kalıyor ama totemin kasası ve kaidesi
+   * alandan dışarı taşıyordu — kullanıcının gördüğü hata buydu.
+   *
+   * Gövde ekranın birim karesine oranlı yazılı (bkz. kioskModelleri.js).
+   * O oranla çarpılınca kioskun TAMAMININ metre ölçüsü çıkıyor; gövde
+   * yoksa katlar 1, yani hiçbir şey değişmiyor.
+   * ═══════════════════════════════════════════════════════════════════
+   */
+  const kioskSinir = kioskVar && kioskModel ? govdeSinirlari(kioskModel) : null
+  const govdeEnKat = kioskSinir ? Math.max(1, kioskSinir.sagE - kioskSinir.solE) : 1
+  const govdeBoyKat = kioskSinir ? Math.max(1, kioskSinir.altE - kioskSinir.ustE) : 1
+  const butunWm = tasarimWm * govdeEnKat
+  const butunHm = tasarimHm * govdeBoyKat
+
+  /*
    * GRUP DUVARDAN BÜYÜK MÜ — tek ekranın sınırı yetmiyor.
    *
    * Sınır yalnızca ELDEKİ ekranın büyütülmesini durduruyordu; grup başka
@@ -3862,9 +3957,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       yer && fotoSahne?.duvarPayW > 0 && mekanDuvarWm > 0
         ? (yer.genislik * fotoSahne.duvarPayW) / mekanDuvarWm
         : yer?.pxPerM
-    if (olcekBirim > 0 && tasarimWm > 0 && tasarimHm > 0 && tuvalBoyut.w > 0) {
-      const w = tasarimWm * olcekBirim * taban
-      const h = tasarimHm * olcekBirim * taban
+    if (olcekBirim > 0 && butunWm > 0 && butunHm > 0 && tuvalBoyut.w > 0) {
+      const w = butunWm * olcekBirim * taban
+      const h = butunHm * olcekBirim * taban
       /*
        * SIĞMIYORSA KAMERA GERİ ÇEKİLİR — TASARIM KÜÇÜLTÜLMEZ.
        *
@@ -3890,7 +3985,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
        * tasarım kadraja tam oturuyor, uzaklaştıkça küçülüyor, yaklaştıkça
        * büyüyüp kadrajı taşıyor — gerçekte de öyle olur.
        */
-      const sigan = Math.min(alanW / (tasarimWm * olcekBirim), alanH / (tasarimHm * olcekBirim))
+      const sigan = Math.min(alanW / (butunWm * olcekBirim), alanH / (butunHm * olcekBirim))
       const buyut = Math.min(1.3, Math.max(1, Math.min((alanW * 0.9) / w, (alanH * 0.9) / h)))
       const otoIlerleme = (otoIzlemeM - OTO_EN_AZ_M) / (ZOOM_EN_COK_M - OTO_EN_AZ_M)
       const tabanOto = Math.max(0.5, Math.min(1.22, 1.22 - otoIlerleme * 0.72))
@@ -3905,7 +4000,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       return Math.max(0.3, Math.min(2.2, kadraj * Math.max(0.3, Math.min(1.8, oran))))
     }
     return taban
-  }, [fotoSahne, izlemeMesafesi, otoIzlemeM, ozelMesafeM, tuvalBoyut.w, tuvalBoyut.h, tasarimWm, tasarimHm, mekanDuvarWm])
+  }, [fotoSahne, izlemeMesafesi, otoIzlemeM, ozelMesafeM, tuvalBoyut.w, tuvalBoyut.h, butunWm, butunHm, mekanDuvarWm])
 
   /*
    * FOTOĞRAFLI MEKÂNDA ÇİZİM ÖLÇEĞİ.
@@ -4001,8 +4096,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       ? Math.min(
           yer.genislik / kadrajGenisligi(ozelMesafeM),
           /* Tasarım fotoğrafın dışına taşmıyor: 1,4 kat iken kadrajı aşıyordu. */
-          (yer.genislik * 0.98) / Math.max(0.1, tasarimWm),
-          (yer.yukseklik * 0.98) / Math.max(0.1, tasarimHm),
+          (yer.genislik * 0.98) / Math.max(0.1, butunWm),
+          (yer.yukseklik * 0.98) / Math.max(0.1, butunHm),
         )
       : duvarOlcegi * sahneYakinlik
     /*
@@ -4017,9 +4112,14 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     // Fotoğrafın tuvalde görünen kısmı: sığdırılmışta bantlar dışında kalan alan
     const alanW = Math.min(tuvalBoyut.w, yer.genislik * sahneYakinlik)
     const alanH = Math.min(tuvalBoyut.h, yer.yukseklik * sahneYakinlik)
-    const enCokW = (alanW * 0.94) / tasarimWm
-    // Yükseklikte kiosk gövdesine de pay bırakılıyor
-    const enCokH = (alanH * 0.82) / tasarimHm
+    /*
+     * Pay artık iki eksende de aynı: gövde hesabın İÇİNDE (butunWm /
+     * butunHm). Önce yükseklikte ayrıca %18 pay bırakılıyordu "kiosk
+     * gövdesine de yer kalsın" diye; gövde ölçüye girdiği için bu pay
+     * aynı şeyi ikinci kez saymak olurdu.
+     */
+    const enCokW = (alanW * 0.94) / butunWm
+    const enCokH = (alanH * 0.94) / butunHm
     return Math.min(gercek, enCokW, enCokH) || null
   })()
   /*
@@ -4310,6 +4410,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     sifirla: mekaniOrtala,
     tutamak: mekanTutamak,
   } = useSurukleme(cizimOlcek || 0)
+  ortalaRef.current = mekaniOrtala
 
   /*
    * MEKANDA YÖN VERME.
@@ -4428,7 +4529,32 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * Hazır sahnelerde duvar zaten tanımlı; oraya hizalanmak doğru davranış.
    */
   const yerlesimSecildi = scene !== 'ozel' || !!hedefKose || mekanTasindi
-  const oturmaKaymasi = !surukleAktif || !yerlesimSecildi
+  /*
+   * ═══════════════════════════════════════════════════════════════════
+   * KİOSKUN TAMAMI TUVALİN İÇİNDE.
+   *
+   * Zemine oturtma kaymasını fotoğrafın zemin çizgisi belirliyor. Gövdesi
+   * uzun bir üründe (pult: ekranının 4,5 katı kadar aşağı iniyor) o çizgi
+   * tuvalin alt kenarının altına düşüyor ve kaide kırpılıyordu — ürün
+   * ayaksız görünüyor.
+   *
+   * Kayma burada gövdenin tuvalin içinde kalacağı aralığa çekiliyor.
+   * Gövde tuvalden uzunsa ortalanıyor: yarısını göstermektense tamamını
+   * göstermek daha faydalı.
+   * ═══════════════════════════════════════════════════════════════════
+   */
+  const kioskiTuvaleAl = (kayma) => {
+    if (!kioskSinir || !(cizimOlcek > 0) || !(tuvalBoyut.h > 0)) return kayma
+    const ekranH = tasarimHm * cizimOlcek
+    if (!(ekranH > 0)) return kayma
+    const kutuUst = (tuvalBoyut.h - ekranH) / 2
+    const ust = kutuUst + kioskSinir.ustE * ekranH
+    const alt = kutuUst + kioskSinir.altE * ekranH
+    if (!(alt > ust)) return kayma
+    if (alt - ust >= tuvalBoyut.h) return (tuvalBoyut.h - (alt - ust)) / 2 - ust
+    return Math.max(-ust, Math.min(tuvalBoyut.h - alt, kayma))
+  }
+  const hamOturmaKaymasi = !surukleAktif || !yerlesimSecildi
     ? 0
     : duvaraHizali
       ? (fotoYer?.sigdir ? oneriDikeyKaymasi(fotoYer, tuvalBoyut.h) : duvarDibiKaymasi())
@@ -4442,7 +4568,12 @@ function App({ theme, onToggleTheme: temaDegistir }) {
           tasarimHm * (cizimOlcek || 0),
           ayakVar,
           tasarimWm * (cizimOlcek || 0),
+          /* Kiosk varken kaide modelin kendi tablosundan gelir. */
+          kioskVar && kioskModel?.zemin
+            ? (kioskModel.taban || 0) * tasarimHm * (cizimOlcek || 0)
+            : null,
         )
+  const oturmaKaymasi = kioskiTuvaleAl(hamOturmaKaymasi)
   /* Sığdırılmış fotoğrafta ekran, önerilen alanın üstüne yatayda da kayar. */
   const oneriKaymasi = surukleAktif && yerlesimSecildi ? oneriYatayKaymasi(fotoYer, tuvalBoyut.w) : 0
 
@@ -4451,9 +4582,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
         mekanOfsetM,
         cizimOlcek || 0,
         tuvalBoyut,
-        tasarimWm * (cizimOlcek || 0),
+        butunWm * (cizimOlcek || 0),
         tuvalBoyut.h / 2,
-        tasarimHm * (cizimOlcek || 0),
+        butunHm * (cizimOlcek || 0),
       )
     : null
 
@@ -11324,12 +11455,21 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      */
     if (fotoSahne?.duvarKutu) {
       const olcek = cizimOlcek || 0
-      const payX = Math.max(0, ((mekanDuvarWm - tasarimWm) * olcek) / 2)
-      const payY = Math.max(0, ((mekanDuvarHm - tasarimHm) * olcek) / 2)
-      if (!mekanTasindi) return { x: 0, y: 0 }
+      /*
+       * Pay, kiosk varken gövdenin TAMAMINA göre: ekranın sığdığı yere
+       * gövde sığmayabiliyor ve kasa duvarın dışına taşıyordu.
+       */
+      const payX = Math.max(0, ((mekanDuvarWm - butunWm) * olcek) / 2)
+      const payY = Math.max(0, ((mekanDuvarHm - butunHm) * olcek) / 2)
+      /*
+       * Taşınmadıysa kayma sıfır — duvarın tam ortası. Tek düzeltme,
+       * gövdesi uzun bir kioskun kaidesinin tuvalin dışında kalmaması
+       * (bkz. kioskiTuvaleAl); gövde zaten sığıyorsa sıfır dönüyor.
+       */
+      if (!mekanTasindi) return { x: 0, y: kioskiTuvaleAl(0) }
       return {
         x: Math.max(-payX, Math.min(payX, elleKayma.x)),
-        y: Math.max(-payY, Math.min(payY, elleKayma.y)),
+        y: kioskiTuvaleAl(Math.max(-payY, Math.min(payY, elleKayma.y))),
       }
     }
     /*
@@ -11390,16 +11530,27 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    */
   const duvarSinirli = !(scene === 'ozel' && ozelSahne) && cwM > 0 && chM > 0
   const duvardaKalanEn = Math.max(0, (Number(width) || 0) - digerlerininEni)
+  /*
+   * DUVARA SIĞACAK OLAN KİOSKUN TAMAMI.
+   *
+   * Sınır ekranın metre ölçüsüne bakıyordu; kasa ve kaide hesabın
+   * dışındaydı. Duvar küçültülünce ekran içeride kalıyor ama gövde
+   * dışarı taşıyordu. Gövde ekranın katı olduğu için duvar payı o
+   * katla bölünüyor: kalan yere kaç kabin sığdığı böyle çıkıyor.
+   */
   const colsSinir = duvarSinirli
-    ? Math.max(1, Math.min(colsMax, Math.floor(duvardaKalanEn / cwM + 1e-9)))
+    ? Math.max(1, Math.min(colsMax, Math.floor(duvardaKalanEn / govdeEnKat / cwM + 1e-9)))
     : colsMax
   const rowsSinir = duvarSinirli
-    ? Math.max(1, Math.min(rowsMax, Math.floor((Number(height) || 0) / chM + 1e-9)))
+    ? Math.max(
+        1,
+        Math.min(rowsMax, Math.floor((Number(height) || 0) / govdeBoyKat / chM + 1e-9)),
+      )
     : rowsMax
   /* Duvar elle küçültülünce tasarım dışarıda kalabiliyor: söylenmesi gerek. */
   const tasarimDuvardanBuyuk =
     duvarSinirli &&
-    ((Number(width) || 0) + 1e-6 < tasarimWm || (Number(height) || 0) + 1e-6 < tasarimHm)
+    ((Number(width) || 0) + 1e-6 < butunWm || (Number(height) || 0) + 1e-6 < butunHm)
   /*
    * DUVARIN ALT SINIRI TASARIMA BAĞLI DEĞİL.
    *
@@ -11537,8 +11688,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * Yukarı yuvarlanıyor: 0,955 m'lik tasarım 0,96 m duvara sığsın.
    */
   const yukariYuvarla = (m) => Math.ceil((Number(m) || 0) * 100) / 100
-  const duvarEnAzEn = duvarSinirli ? Math.max(widthMin, yukariYuvarla(tasarimWm)) : widthMin
-  const duvarEnAzBoy = duvarSinirli ? Math.max(heightMin, yukariYuvarla(tasarimHm)) : heightMin
+  const duvarEnAzEn = duvarSinirli ? Math.max(widthMin, yukariYuvarla(butunWm)) : widthMin
+  const duvarEnAzBoy = duvarSinirli ? Math.max(heightMin, yukariYuvarla(butunHm)) : heightMin
 
   /*
    * Duvar, ekrandan küçük kalamaz. Tek ekranda kabin sayısı duvara kırpılır.
@@ -13477,9 +13628,18 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                 tutan bir "artı" anlamsız. Düğme başlığın yanında, normal
                 boyda ve marka renginde.
               */}
+              {/*
+                KİOSKTA EKRAN EKLEME YOK.
+
+                Kiosk bitmiş bir ürün: içinde tek bir ekran var ve ölçüsü
+                gövdeden geliyor. İkinci bir ekran eklemek gövdesi olmayan
+                bir ekranı kioskun yanına koymak demekti.
+              */}
               <div className="mb-1 flex items-center justify-between gap-2">
-                <h2 className="m-0 text-[18px] font-bold tracking-tight">{t('ekran.coklu')}</h2>
-                <span data-ekle="1" className="shrink-0">
+                <h2 className="m-0 text-[18px] font-bold tracking-tight">
+                  {t(kioskVar ? 'kiosk.ekranBaslik' : 'ekran.coklu')}
+                </h2>
+                <span data-ekle="1" className={kioskVar ? 'hidden' : 'shrink-0'}>
                   <button
                     type="button"
                     onClick={ekranEkle}
@@ -13505,7 +13665,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                 aynı boyda ve dizinin sonunda.
               */}
               {/* Beş sütun: beş ekran tek satıra sığsın, liste paneli yutmasın. */}
-              <ul className="m-0 grid list-none grid-cols-5 gap-1 p-0">
+              {/* Tek ekranlı kioskta kutucuk listesi bir şey anlatmıyor. */}
+              <ul className={`m-0 list-none grid-cols-5 gap-1 p-0 ${kioskVar ? 'hidden' : 'grid'}`}>
                 {ekranOzetleri.map((e) => {
                   const secili = icerikHavuzuTam.find((x) => x.id === e.havuzId)
                   /* Birleşik ekranlar burada da bir arada görünsün. */
@@ -13656,7 +13817,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                         {t('ekran.no').replace('{0}', String(acik.sira))}
                       </span>
                       {/* Son ekran kaldırılamaz: tasarımda hiç ekran kalmaması demekti. */}
-                      {ekranOzetleri.length > 1 && (
+                      {!kioskVar && ekranOzetleri.length > 1 && (
                         <button
                           type="button"
                           onClick={() => ekraniKaldir(acik.id)}
@@ -13670,7 +13831,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                     </div>
                       <div className="flex flex-col gap-2 bg-neutral-100 px-2 py-1.5 dark:bg-[#1b2029]">
                         {/* ---- Tür ---- */}
-                        {!isVideoWall && (
+                        {/* Kioskta tür seçimi yok: gövdenin ekranı düzdür. */}
+                        {!isVideoWall && !kioskVar && (
                           <div>
                             <div className="mb-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
                               {t('screen.type')}
@@ -13718,13 +13880,20 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                             (bkz. ustIpucu) ve panelde sürekli duran turuncu
                             bir uyarıya gerek yok.
                           */}
-                          <button
-                            type="button"
-                            onClick={fitToWall}
-                            className="mt-1.5 w-full rounded-lg border border-neutral-300 py-1 text-[13.5px] font-medium text-neutral-700 transition-colors hover:border-brand hover:text-brand dark:border-[#39414f] dark:text-neutral-300"
-                          >
-                            {t('conf.fitToWall')}
-                          </button>
+                          {/*
+                            Kioskta "duvara sığdır" yok: duvar zaten kioskun
+                            kendi dış ölçüsü (bkz. kioskSec), ekranı duvara
+                            sığdırmak gövdeyi duvardan taşırırdı.
+                          */}
+                          {!kioskVar && (
+                            <button
+                              type="button"
+                              onClick={fitToWall}
+                              className="mt-1.5 w-full rounded-lg border border-neutral-300 py-1 text-[13.5px] font-medium text-neutral-700 transition-colors hover:border-brand hover:text-brand dark:border-[#39414f] dark:text-neutral-300"
+                            >
+                              {t('conf.fitToWall')}
+                            </button>
+                          )}
 
                           {/*
                             Metre ve piksel ALTTA tek satırda: kullanıcı kabin
@@ -13908,7 +14077,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
 
                 Birleştirecek ikinci bir ekran yoksa bölümün de işi yok.
               */}
-              {hasModel && ekranOzetleri.length > 1 && (
+              {/* Kioskta tek ekran var: birleştirilecek ikinci ekran yok. */}
+              {hasModel && !kioskVar && ekranOzetleri.length > 1 && (
                 /*
                   BÖLÜM TEK SATIRA İNDİ.
 
@@ -14350,7 +14520,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                       { id: 'meydan-gece', ad: 'dis.title' },
                       /* Fotoğraf henüz yokken de listede: seçmek dosya seçiciyi açıyor. */
                       { id: 'ozel', ad: 'scene.custom' },
-                      { id: 'none', ad: 'scene.customOff' }].map((s) => (
+                      { id: 'none', ad: 'scene.customOff' }]
+                      .filter((s) => !kioskVar || KIOSK_MEKANLARI.includes(s.id))
+                      .map((s) => (
                       <button
                         key={s.id}
                         type="button"
@@ -14405,7 +14577,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                   hiçbir ekran türünde panel değişmiyor.
                 */}
                 {/* Mekân seçilmeden köşe kararı anlamsız: hangi mekânın köşesi? */}
-                {PANEL.lKoseTarafi && lTipiAktif && scene !== 'none' && (
+                {PANEL.lKoseTarafi && lTipiAktif && !kioskVar && scene !== 'none' && (
                   <div className="mt-2">
                     <div className="mb-1 text-[15px] font-semibold text-neutral-600 dark:text-neutral-400">
                       {t('screen.lKoseBaslik')}
@@ -15917,12 +16089,12 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                       </div>
                     </div>
                     {/*
-                      MODEL KARTLARI — katalogdaki ürünler.
+                      MODEL KARTLARI — fotoğrafı gönderilen üç ürün.
 
                       Eskiden beş satır yazı vardı ve hiçbiri gerçek bir
                       ürün değildi; kullanıcı neyi seçtiğini ancak mekâna
                       bakınca görüyordu. Kartta modelin kendi çizimi ve
-                      kodu duruyor, çizim de mekândakiyle aynı tablodan
+                      adı duruyor, çizim de mekândakiyle aynı tablodan
                       geliyor (bkz. kioskModelleri.js).
                     */}
                     {kioskVar && (
@@ -15930,37 +16102,30 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                         <div className="mb-1 text-[14px] text-neutral-600 dark:text-neutral-400">
                           {t('kiosk.model')}
                         </div>
-                        {KIOSK_GRUPLARI.map((g) => {
-                          const uyeler = KIOSK_MODELLERI.filter((m) => m.grup === g.anahtar)
-                          if (!uyeler.length) return null
-                          return (
-                            <div key={g.anahtar} className="mb-2">
-                              <div className="mb-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
-                                {t(g.etiket)}
-                              </div>
-                              <div className="grid grid-cols-3 gap-1.5">
-                                {uyeler.map((m) => (
-                                  <button
-                                    key={m.kod}
-                                    type="button"
-                                    onClick={() => setKioskKod(m.kod)}
-                                    title={m.kod}
-                                    className={`flex flex-col items-center gap-1 rounded-lg border p-1.5 transition-colors ${
-                                      kioskKod === m.kod
-                                        ? 'border-2 border-brand bg-brand/5 dark:bg-brand/10'
-                                        : 'border-neutral-200 hover:border-brand dark:border-[#2c333f]'
-                                    }`}
-                                  >
-                                    <KioskSimge model={m} boy={46} />
-                                    <span className="w-full truncate text-center text-[11.5px] font-semibold tabular-nums text-neutral-700 dark:text-neutral-200">
-                                      {m.kod}
-                                    </span>
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          )
-                        })}
+                        {/*
+                          GRUP BAŞLIKLARI KALKTI: listede üç model var,
+                          üçünü totem/pult diye ayırmak satır yiyor.
+                        */}
+                        <div className="mb-2 grid grid-cols-3 gap-1.5">
+                          {KIOSK_MODELLERI.map((m) => (
+                            <button
+                              key={m.kod}
+                              type="button"
+                              onClick={() => setKioskKod(m.kod)}
+                              title={t(m.ad)}
+                              className={`flex flex-col items-center gap-1 rounded-lg border p-1.5 transition-colors ${
+                                kioskKod === m.kod
+                                  ? 'border-2 border-brand bg-brand/5 dark:bg-brand/10'
+                                  : 'border-neutral-200 hover:border-brand dark:border-[#2c333f]'
+                              }`}
+                            >
+                              <KioskSimge model={m} boy={46} />
+                              <span className="w-full truncate text-center text-[11.5px] font-semibold text-neutral-700 dark:text-neutral-200">
+                                {t(m.ad)}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
                         {/* Ölçü uydurulmuyor; durum açıkça yazıyor. */}
                         <p className="m-0 text-[12.5px] leading-snug text-neutral-500 dark:text-neutral-400">
                           {t('kiosk.olcuNotu')}

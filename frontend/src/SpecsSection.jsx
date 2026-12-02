@@ -25,6 +25,7 @@ import { useSession } from './SessionContext.jsx'
 import { DASH, fmt, computeSpecs } from './specsData.js'
 import { patchCableCount } from './hardwareRules.js'
 import { birimBasligi, birimSozcugu } from './productType.js'
+import { kioskModeli } from './kioskModelleri.js'
 
 /* ------------------------------------------------------------- yapı taşları */
 
@@ -365,7 +366,8 @@ function SpecsBody({ model, cols = 1, rows = 1, sboxRedundancy = 'no', screenTyp
           <Veri label={toplamEtiket(t('sp.lengthHeight'))} value={has ? `${fmt(s.W, 3)} x ${fmt(s.H, 3)} m` : DASH} />
           <Veri label={t('sp.area')} value={has ? `${fmt(s.area, 3)} m²` : DASH} />
           {/* Kiosk gövdesi seçilmediyse satır yok. */}
-          {kioskKod && <Veri label={t('kiosk.model')} value={kioskKod} />}
+          {/* Kod değil ürünün adı: kullanıcı kartlarda da adı görüyor. */}
+          {kioskKod && <Veri label={t('kiosk.model')} value={t(kioskModeli(kioskKod).ad)} />}
           {/* Kalınlık bilgisi olmayan modelde satır yok: tahmin edilmiyor. */}
           {has && s.depthMm > 0 && (
             <Veri label={t('sp.depth')} value={`${fmt(s.depthMm)} mm`} />
