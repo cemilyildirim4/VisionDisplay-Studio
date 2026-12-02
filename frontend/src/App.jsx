@@ -14482,17 +14482,52 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                             mYazi={mYazi}
                             kirp={!!icerikKirpma[e.id]}
                             kaydir={icerikKirpma[e.id] || null}
+                            /*
+                             * ═══════════════════════════════════════════
+                             * KIRPMA GÖRSELİN AYARI, TEK EKRANIN DEĞİL.
+                             *
+                             * Ayar yalnızca o anda seçili ekrana yazılıyordu.
+                             * "Her ekran ayrı" seçiliyken aynı görseli
+                             * gösteren iki ekrandan birinde "Kırparak doldur"
+                             * denince öteki esnetilmiş kalıyor ve yan yana
+                             * duran iki ekran AYNI görseli farklı gösteriyordu
+                             * — kullanıcının gördüğü hata buydu. Uyarı da
+                             * yalnızca seçili ekranın kartında çıktığı için
+                             * ötekinin ayarı gözden kaçıyor.
+                             *
+                             * Karar görselin kendisine ait: "bu görsel bu
+                             * orana kırpılarak mı sığsın". Bu yüzden üç düğme
+                             * de aynı görseli gösteren BÜTÜN ekranlara
+                             * yazıyor. Farklı görseli olan ekran etkilenmiyor.
+                             * ═══════════════════════════════════════════
+                             */
                             onKirp={() =>
-                              setIcerikKirpma((m) => ({ ...m, [e.id]: { x: 0.5, y: 0.5 } }))
+                              setIcerikKirpma((m) => {
+                                const yeni = { ...m }
+                                for (const x of ekranOzetleri) {
+                                  if (x.havuzId === e.havuzId) yeni[x.id] = { x: 0.5, y: 0.5 }
+                                }
+                                return yeni
+                              })
                             }
                             onEsnet={() =>
                               setIcerikKirpma((m) => {
                                 const kalan = { ...m }
-                                delete kalan[e.id]
+                                for (const x of ekranOzetleri) {
+                                  if (x.havuzId === e.havuzId) delete kalan[x.id]
+                                }
                                 return kalan
                               })
                             }
-                            onKaydir={(p) => setIcerikKirpma((m) => ({ ...m, [e.id]: p }))}
+                            onKaydir={(p) =>
+                              setIcerikKirpma((m) => {
+                                const yeni = { ...m }
+                                for (const x of ekranOzetleri) {
+                                  if (x.havuzId === e.havuzId) yeni[x.id] = p
+                                }
+                                return yeni
+                              })
+                            }
                             onOneri={(o) => {
                               /* Düzenlenen ekran elde, duranlar kayıtta. */
                               if (e.id === aktifEkranId) {
