@@ -1459,6 +1459,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * köşe, dördünü birden çizdirmek görünen köşeleri de elden çıkarıyordu.
    */
   const [alanKenarKipi, setAlanKenarKipi] = useState(false)
+  /* Kenar kipine girilirken silinen köşeler: "Vazgeç" onları geri koyuyor. */
+  const kenarOncesiKoseRef = useRef(null)
   /*
    * ALANIN ÖLÇÜSÜ ELLE DÜZELTİLEBİLİYOR.
    *
@@ -5316,14 +5318,36 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     setAlanKenarKipi(false)
   }
 
-  /* Köşe görünmüyor: o köşede birleşen iki kenarı işaretlemeye geç. */
+  /*
+   * ═══════════════════════════════════════════════════════════════
+   * GÖRÜNMEYEN KÖŞE, ALANI BAŞTAN KURUYOR.
+   *
+   * Kenarlardan bulunan köşe, o ana kadar konulmuş köşelerin SONUNA
+   * ekleniyordu. Kullanıcı sol üstten başlayıp iki üç köşe koyduktan
+   * sonra düğmeye bastığında, görünmeyen köşe sıranın sonuna düşüyor;
+   * işaretler ekranda birbirine giriyor ve hangi noktanın hangi köşe
+   * olduğu anlaşılmıyordu. Dört köşe doluysa da hiçbir şey olmuyordu:
+   * düğme çalışmamış gibi görünüyordu.
+   *
+   * Düğmeye basmak artık o alanın köşelerini siliyor: görünmeyen köşe
+   * BİRİNCİ köşe oluyor, kalan üçü normal tıklanıyor. Sıra yeniden
+   * belli.
+   *
+   * Yanlışlıkla basan kaybetmesin diye silinen köşeler saklanıyor;
+   * "Vazgeç" onları geri koyuyor.
+   * ═══════════════════════════════════════════════════════════════
+   */
   const kenarCizimeGec = () => {
+    kenarOncesiKoseRef.current = alanNokta
+    setAlanNokta([])
     setAlanCizgi([])
     setAlanKenarKipi(true)
   }
 
-  /* Vazgeç: köşe seçmeye dön, konulmuş köşelere dokunma. */
+  /* Vazgeç: köşe seçmeye dön, silinen köşeler geri geliyor. */
   const kenarCizimdenVazgec = () => {
+    if (kenarOncesiKoseRef.current) setAlanNokta(kenarOncesiKoseRef.current)
+    kenarOncesiKoseRef.current = null
     setAlanCizgi([])
     setAlanKenarKipi(false)
   }
@@ -5340,6 +5364,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     if (t.length < 4) return
     const k = dogruKesisimi(t[0], t[1], t[2], t[3])
     if (!k) return
+    /* Alan kenar kipine girerken boşaltıldı: bu köşe birinci köşe. */
+    kenarOncesiKoseRef.current = null
     setAlanNokta((l) => (l.length >= 4 ? l : [...l, tuvalOrana(k)]))
     setAlanCizgi([])
     setAlanKenarKipi(false)

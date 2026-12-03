@@ -1011,9 +1011,9 @@ const dict = {
     ar: 'حدّد الحافتين اللتين تلتقيان عند الزاوية المخفية: نقطتان على الجزء الظاهر من كل منهما.',
   },
   'sih.kenarDetay': {
-    tr: 'İki çizgi uzatılıp kesiştirilir; kesişim o köşe olur. Köşe kadrajın dışına düşse de olur. Köşe eklenince köşe işaretlemeye dönersiniz, kalan köşeleri normal tıklarsınız.',
-    en: 'The two lines are extended until they cross; the crossing is that corner. It may fall outside the frame. After it is added you return to clicking the remaining corners normally.',
-    ar: 'يُمدّ الخطان حتى يتقاطعا، والتقاطع هو تلك الزاوية، وقد تقع خارج الإطار. بعد إضافتها تعود إلى النقر على بقية الزوايا.',
+    tr: 'İki çizgi uzatılıp kesiştirilir; kesişim o köşe olur. Köşe kadrajın dışına düşse de olur. Bu düğmeye basınca alanın köşeleri baştan işaretlenir: bulunan köşe birinci köşe olur, kalan üçünü normal tıklarsınız. Vazgeçerseniz eski köşeler geri gelir.',
+    en: 'The two lines are extended until they cross; the crossing is that corner. It may fall outside the frame. Pressing this button restarts the area: the corner found becomes the first one and you click the remaining three normally. Cancel brings the old corners back.',
+    ar: 'يُمدّ الخطان حتى يتقاطعا، والتقاطع هو تلك الزاوية، وقد تقع خارج الإطار. بالضغط على هذا الزر تبدأ زوايا المنطقة من جديد: الزاوية المكتشفة تصبح الأولى وتنقر على الثلاث الباقية. وبالإلغاء تعود الزوايا السابقة.',
   },
   'sih.kenarKur': { tr: 'Köşeyi ekle', en: 'Add the corner', ar: 'أضف الزاوية' },
   'sih.kenarBasla': {
