@@ -3287,6 +3287,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     )
   })()
 
+  /* Elde duran ekranın çözülmüş parçası (içerik kümeden gelmiş olabilir). */
+  const aktifParca = ekranParcalari.find((x) => x.id === aktifEkranId) || null
+
   /* Yan yana duran öteki ekranlar duvardan yer kaplıyor. */
   const digerlerininEni = ekranParcalari
     .filter((x) => x.id !== aktifEkranId)
@@ -12395,8 +12398,31 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                */
               kirp={!!icerikKirpma[ekranOzetleri[0]?.id]}
               kirpKaydir={icerikKirpma[ekranOzetleri[0]?.id] || null}
-              content={bolunmusDilimler?.get(aktifEkranId)?.bos ? 'led' : content}
-              contentUrl={bolunmusDilimler?.get(aktifEkranId)?.bos ? null : contentUrl}
+              /*
+               * ═══════════════════════════════════════════════════════
+               * ELDEKİ EKRANIN İÇERİĞİ DE KÜMEDEN OKUNUYOR.
+               *
+               * Buraya ekranın KENDİ kaydındaki içerik (content,
+               * contentUrl) gidiyordu. Ortak görselli bir kümede görsel
+               * çoğu zaman tek bir ekranın kartından veriliyor;
+               * ötekiler kendi kaydında "led" (boş) kalıyor. Fotoğraflı
+               * mekânda şerit kapalı olduğu için elde duran ekranı tam
+               * da bu değerler çiziyordu: kartında, küçük resminde ve
+               * uyarısında görsel göründüğü hâlde fotoğrafta SİMSİYAH
+               * duruyordu — kullanıcının gördüğü hata buydu.
+               *
+               * ekranParcalari kümenin görselini zaten çözüyor (bkz.
+               * "PAYLAŞIM KÜMESİNDE İÇERİK ORTAK"); küçük resim ve
+               * tasarım şeridi oradan okuduğu için üçü artık aynı
+               * kaynaktan besleniyor.
+               * ═══════════════════════════════════════════════════════
+               */
+              content={bolunmusDilimler?.get(aktifEkranId)?.bos ? 'led' : aktifParca?.content || content}
+              contentUrl={
+                bolunmusDilimler?.get(aktifEkranId)?.bos
+                  ? null
+                  : aktifParca?.contentUrl ?? contentUrl
+              }
               dilim={
                 bolunmusDilimler?.get(aktifEkranId)?.bos
                   ? null
