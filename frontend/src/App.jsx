@@ -432,34 +432,23 @@ function eklemVarsayilanAcisi(tip, j, uyeSayisi, aciliAci = 180) {
 
 /*
  * ═══════════════════════════════════════════════════════════════════════
- * GÖRSEL EKRANA UYUYOR MU — UYARI VE KIRPARAK DOLDURMA.
+ * GÖRSEL EKRANA UYUYOR MU — TEK SATIRLIK UYARI.
  *
  * Görsel varsayılan olarak ekranın dört köşesine ESNETİLİYOR. Oranlar
  * yakınsa kimse farkı görmüyor; 16:9 bir fotoğraf dikey bir ekrana
  * konunca ise insanlar eziliyor ve kullanıcı bunun kendi seçimi mi yoksa
- * program hatası mı olduğunu bilmiyordu.
+ * program hatası mı olduğunu bilmiyordu. Oran %12den fazla tutmuyorsa
+ * içeriğin altında ekranın gerçek piksel ölçüsünü söyleyen bir uyarı
+ * çıkıyor — hazırlanacak görselin doğru boyutu bu.
  *
- * Varsayılan değişmedi: esnetme duruyor. Yalnızca oran belirgin biçimde
- * tutmuyorsa (%12den fazla) içeriğin altında küçük bir uyarı çıkıyor ve
- * ekranın gerçek piksel ölçüsünü söylüyor — hazırlanacak görselin doğru
- * boyutu bu. Yanındaki düğme görseli oranı korunarak büyütüp kırpıyor.
- *
- * KIRPILAN GÖRSEL SÜRÜKLENEBİLİR: hangi kısmın görüneceğine kullanıcı
- * karar veriyor. Önizleme ekranın kendi oranında çiziliyor, yani kutuda
- * görülen şey tasarımda görünenin aynısı.
+ * KAYDIRMA KALDIRILDI. Kırpılan görselin hangi kısmının görüneceğini
+ * sürükleyerek seçmek için önce kartta bir önizleme kutusu, sonra açılır
+ * bir pencere vardı. Kullanılmıyor ve yan panelde yer kaplıyordu; kırpma
+ * artık hep ortadan. Geriye bir cümlelik uyarı ve sonundaki tek bağlantı
+ * kaldı: kırparak doldur / esnet.
  * ═══════════════════════════════════════════════════════════════════════
  */
-function GorselUyumu({
-  t,
-  url,
-  resW,
-  resH,
-  kirp,
-  kaydir,
-  onKirp,
-  onEsnet,
-  onKaydir,
-}) {
+function GorselUyumu({ t, url, resW, resH, kirp, onKirp, onEsnet }) {
   const [dogal, setDogal] = useState(null)
   useEffect(() => {
     setDogal(null)
@@ -475,161 +464,25 @@ function GorselUyumu({
     }
   }, [url])
 
-  const tutamak = useRef(null)
-  const kutuRef = useRef(null)
-  const dugmeRef = useRef(null)
-  /* Onizleme ayri bir katmanda acilip kapaniyor; yeri dugmeye gore. */
-  const [acik, setAcik] = useState(false)
-  const [yer, setYer] = useState(null)
-
   if (!url || !(resW > 0) || !(resH > 0) || !(dogal?.w > 0) || !(dogal?.h > 0)) return null
   const ekranOran = resW / resH
   const gorselOran = dogal.w / dogal.h
   /* Oran farkı %12nin altındaysa ezilme gözle görülmüyor: susuyoruz. */
   if (!kirp && Math.abs(gorselOran / ekranOran - 1) < 0.12) return null
 
-  const x = Math.max(0, Math.min(1, kaydir?.x ?? 0.5))
-  const y = Math.max(0, Math.min(1, kaydir?.y ?? 0.5))
-  /* Önizleme ekranın oranında; çok yassı ya da çok uzun olmasın diye sınırlı. */
-  const onEn = 168
-  const onBoy = Math.max(52, Math.min(150, Math.round(onEn / Math.max(0.2, ekranOran))))
-  /* cover ile aynı hesap: görsel kutuyu kaplayacak kadar büyüyor. */
-  const olcek = Math.max(onEn / dogal.w, onBoy / dogal.h)
-  const tasmaX = Math.max(0, dogal.w * olcek - onEn)
-  const tasmaY = Math.max(0, dogal.h * olcek - onBoy)
-
-  /*
-   * ONIZLEME PANELDE DEGIL, USTTE ACILIYOR.
-   *
-   * Onizleme kartin icinde duruyordu: 168 piksellik kare + aciklama
-   * satiri, kartin neredeyse yarisi. Oysa kaydirma bir kerelik bir is;
-   * surekli ekranda durmasi gerekmiyor. Artik kartta yalnizca "Kaydir"
-   * dugmesi var, onizleme basildiginda aciliyor.
-   *
-   * Katman "fixed": yan panel kayan bir alan, icine mutlak konumla
-   * konan bir kutu panelin kenarinda kirpilirdi. Konum dugmenin ekran
-   * uzerindeki yerinden hesaplaniyor, asagi sigmazsa yukari aciliyor.
-   */
-  const katmanEn = onEn + 16
-  const katmanBoy = onBoy + 46
-  const ac = () => {
-    const r = dugmeRef.current?.getBoundingClientRect()
-    if (!r) return
-    const sol = Math.max(8, Math.min(window.innerWidth - katmanEn - 8, r.left))
-    const altta = r.bottom + 6
-    const ust =
-      altta + katmanBoy > window.innerHeight - 8
-        ? Math.max(8, r.top - katmanBoy - 6)
-        : altta
-    setYer({ sol, ust })
-    setAcik(true)
-  }
-
-  const basla = (ev) => {
-    if (!kirp) return
-    ev.preventDefault()
-    kutuRef.current?.setPointerCapture?.(ev.pointerId)
-    tutamak.current = { px: ev.clientX, py: ev.clientY, x, y }
-  }
-  const kaydirmayiSurdur = (ev) => {
-    const b = tutamak.current
-    if (!b) return
-    /* Sürüklediğin yön görselin kaydığı yön: sağa çekince konum azalıyor. */
-    const nx = tasmaX > 0 ? b.x - (ev.clientX - b.px) / tasmaX : b.x
-    const ny = tasmaY > 0 ? b.y - (ev.clientY - b.py) / tasmaY : b.y
-    onKaydir({ x: Math.max(0, Math.min(1, nx)), y: Math.max(0, Math.min(1, ny)) })
-  }
-  const bitir = (ev) => {
-    tutamak.current = null
-    kutuRef.current?.releasePointerCapture?.(ev.pointerId)
-  }
-
   return (
-    <div className="mt-1.5 rounded-lg border border-amber-300 bg-amber-50 p-2 dark:border-amber-500/40 dark:bg-amber-500/10">
-      <p className="m-0 text-[12.5px] leading-snug text-amber-700 dark:text-amber-300">
-        {t('kirp.uyari')
-          .replace('{0}', String(Math.round(resW)))
-          .replace('{1}', String(Math.round(resH)))}
-      </p>
-      {/*
-        DUVAR ÖNERİSİ KALDIRILDI.
-
-        Uyarının altında "bu görsele uyan duvar: ... · ... kabin · Uygula"
-        diye bir satır vardı. Kullanılmıyor: duvar ölçüsü görselden değil,
-        işin kendisinden geliyor — mekân, bütçe, kabin sayısı. Görsele göre
-        duvar önermek yanlış yönde bir öneriydi.
-      */}
-      {kirp ? (
-        <div className="mt-1.5 flex items-center gap-2">
-          <button
-            type="button"
-            ref={dugmeRef}
-            onClick={ac}
-            className="shrink-0 rounded-md border border-amber-400 px-2 py-1 text-[12.5px] font-semibold text-amber-700 transition-colors hover:bg-amber-100 dark:border-amber-500/50 dark:text-amber-300 dark:hover:bg-amber-500/15"
-          >
-            {t('kirp.kaydirDugme')}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setAcik(false)
-              onEsnet()
-            }}
-            className="ml-auto shrink-0 rounded-md border border-amber-400 px-2 py-1 text-[12.5px] font-medium text-amber-700 transition-colors hover:bg-amber-100 dark:border-amber-500/50 dark:text-amber-300 dark:hover:bg-amber-500/15"
-          >
-            {t('kirp.esnet')}
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={onKirp}
-          className="mt-1.5 w-full rounded-md border border-amber-400 px-2 py-1 text-[12.5px] font-semibold text-amber-700 transition-colors hover:bg-amber-100 dark:border-amber-500/50 dark:text-amber-300 dark:hover:bg-amber-500/15"
-        >
-          {t('kirp.doldur')}
-        </button>
-      )}
-      {kirp && acik && yer ? (
-        <>
-          {/* Disariya basinca kapaniyor. */}
-          <div className="fixed inset-0 z-[60]" onPointerDown={() => setAcik(false)} />
-          <div
-            className="fixed z-[61] rounded-lg border border-amber-300 bg-white p-2 shadow-xl dark:border-amber-500/40 dark:bg-[#1d222b]"
-            style={{ left: yer.sol, top: yer.ust, width: katmanEn }}
-          >
-            <div
-              ref={kutuRef}
-              onPointerDown={basla}
-              onPointerMove={kaydirmayiSurdur}
-              onPointerUp={bitir}
-              onPointerCancel={bitir}
-              className="cursor-grab touch-none overflow-hidden rounded border border-amber-300 active:cursor-grabbing dark:border-amber-500/40"
-              style={{
-                width: onEn,
-                height: onBoy,
-                maxWidth: '100%',
-                backgroundImage: `url("${url}")`,
-                backgroundSize: 'cover',
-                backgroundPosition: `${x * 100}% ${y * 100}%`,
-                backgroundRepeat: 'no-repeat',
-              }}
-            />
-            <div className="mt-1.5 flex items-center gap-2">
-              <span className="text-[11.5px] leading-tight text-neutral-500 dark:text-neutral-400">
-                {t('kirp.kaydir')}
-              </span>
-              <button
-                type="button"
-                onClick={() => setAcik(false)}
-                className="ml-auto shrink-0 rounded-md border border-neutral-300 px-2 py-0.5 text-[12px] font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-[#39414f] dark:text-neutral-300 dark:hover:bg-[#262c36]"
-              >
-                {t('kirp.tamam')}
-              </button>
-            </div>
-          </div>
-        </>
-      ) : null}
-    </div>
+    <p className="m-0 mt-1 text-[11.5px] leading-snug text-amber-600 dark:text-amber-400">
+      {t('kirp.uyari')
+        .replace('{0}', String(Math.round(resW)))
+        .replace('{1}', String(Math.round(resH)))}{' '}
+      <button
+        type="button"
+        onClick={kirp ? onEsnet : onKirp}
+        className="font-semibold underline underline-offset-2 transition-colors hover:text-amber-700 dark:hover:text-amber-300"
+      >
+        {kirp ? t('kirp.esnet') : t('kirp.doldur')}
+      </button>
+    </p>
   )
 }
 
@@ -14388,9 +14241,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                             url={icerikHavuzuTam.find((h) => h.id === e.havuzId)?.url || null}
                             resW={e.resW}
                             resH={e.resH}
-
                             kirp={!!icerikKirpma[e.id]}
-                            kaydir={icerikKirpma[e.id] || null}
                             /*
                              * ═══════════════════════════════════════════
                              * KIRPMA GÖRSELİN AYARI, TEK EKRANIN DEĞİL.
@@ -14405,9 +14256,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                              * ötekinin ayarı gözden kaçıyor.
                              *
                              * Karar görselin kendisine ait: "bu görsel bu
-                             * orana kırpılarak mı sığsın". Bu yüzden üç düğme
-                             * de aynı görseli gösteren BÜTÜN ekranlara
-                             * yazıyor. Farklı görseli olan ekran etkilenmiyor.
+                             * orana kırpılarak mı sığsın". Bu yüzden bağlantı
+                             * aynı görseli gösteren BÜTÜN ekranlara yazıyor.
+                             * Farklı görseli olan ekran etkilenmiyor.
                              * ═══════════════════════════════════════════
                              */
                             onKirp={() =>
@@ -14426,15 +14277,6 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                                   if (x.havuzId === e.havuzId) delete kalan[x.id]
                                 }
                                 return kalan
-                              })
-                            }
-                            onKaydir={(p) =>
-                              setIcerikKirpma((m) => {
-                                const yeni = { ...m }
-                                for (const x of ekranOzetleri) {
-                                  if (x.havuzId === e.havuzId) yeni[x.id] = p
-                                }
-                                return yeni
                               })
                             }
                           />
