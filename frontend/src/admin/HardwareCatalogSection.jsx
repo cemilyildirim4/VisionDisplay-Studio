@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { API_URL, apiFetch } from '../apiClient.js'
+import ExcelAktarim from './ExcelAktarim.jsx'
 
 const KINDS = [
   {
@@ -118,6 +119,60 @@ const BLANKS = {
 }
 
 const CABLE_TYPES = ['Cat5e', 'Cat6', 'Cat6a', 'PowerCON', 'PowerCON TRUE1', 'Diğer']
+
+/*
+ * EXCEL SÜTUNLARI — parça türüne göre.
+ *
+ * Her tür kendi alanlarını istiyor; ortak olan üçü (ad, model, fiyat)
+ * başa konuyor. "esAdlar" dosyadaki başlığı tanımak için: kullanıcının
+ * Excel'inde "Watt" yazıyorsa da "Maks. Çıkış (W)" alanına düşsün.
+ */
+const ORTAK_ALANLAR = [
+  { key: 'name', label: 'Ad', zorunlu: true, esAdlar: ['urun adi', 'isim'], ornek: 'Meanwell 200W' },
+  { key: 'model', label: 'Model', esAdlar: ['model kodu', 'kod'], ornek: 'LRS-200-5' },
+  { key: 'price', label: 'Fiyat (USD)', tip: 'sayi', esAdlar: ['fiyat'], ornek: 32 },
+]
+
+const EXCEL_ALANLARI = {
+  'power-supplies': [
+    ...ORTAK_ALANLAR,
+    { key: 'outputVoltage', label: 'Çıkış Gerilimi (V)', tip: 'sayi', zorunlu: true, esAdlar: ['volt', 'cikis'], ornek: 5 },
+    { key: 'amperage', label: 'Amper (A)', tip: 'sayi', esAdlar: ['akim', 'amper'], ornek: 40 },
+    { key: 'maxPowerOutputWatt', label: 'Maks. Çıkış (W)', tip: 'sayi', zorunlu: true, esAdlar: ['watt', 'guc'], ornek: 200 },
+    { key: 'efficiencyPercent', label: 'Verim (%)', tip: 'sayi', esAdlar: ['verim'], ornek: 92 },
+    { key: 'heatDissipationBtu', label: 'Isı (BTU)', tip: 'sayi', esAdlar: ['isi', 'btu'], ornek: 60 },
+  ],
+  'mini-pcs': [
+    ...ORTAK_ALANLAR,
+    { key: 'cpuRamInfo', label: 'CPU / RAM', esAdlar: ['islemci', 'cpu'], ornek: 'i5 / 8 GB' },
+    { key: 'storage', label: 'Depolama', esAdlar: ['disk', 'ssd'], ornek: '256 GB SSD' },
+    { key: 'operatingSystem', label: 'İşletim Sistemi', esAdlar: ['os', 'isletim sistemi'], ornek: 'Windows 11' },
+    { key: 'maxSupportedResolution', label: 'Maks. Çözünürlük', esAdlar: ['cozunurluk'], ornek: '3840x2160' },
+    { key: 'powerDrawWatt', label: 'Güç (W)', tip: 'sayi', zorunlu: true, esAdlar: ['watt', 'guc'], ornek: 65 },
+  ],
+  'patch-cables': [
+    ...ORTAK_ALANLAR,
+    { key: 'cableType', label: 'Kablo Tipi', esAdlar: ['tip', 'kablo'], ornek: 'Cat6' },
+    { key: 'lengthMeters', label: 'Uzunluk (m)', tip: 'sayi', zorunlu: true, esAdlar: ['uzunluk', 'metre'], ornek: 3 },
+    { key: 'connectorType', label: 'Konektör', esAdlar: ['konektor'], ornek: 'RJ45' },
+  ],
+  'receiving-cards': [
+    ...ORTAK_ALANLAR,
+    { key: 'maxPixelWidth', label: 'Maks. Piksel Genişliği', tip: 'sayi', zorunlu: true, esAdlar: ['yatay piksel'], ornek: 512 },
+    { key: 'maxPixelHeight', label: 'Maks. Piksel Yüksekliği', tip: 'sayi', zorunlu: true, esAdlar: ['dikey piksel'], ornek: 512 },
+    { key: 'hubPortCount', label: 'Hub Port Sayısı', tip: 'sayi', esAdlar: ['hub', 'port'], ornek: 16 },
+    { key: 'powerDrawWatt', label: 'Güç (W)', tip: 'sayi', esAdlar: ['watt', 'guc'], ornek: 5 },
+  ],
+  processors: [
+    ...ORTAK_ALANLAR,
+    { key: 'maxPixelCapacityPerPort', label: 'Port Başı Piksel', tip: 'sayi', zorunlu: true, esAdlar: ['piksel kapasitesi'], ornek: 650000 },
+    { key: 'maxPortWidth', label: 'Port Maks. Genişlik', tip: 'sayi', esAdlar: ['port genislik'], ornek: 4096 },
+    { key: 'maxPortHeight', label: 'Port Maks. Yükseklik', tip: 'sayi', esAdlar: ['port yukseklik'], ornek: 4096 },
+    { key: 'ethernetPortCount', label: 'Ethernet Port Sayısı', tip: 'sayi', esAdlar: ['ethernet'], ornek: 4 },
+    { key: 'inputPortsInfo', label: 'Giriş Portları', esAdlar: ['giris'], ornek: 'HDMI, DVI' },
+    { key: 'powerDrawWatt', label: 'Güç (W)', tip: 'sayi', esAdlar: ['watt', 'guc'], ornek: 30 },
+  ],
+}
 
 const inputCls =
   'w-full max-w-full border border-neutral-300 dark:border-[#39414f] dark:bg-[#121821] dark:text-neutral-100 rounded-lg px-2.5 py-2 min-h-[44px] text-sm text-neutral-800 focus:outline-none focus:border-brand'
@@ -408,6 +463,23 @@ export default function HardwareCatalogSection({ oturumDustu, askConfirm }) {
     loadItems()
   }, [loadItems])
 
+  const [excelAcik, setExcelAcik] = useState(false)
+
+  /* Dosyadaki her satır, formun yolladığı gövdenin aynısına çevriliyor. */
+  const excelSatiriGonder = async (k) => {
+    const res = await apiFetch(`${API_URL}/api/hardware/${kind}`, {
+      method: 'POST',
+      auth: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(toHardwarePayload(kind, { ...BLANKS[kind], ...k })),
+    })
+    if (res.status === 401) { oturumDustu(); throw new Error('Oturum düştü.') }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err.message || err.title || `Sunucu ${res.status} döndü`)
+    }
+  }
+
   const saveItem = async () => {
     setSaving(true)
     setMessage(null)
@@ -496,14 +568,34 @@ export default function HardwareCatalogSection({ oturumDustu, askConfirm }) {
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={() => setModal({ ...BLANKS[kind] })}
-            className="rounded-full bg-brand text-white text-sm font-semibold px-5 py-2 min-h-[44px] hover:bg-brand-dark shrink-0 w-full sm:w-auto"
-          >
-            + Yeni {kindMeta.label.toLowerCase()}
-          </button>
+          <div className="flex flex-col gap-2 shrink-0 sm:flex-row w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setExcelAcik(true)}
+              className="rounded-full border border-neutral-300 dark:border-[#39414f] text-sm font-semibold px-5 py-2 min-h-[44px] hover:border-brand w-full sm:w-auto"
+            >
+              Excel'den aktar
+            </button>
+            <button
+              type="button"
+              onClick={() => setModal({ ...BLANKS[kind] })}
+              className="rounded-full bg-brand text-white text-sm font-semibold px-5 py-2 min-h-[44px] hover:bg-brand-dark w-full sm:w-auto"
+            >
+              + Yeni {kindMeta.label.toLowerCase()}
+            </button>
+          </div>
         </div>
+
+        {excelAcik && (
+          <ExcelAktarim
+            baslik={`Excel'den ${kindMeta.label.toLowerCase()} aktar`}
+            alanlar={EXCEL_ALANLARI[kind]}
+            sablonAdi={kind}
+            onGonder={excelSatiriGonder}
+            onKapat={() => setExcelAcik(false)}
+            onBitti={loadItems}
+          />
+        )}
 
         <div className="overflow-x-auto w-full">
           <table className="w-full text-sm">

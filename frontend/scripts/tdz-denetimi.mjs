@@ -65,6 +65,7 @@ const KURESEL = new Set([
   'Path2D', 'HTMLElement', 'HTMLInputElement', 'HTMLCanvasElement', 'HTMLImageElement',
   'HTMLVideoElement', 'SVGElement', 'Node', 'NodeList', 'Element',
   'CanvasRenderingContext2D', 'WebGLRenderingContext', 'TextEncoder', 'TextDecoder',
+  'DecompressionStream', 'CompressionStream', 'DOMParser',
   'Uint8Array', 'Uint8ClampedArray', 'Int8Array', 'Uint16Array', 'Int16Array',
   'Uint32Array', 'Int32Array', 'Float32Array', 'Float64Array', 'ArrayBuffer', 'DataView',
   'Intl', 'process', 'WebAssembly', 'ReadableStream', 'btoa', 'atob', 'self',

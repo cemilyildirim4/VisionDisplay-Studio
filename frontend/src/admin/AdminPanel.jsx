@@ -10,6 +10,7 @@ import { useSession } from '../SessionContext.jsx'
 import HardwareCatalogSection from './HardwareCatalogSection.jsx'
 import LaborMultiplierSection from './LaborMultiplierSection.jsx'
 import CampaignsSection from './CampaignsSection.jsx'
+import ExcelAktarim from './ExcelAktarim.jsx'
 import { mmYazi } from '../birim.js'
 import { turkiyeTarihSaat } from '../turkiyeSaati.js'
 import { taslagiSil } from '../tasarimTaslagi.js'
@@ -510,6 +511,104 @@ export default function AdminPanel() {
     setFormSection('basic')
     setForm({ ...BLANK, seriesId: seriesList[0]?.id ?? 1 })
     setMessage(null)
+  }
+
+  /*
+   * EXCEL'DEN TOPLU MODEL AKTARIMI.
+   *
+   * Tek tek form doldurmak yüzlerce ürün için saatler sürüyordu. Dosyadan
+   * gelen her satır, "Yeni model ekle" formunun yolladığı gövdenin aynısına
+   * çevrilip aynı uca gönderiliyor — yani doğrulama kuralları ortak.
+   *
+   * BOŞ BIRAKILAN SÜTUNLAR: BLANK'teki varsayılan değere düşüyor. Böylece
+   * elinde yalnızca ad/ölçü/piksel olan bir liste de aktarılabiliyor.
+   */
+  const [excelAcik, setExcelAcik] = useState(false)
+
+  const excelAlanlari = [
+    { key: 'modelCode', label: 'Model Kodu', zorunlu: true, esAdlar: ['model', 'kod'], ornek: 'LED-P1.25' },
+    { key: 'name', label: 'Ad', esAdlar: ['urun adi', 'isim'], ornek: 'Indoor P1.25 Kabin' },
+    { key: 'category', label: 'Kategori', esAdlar: ['kategori'], ornek: 'led' },
+    { key: 'productType', label: 'Ürün Tipi', esAdlar: ['tip', 'tur'], ornek: 'CABINET' },
+    { key: 'seriesName', label: 'Seri', esAdlar: ['seri adi'], ornek: seriesList[0]?.name ?? '' },
+    { key: 'pixelPitchMm', label: 'Piksel Aralığı (mm)', tip: 'sayi', zorunlu: true, esAdlar: ['pitch', 'piksel araligi'], ornek: 1.25 },
+    { key: 'widthMm', label: 'Genişlik (mm)', tip: 'sayi', zorunlu: true, esAdlar: ['genislik'], ornek: 320 },
+    { key: 'heightMm', label: 'Yükseklik (mm)', tip: 'sayi', zorunlu: true, esAdlar: ['yukseklik'], ornek: 160 },
+    { key: 'depthMm', label: 'Derinlik (mm)', tip: 'sayi', esAdlar: ['kalinlik'], ornek: 100 },
+    { key: 'pixelWidth', label: 'Piksel Genişliği', tip: 'sayi', zorunlu: true, esAdlar: ['yatay piksel'], ornek: 256 },
+    { key: 'pixelHeight', label: 'Piksel Yüksekliği', tip: 'sayi', zorunlu: true, esAdlar: ['dikey piksel'], ornek: 128 },
+    { key: 'weightKg', label: 'Ağırlık (kg)', tip: 'sayi', esAdlar: ['agirlik'], ornek: 1.6 },
+    { key: 'brightnessNits', label: 'Parlaklık (nit)', tip: 'sayi', esAdlar: ['parlaklik', 'nit'], ornek: 800 },
+    { key: 'refreshRateHz', label: 'Yenileme Hızı (Hz)', tip: 'sayi', esAdlar: ['yenileme'], ornek: 3840 },
+    { key: 'powerTypicalWatts', label: 'Tipik Güç (W)', tip: 'sayi', esAdlar: ['ortalama guc'], ornek: 60 },
+    { key: 'powerMaxWatts', label: 'Maksimum Güç (W)', tip: 'sayi', zorunlu: true, esAdlar: ['maks guc'], ornek: 180 },
+    { key: 'price', label: 'Fiyat (USD)', tip: 'sayi', esAdlar: ['fiyat'], ornek: 120 },
+    { key: 'viewingDistanceM', label: 'İzleme Mesafesi (m)', tip: 'sayi', esAdlar: ['izleme mesafesi'], ornek: 1.25 },
+    { key: 'ipRating', label: 'IP Koruma', tip: 'sayi', esAdlar: ['ip'], ornek: '' },
+  ]
+
+  const excelSatiriGonder = async (k) => {
+    /* Seri adıyla geldiyse numarasını buluyoruz; bulunamazsa ilk seri. */
+    const seri =
+      seriesList.find((s) => String(s.name || '').toLocaleLowerCase('tr-TR') === String(k.seriesName || '').toLocaleLowerCase('tr-TR')) ??
+      seriesList[0]
+    const kategori = String(k.category || '').toLowerCase().includes('video') ? 'videowall' : 'led'
+    const tip = String(k.productType || '').toUpperCase().includes('MOD') ? 'MODULE' : 'CABINET'
+    const say = (v, varsayilan) => (v === null || v === undefined || v === '' ? varsayilan : Number(v))
+
+    const body = {
+      seriesId: Number(seri?.id ?? 1),
+      category: kategori,
+      productType: tip,
+      name: k.name || null,
+      modelCode: k.modelCode,
+      defaultModulesPerCard: say(BLANK.defaultModulesPerCard, 10),
+      price: say(k.price, 0),
+      pixelPitchMm: say(k.pixelPitchMm, 0),
+      isLoopable: tip === 'MODULE' ? false : null,
+      widthMm: say(k.widthMm, 0),
+      heightMm: say(k.heightMm, 0),
+      depthMm: say(k.depthMm, 100),
+      weightKg: say(k.weightKg, 0),
+      pixelWidth: say(k.pixelWidth, 0),
+      pixelHeight: say(k.pixelHeight, 0),
+      brightnessNits: say(k.brightnessNits, 600),
+      refreshRateHz: say(k.refreshRateHz, 3840),
+      powerTypicalWatts: say(k.powerTypicalWatts, 0),
+      powerMaxWatts: say(k.powerMaxWatts, 0),
+      viewingDistanceM: k.viewingDistanceM ?? null,
+      ipRating: k.ipRating ?? null,
+      supplyVoltage: null,
+      sizeInch: null,
+      bezelMm: null,
+      filterCategory: null,
+      usage: null,
+      installation: null,
+      configurable: null,
+      service: null,
+      ledType: null,
+      protection: null,
+      certification: null,
+      features: null,
+      imageUrl: null,
+      sboxCode: null,
+      jigCode: null,
+      powerCord110Code: null,
+      powerCord220Code: null,
+      featured: false,
+    }
+
+    const res = await apiFetch(`${API_URL}/api/cabinets`, {
+      method: 'POST',
+      auth: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    if (res.status === 401) { oturumDustu(); throw new Error('Oturum düştü.') }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err.message || err.title || `Sunucu ${res.status} döndü`)
+    }
   }
 
   const startEdit = (c) => {
@@ -1464,6 +1563,17 @@ export default function AdminPanel() {
           <>
             <Banner message={message} />
 
+            {excelAcik && (
+              <ExcelAktarim
+                baslik="Excel'den model aktar"
+                alanlar={excelAlanlari}
+                sablonAdi="modeller"
+                onGonder={excelSatiriGonder}
+                onKapat={() => setExcelAcik(false)}
+                onBitti={load}
+              />
+            )}
+
             {form && (
               <div className="mb-6 bg-white dark:bg-[#161a21] border border-neutral-200 dark:border-[#2c333f] rounded-xl p-6">
                 <h2 className="text-lg font-bold m-0 mb-4">
@@ -1776,14 +1886,24 @@ export default function AdminPanel() {
                   ))}
                 </div>
                 {!form && (
-                  <button
-                    type="button"
-                    onClick={startNew}
-                    disabled={!!apiError}
-                    className="rounded-full bg-brand text-white text-sm font-semibold px-5 py-2 min-h-[44px] hover:bg-brand-dark disabled:bg-neutral-300 shrink-0 w-full sm:w-auto"
-                  >
-                    + Yeni model ekle
-                  </button>
+                  <div className="flex flex-col gap-2 shrink-0 sm:flex-row w-full sm:w-auto">
+                    <button
+                      type="button"
+                      onClick={() => setExcelAcik(true)}
+                      disabled={!!apiError}
+                      className="rounded-full border border-neutral-300 dark:border-[#39414f] text-sm font-semibold px-5 py-2 min-h-[44px] hover:border-brand disabled:opacity-50 w-full sm:w-auto"
+                    >
+                      Excel'den aktar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={startNew}
+                      disabled={!!apiError}
+                      className="rounded-full bg-brand text-white text-sm font-semibold px-5 py-2 min-h-[44px] hover:bg-brand-dark disabled:bg-neutral-300 w-full sm:w-auto"
+                    >
+                      + Yeni model ekle
+                    </button>
+                  </div>
                 )}
               </div>
 

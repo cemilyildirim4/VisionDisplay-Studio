@@ -300,7 +300,14 @@ button:disabled {
    * hangisinin ne olduğunu ancak basınca öğreniyordunuz. Dikey dizilim
    * hem yazıyı getiriyor hem de tek satıra sığıyor.
    *
-   * Seçici iki sınıflı: tek sınıflı "hidden" kuralını yenmesi gerekiyor.
+   * YAZININ AÇILIP AÇILMAYACAĞINA ARTIK CSS KARAR VERMİYOR.
+   *
+   * Buradaki kural yazıyı "display: inline" ile zorla açıyordu ve iki
+   * sınıflı olduğu için React'in kararını da eziyordu: yatay telefonda
+   * şerit sığmadığı hâlde yazılı kalıyor, en sağdaki düğme ekranın
+   * dışında kalıyordu (ölçüldü: 844×390, 94 piksel taşma). Görünürlük
+   * ölçümle belirleniyor (bkz. App.jsx aracYazisi); burada yalnızca
+   * yazı açıkken nasıl duracağı yazılı.
    */
   .arac-dugme {
     flex-direction: column;
@@ -309,8 +316,7 @@ button:disabled {
     padding: 0.25rem 0.45rem;
     line-height: 1.05;
   }
-  .arac-dugme .arac-etiket {
-    display: inline;
+  .arac-dugme .arac-etiket:not(.hidden) {
     font-size: 9px;
     font-weight: 600;
   }
@@ -391,18 +397,36 @@ html, body {
 }
 
 @media (orientation: landscape) and (max-height: 600px) {
+  /*
+   * ═══════════════════════════════════════════════════════════════
+   * SOL PANEL AÇIK GELİYOR — DÜZENİN KENDİ SÜTUNU.
+   *
+   * İki panel de kapalı açılıyordu: telefonu yan çeviren müşteri
+   * yalnızca siyah bir tasarım görüyor, model değiştiremiyor, kabin
+   * ekleyemiyordu (ölçüldü). Açık başlatmak tek başına yetmedi:
+   * panel üste kayan bir katman olduğu için perdesi tasarımı
+   * kapatıyor ve tıklamaları yutuyordu.
+   *
+   * Sol panel artık ızgaranın SOL SÜTUNU: hep görünür, hiçbir şeyi
+   * örtmüyor, perdesi yok. Üste kayma yalnızca sağ panelde (Mekân)
+   * kaldı — o seyrek açılıyor ve kapanması bekleniyor.
+   * ═══════════════════════════════════════════════════════════════
+   */
   .yatay-kap {
-    display: block;
+    display: grid;
+    grid-template-columns: minmax(190px, 260px) 1fr;
+    grid-template-rows: minmax(0, 1fr);
     position: relative;
     min-height: 0;
   }
   .yatay-onizleme {
+    grid-column: 2;
     width: 100%;
     height: 100%;
     min-height: 0;
     flex-basis: auto;
   }
-  /* Sarmalayıcı yine yok sayılıyor: paneller doğrudan ekrana sabitleniyor. */
+  /* Sarmalayıcı yok sayılıyor: iki panel de doğrudan ızgaranın çocuğu. */
   .yatay-sag {
     display: contents;
   }
@@ -424,10 +448,19 @@ html, body {
   [data-theme='dark'] .yatay-panel {
     background: #12161d;
   }
+  /* SOL PANEL: akışta, sabit değil. */
   .yatay-panel-model {
-    left: 0;
-    transform: translateX(-102%);
-    box-shadow: 6px 0 24px rgba(0, 0, 0, 0.18);
+    position: static;
+    grid-column: 1;
+    grid-row: 1;
+    width: auto;
+    z-index: auto;
+    transform: none;
+    box-shadow: none;
+    border-right: 1px solid var(--color-neutral-200, #e5e7eb);
+  }
+  [data-theme='dark'] .yatay-panel-model {
+    border-right-color: #2c333f;
   }
   .yatay-panel-ayar {
     right: 0;
@@ -457,11 +490,10 @@ html, body {
     border-color: #2c333f;
     background: #12161d;
   }
-  .yatay-dugme-sol {
-    left: 0;
-    border-top-right-radius: 10px;
-    border-bottom-right-radius: 10px;
-    border-left: 0;
+  /* Sol panelin oku gereksiz: panel artık ızgaranın sütunu, hep açık.
+     Seçici iki sınıflı: .yatay-dugme kuralındaki display:inline-flex'i yener. */
+  .yatay-dugme.yatay-dugme-sol {
+    display: none;
   }
   .yatay-dugme-sag {
     right: 0;
@@ -469,6 +501,7 @@ html, body {
     border-bottom-left-radius: 10px;
     border-right: 0;
   }
+  /* Perde yalnızca sağ panel (Mekân) açıkken çıkıyor. */
   .yatay-perde {
     position: fixed;
     inset: 0;
@@ -520,6 +553,20 @@ html, body {
  */
 .arac-serit {
   scrollbar-width: none;
+}
+/*
+ * ŞERİT SAĞA YASLI AMA BAŞTAN KIRPILMIYOR.
+ *
+ * justify-content: flex-end ile taşan bir kaydırma kutusunda içeriğin
+ * BAŞI erişilemez hâle geliyor: telefonda "Sıfırla" ve "Ölçüleri gizle"
+ * model kutusunun altında yarım kalıyordu (ölçüldü). Sıfır genişlikli
+ * bir dolgu öğesine verilen auto kenar boşluğu, yer varken düğmeleri
+ * sağa itiyor; yer yokken kendiliğinden sıfıra iniyor ve hiçbir şey
+ * kırpılmıyor.
+ */
+.arac-serit::before {
+  content: "";
+  margin-left: auto;
 }
 .arac-serit::-webkit-scrollbar {
   display: none;

@@ -1316,10 +1316,17 @@ export default function WallPreview({
   useLayoutEffect(() => {
     const r = duvarRef.current?.getBoundingClientRect()
     if (!r) return
+    /* Duvarın ÜSTÜNDE tuvalde kalan boşluk: parça etiketleri gerektiğinde
+       oraya çıkıyor (bkz. parcaCizgisi etiketleri). */
+    const k = containerRef.current?.getBoundingClientRect()
+    const tuvalUst = k ? Math.max(0, r.top - k.top) : 0
     setDuvarKonum((o) =>
-      o && Math.abs(o.sol - r.left) < 0.5 && Math.abs(o.ust - r.top) < 0.5
+      o &&
+      Math.abs(o.sol - r.left) < 0.5 &&
+      Math.abs(o.ust - r.top) < 0.5 &&
+      Math.abs((o.tuvalUst ?? 0) - tuvalUst) < 0.5
         ? o
-        : { sol: r.left, ust: r.top },
+        : { sol: r.left, ust: r.top, tuvalUst },
     )
   })
 
@@ -2420,11 +2427,27 @@ export default function WallPreview({
                 const TABAN_PAY = 34
                 const UST_PAY = 4
                 const enUst = Math.min(...parcaKutulari.map((k) => k.ust))
+                /*
+                 * ═══════════════════════════════════════════════════
+                 * TASARIM DUVARI DOLDURUNCA ETİKETLER DUVARIN ÜSTÜNE
+                 * ÇIKIYOR.
+                 *
+                 * Alt sınır duvarın içindeki 4 pikseldi. 1,00 m duvara
+                 * 0,96 m tasarım kurulduğunda üstte 2 piksel kalıyor;
+                 * etiketler o 4 piksele sıkışıp ekranın üstüne biniyor,
+                 * üç tane "0,96 m" tasarımın içinde okunuyordu.
+                 *
+                 * Duvar kutusu overflow-visible: etiketler kutunun
+                 * dışına çıkabiliyor. Ne kadar çıkabilecekleri tuvalde
+                 * duvarın üstünde kalan boşluk kadar — tuval kırpıyor.
+                 * ═══════════════════════════════════════════════════
+                 */
+                const enYukari = -Math.max(0, (duvarKonum.tuvalUst ?? 0) - UST_PAY)
                 const taban = Math.max(
-                  UST_PAY,
+                  enYukari,
                   enUst - duvarKonum.ust - TABAN_PAY - ETIKET_ARALIK,
                 )
-                const enCokKat = Math.max(0, Math.floor((taban - UST_PAY) / SATIR))
+                const enCokKat = Math.max(0, Math.floor((taban - enYukari) / SATIR))
                 let oncekiOrta = null
                 let kat = 0
                 return [...parcaKutulari]
@@ -3033,10 +3056,24 @@ export default function WallPreview({
                 /* Telefonda kabın dışına düşüp tıklanamaz hale geliyordu: sağ
                    kenarın içinde kalacak şekilde sınırlanıyor. */
                 style={{
-                  /* Etiketin genişliği kadar daha dışarıda: hap etiketin üstüne
-                     binmesin; ama kabın dışına da düşmesin. */
+                  /*
+                   * HAP, YÜKSEKLİK ETİKETİNİN SAĞINDA KALIYOR.
+                   *
+                   * Yer çarpanla (olcuYazi * 4.6) tahmin ediliyordu; küçük
+                   * yazıda hapla etiket arasında 3 piksel kalıyor, hap
+                   * gölgesiyle birlikte etiketin üstüne binmiş görünüyordu
+                   * (ölçüldü: etiket 823–834, hap 837). Artık etiketin
+                   * GERÇEK yeri hesaplanıyor: SegV dikey yazıyor, eni
+                   * yazı boyu + iki yandan 0,35 paylı dolgu = 1,7 × yazı.
+                   */
                   left: Math.min(
-                    gorunenKutu.x + gorunenKutu.w + olcuYazi * 4.6 + sahnePayPx,
+                    gorunenKutu.x +
+                      gorunenKutu.w +
+                      olcuYazi * 0.8 +
+                      ETIKET_ARALIK +
+                      olcuYazi * 1.7 +
+                      ETIKET_ARALIK +
+                      sahnePayPx,
                     Math.max(dugmeBoy, size.w - dugmeBoy / 2 - 2),
                   ),
                   top: gorunenKutu.y + gorunenKutu.h / 2,

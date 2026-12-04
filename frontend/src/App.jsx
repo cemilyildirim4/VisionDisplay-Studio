@@ -1799,6 +1799,10 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * Yatay ve alçak ekranda paneller tasarımın üstüne açılıyor; başka
    * boyutlarda bu durumun hiçbir etkisi yok (bkz. index.css .yatay-panel).
    */
+  /*
+   * Yatayda yalnızca SAĞ panel (Mekân) üste kayıyor; sol panel artık
+   * düzenin kendi sütunu, hep açık (bkz. index.css .yatay-panel-model).
+   */
   const [yatayPanel, setYatayPanel] = useState(null)
   /*
    * Ekran, sahne seçiliyse mekânın DUVARI kadar yer kaplar; tuvalin tamamını
@@ -3004,43 +3008,103 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const [degistirYazisi, setDegistirYazisi] = useState(false)
   const yaziAcikRef = useRef(false)
   yaziAcikRef.current = degistirYazisi
+  /*
+   * ═══════════════════════════════════════════════════════════════
+   * ARAÇ YAZILARI SIĞIYORSA AÇILIYOR — KIRILMA NOKTASIYLA DEĞİL.
+   *
+   * Yazılar 1180 pikselden itibaren CSS ile açılıyordu. Model
+   * seçildikten sonra antette bir de model kutusu beliriyor; 1180 ile
+   * 1536 arasında şerit o kutuyla birlikte sığmıyor ve en sağdaki
+   * düğme (hesap menüsü) kenarda yarım kalıyordu (ölçüldü: 1440 px,
+   * model seçili).
+   *
+   * Artık varsayım yok: yazılar bir açılıp bir kapatılarak şeridin iki
+   * hâli de ölçülüyor, yalnızca GERÇEKTEN sığıyorsa açık kalıyor. Dil
+   * değişince de kendiliğinden doğru karar veriliyor (Almanca yazılar
+   * Türkçeden uzun).
+   * ═══════════════════════════════════════════════════════════════
+   */
+  const [aracYazisi, setAracYazisi] = useState(false)
 
   useEffect(() => {
-    if (!hasModel) {
-      setDegistirYazisi(false)
-      return undefined
-    }
     const olc = () => {
       const antet = antetRef.current
       const sol = solRef.current
       const serit = seritRef.current
       const olcu = olcuRef.current
       const ad = modelAdRef.current
-      if (!antet || !sol || !serit || !olcu || !ad) return
-      const yaziEni = olcu.offsetWidth + 4 /* ikonla arasındaki boşluk */
+      if (!antet || !sol || !serit) return
+      const yaziEni = (olcu?.offsetWidth || 0) + 4 /* ikonla arasındaki boşluk */
       /* Şerit alt satıra sarabildiği için eni düğmelerden toplanıyor. */
       const seritAra = parseFloat(getComputedStyle(serit).columnGap) || 0
       let seritEni = 0
       for (const d of serit.children) seritEni += d.offsetWidth
       seritEni += seritAra * Math.max(0, serit.children.length - 1)
+      /*
+       * Şeridi yazılı ve yazısız ölç, sığanı seç. Ölçüm bittiğinde
+       * display boşaltılıyor: görünürlüğü yine React (aracYazisi) tutuyor.
+       */
+      const etiketler = serit.querySelectorAll('.arac-etiket')
+      if (etiketler.length > 0) {
+        /*
+         * İçerik eni DÜĞMELERDEN toplanıyor, scrollWidth ile değil:
+         * içerik sığdığında scrollWidth kutunun kendi enini döndürüyor,
+         * iki hâl de aynı çıkıyor ve yazılar hiç açılmıyordu.
+         */
+        const ara = parseFloat(getComputedStyle(serit).columnGap) || 0
+        const icerikEni = () => {
+          let w = 0
+          for (const d of serit.children) w += d.offsetWidth
+          return w + ara * Math.max(0, serit.children.length - 1)
+        }
+        etiketler.forEach((e) => { e.style.display = 'inline' })
+        const yaziliEn = icerikEni()
+        etiketler.forEach((e) => { e.style.display = 'none' })
+        const sadeEn = icerikEni()
+        etiketler.forEach((e) => { e.style.display = '' })
+        /* 10 piksel pay: offsetWidth tam sayıya yuvarlıyor, gerçek düzen kesirli. */
+        setAracYazisi(yaziliEn > sadeEn && yaziliEn <= serit.clientWidth - 10)
+      }
       const bicim = getComputedStyle(antet)
       const icEn =
         antet.clientWidth - (parseFloat(bicim.paddingLeft) || 0) - (parseFloat(bicim.paddingRight) || 0)
       const antetAra = parseFloat(bicim.columnGap) || 0
       const solEni = sol.scrollWidth - (yaziAcikRef.current ? yaziEni : 0)
+      if (!hasModel || !olcu || !ad) {
+        setDegistirYazisi(false)
+        return
+      }
       /* Model adı zaten kısalıyorsa yazıya hiç yer yok demektir. */
       const adTam = ad.scrollWidth <= ad.clientWidth + 1
       const bosluk = icEn - solEni - seritEni - antetAra
       setDegistirYazisi(adTam && bosluk >= yaziEni + 8)
     }
     olc()
-    const izle = new ResizeObserver(olc)
+    /*
+     * ÖLÇÜM GÖZLEMCİNİN İÇİNDEN DEĞİL, BİR KARE SONRA.
+     *
+     * olc() ölçmek için etiketleri açıp kapatıyor, yani düzeni
+     * değiştiriyor. Bunu ResizeObserver geri çağrısının İÇİNDE yapınca
+     * tarayıcı döngü sayıyor ve bildirimi düşürüyor: antete model kutusu
+     * eklendiğinde yeniden ölçüm hiç çalışmıyor, yazılar sığmadığı hâlde
+     * açık kalıyordu (ölçüldü: 844 px, 94 piksel taşma).
+     */
+    let kare = null
+    const olcSonra = () => {
+      if (kare != null) return
+      kare = requestAnimationFrame(() => {
+        kare = null
+        olc()
+      })
+    }
+    const izle = new ResizeObserver(olcSonra)
     if (antetRef.current) izle.observe(antetRef.current)
     if (seritRef.current) izle.observe(seritRef.current)
-    window.addEventListener('resize', olc)
+    window.addEventListener('resize', olcSonra)
     return () => {
+      if (kare != null) cancelAnimationFrame(kare)
       izle.disconnect()
-      window.removeEventListener('resize', olc)
+      window.removeEventListener('resize', olcSonra)
     }
   }, [hasModel, modelEtiketi, lang])
 
@@ -12015,7 +12079,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       {/* Masaüstü: tek ekran yüksekliği. Mobil: içerik alt alta dizilip sayfa kayar. */}
       <div className="yatay-sayfa min-h-screen lg:h-screen lg:overflow-hidden flex flex-col">
       {/* Başlık çubuğu — kurumsal logo + sayfa adı */}
-      <header ref={antetRef} className="bg-white dark:bg-[#121821] border-b border-neutral-200/80 dark:border-[#2a3342] px-4 sm:px-6 lg:px-6 py-2.5 shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4">
+      <header ref={antetRef} className="bg-white dark:bg-[#121821] border-b border-neutral-200/80 dark:border-[#2a3342] px-3 sm:px-6 lg:px-6 py-2 sm:py-2.5 shrink-0 flex flex-row items-center justify-between gap-2 sm:gap-4">
         {/*
           ANTET VE MODEL YAN YANA.
 
@@ -12094,14 +12158,15 @@ function App({ theme, onToggleTheme: temaDegistir }) {
           olduğunda (1700 px ve üstü) açılıyor; altında düğmeler yalnız
           ikon ve adları ipucunda duruyor.
         */}
-        <div ref={seritRef} className="arac-serit flex min-w-0 flex-1 flex-wrap sm:flex-nowrap items-center gap-1.5 xl:gap-2 w-full sm:w-auto justify-start sm:justify-end sm:overflow-x-auto">
-<IconButton active={hasModel} pasifNot={t('tool.modelGerek')} label={t('tool.reset')} onClick={() => hasModel && setResetConfirmOpen(true)}>
+        <div ref={seritRef} className="arac-serit flex min-w-0 flex-1 flex-nowrap items-center gap-1 sm:gap-1.5 2xl:gap-2 w-auto overflow-x-auto">
+<IconButton yazi={aracYazisi} active={hasModel} pasifNot={t('tool.modelGerek')} label={t('tool.reset')} onClick={() => hasModel && setResetConfirmOpen(true)}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
               <path d="M4 4v4h4" />
             </svg>
           </IconButton>
           <IconButton
+            yazi={aracYazisi}
             active={hasModel}
             pasifNot={t('tool.modelGerek')}
             label={showMeasurements ? t('tool.hideMeasures') : t('tool.showMeasures')}
@@ -12122,7 +12187,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             kopyaları aynı yere çıkıyordu; hangisinin ne yaptığı belli
             değildi. Tek giriş kaldı.
           */}
-          <IconButton active={hasModel} pasifNot={t('tool.modelGerek')} label={t('cam.open')} onClick={() => hasModel && setArAcik(true)}>
+          <IconButton yazi={aracYazisi} active={hasModel} pasifNot={t('tool.modelGerek')} label={t('cam.open')} onClick={() => hasModel && setArAcik(true)}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M3 8a2 2 0 0 1 2-2h2.2l1.2-2h7.2l1.2 2H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
               <circle cx="12" cy="12.5" r="3.4" />
@@ -12130,7 +12195,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
           </IconButton>
 
           {/* Gerçek 3D sahne (HDRI ışıklandırma + WebXR/model-viewer AR dışa aktarma) */}
-          <IconButton active={hasModel} pasifNot={t('tool.modelGerek')} label={t('scene3d.open')} onClick={() => hasModel && setScene3dOpen(true)}>
+          <IconButton yazi={aracYazisi} active={hasModel} pasifNot={t('tool.modelGerek')} label={t('scene3d.open')} onClick={() => hasModel && setScene3dOpen(true)}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
               <path d="M12 3v18M4 7.5l8 4.5 8-4.5" />
@@ -12140,7 +12205,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
           <span className="w-px h-6 bg-neutral-200 dark:bg-[#2c333f] mx-1 hidden xl:block" />
 
           {/* Teknik Özellikler (Bileşenler de içinde) */}
-          <IconButton active={hasModel} pasifNot={t('tool.modelGerek')} label={t('sp.title')} onClick={() => hasModel && setSpecsOpen(true)}>
+          <IconButton yazi={aracYazisi} active={hasModel} pasifNot={t('tool.modelGerek')} label={t('sp.title')} onClick={() => hasModel && setSpecsOpen(true)}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M5 6h14M5 12h14M5 18h9" />
             </svg>
@@ -12149,7 +12214,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
           <span className="w-px h-6 bg-neutral-200 dark:bg-[#2c333f] mx-1 hidden xl:block" />
 
           {/* Asistan — her zaman kullanılabilir, model gerekmez */}
-          <IconButton active label={t('chat.button')} onClick={() => setChatOpen((o) => !o)}>
+          <IconButton yazi={aracYazisi} active label={t('chat.button')} onClick={() => setChatOpen((o) => !o)}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4L3 21l1.1-4.4A8.4 8.4 0 1 1 21 11.5z" />
               <path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01" />
@@ -13822,7 +13887,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                 (flex-nowrap), dar panelde sayı kutusu birkaç piksel
                 daralıyor ama alt alta düşmüyor.
               */}
-              <div className="flex flex-nowrap items-center gap-x-5">
+              {/* Dar panelde (telefon) alt alta: kutular büyüdüğü için yan yana sığmıyor. */}
+              <div className="flex flex-wrap lg:flex-nowrap items-center gap-x-5 gap-y-1">
                 <SayiKutusu
                   sik
                   etiket={t('wall.width')}
@@ -13946,8 +14012,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                 gövdeden geliyor. İkinci bir ekran eklemek gövdesi olmayan
                 bir ekranı kioskun yanına koymak demekti.
               */}
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <h2 className="m-0 text-[18px] font-bold tracking-tight">
+              {/* Dar panelde başlık ile düğme üst üste biniyordu: sığmazsa alt satıra. */}
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <h2 className="m-0 min-w-0 text-[18px] font-bold tracking-tight">
                   {t(kioskVar ? 'kiosk.ekranBaslik' : 'ekran.coklu')}
                 </h2>
                 <span data-ekle="1" className={kioskVar ? 'hidden' : 'shrink-0'}>
@@ -17558,7 +17625,7 @@ function SayiKutusu({ etiket, deger, onChange, min = 1, max = 99, adim = 1, biri
     )
   const [taslak, setTaslak] = useState(null)
   const dugme =
-    (sik ? 'h-[22px] w-[17px] ' : 'h-6 w-6 ') +
+    (sik ? 'h-8 w-7 lg:h-[22px] lg:w-[17px] ' : 'h-9 w-9 lg:h-6 lg:w-6 ') +
     'shrink-0 rounded border border-neutral-300 text-[15px] leading-none text-neutral-700 transition-colors enabled:hover:border-brand enabled:hover:text-brand disabled:opacity-35 dark:border-[#39414f] dark:text-neutral-200'
   /* Ondalık adımda kayan nokta kalıntısı kalmasın (0,1+0,2). */
   const yuvarla = (v) => Number(v.toFixed(2))
@@ -17620,8 +17687,10 @@ function SayiKutusu({ etiket, deger, onChange, min = 1, max = 99, adim = 1, biri
         }}
         onFocus={(e) => e.currentTarget.select()}
         aria-label={etiket}
-        className={`min-w-0 rounded border border-transparent bg-transparent px-0.5 text-center font-semibold tabular-nums text-neutral-800 outline-none transition-colors hover:border-neutral-300 focus:border-brand dark:text-neutral-100 dark:hover:border-[#39414f] ${
-          sik ? 'w-[2.2rem] shrink-0 text-[13px]' : 'w-[3.4rem] text-[14.5px]'
+        className={`min-w-0 rounded border border-neutral-200 bg-transparent px-0.5 text-center font-semibold tabular-nums text-neutral-800 outline-none transition-colors hover:border-neutral-300 focus:border-brand dark:border-[#2c333f] dark:text-neutral-100 dark:hover:border-[#39414f] ${
+          sik
+            ? 'w-[3rem] shrink-0 text-[16px] lg:w-[2.2rem] lg:text-[13px] lg:border-transparent'
+            : 'w-[3.6rem] text-[16px] lg:w-[3.4rem] lg:text-[14.5px] lg:border-transparent'
         }`}
       />
       {sarmala(
@@ -17840,7 +17909,7 @@ function IcerikOnizleme({ oge, dilim = null, oynatImi = false }) {
  * ikisi aynı hücreye konup görünmeyeni yer kaplıyor, yani düğme her zaman
  * UZUN yazının eninde duruyor ve basmak şeridin düzenini değiştirmiyor.
  */
-function IconButton({ children, label, active, onClick, sadeceIkon = false, pasifNot = null, esEtiket = null }) {
+function IconButton({ children, label, active, onClick, sadeceIkon = false, pasifNot = null, esEtiket = null, yazi = false }) {
   return (
     <button
       type="button"
@@ -17848,7 +17917,8 @@ function IconButton({ children, label, active, onClick, sadeceIkon = false, pasi
       disabled={active === false}
       title={active === false && pasifNot ? pasifNot : label}
       aria-label={label}
-      className={`arac-dugme h-9 rounded-full px-2.5 xl:pl-2.5 xl:pr-3 inline-flex items-center gap-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors shrink-0 ${
+      /* Dar masaüstünde yazılar ancak bu sıkı ölçülerle tek satıra sığıyor; 2xl'de rahatlıyor. */
+      className={`arac-dugme h-9 rounded-full px-2 2xl:pl-2.5 2xl:pr-3 inline-flex items-center gap-1 2xl:gap-1.5 text-[11.5px] 2xl:text-[12px] font-semibold whitespace-nowrap transition-colors shrink-0 ${
         active
           ? 'btn-selected'
           : 'border border-neutral-300 dark:border-[#39414f] text-neutral-400 dark:text-neutral-500 cursor-not-allowed'
@@ -17865,7 +17935,7 @@ function IconButton({ children, label, active, onClick, sadeceIkon = false, pasi
         kendi içinde yatay kayıyor (bkz. arac-serit, index.css).
       */}
       {!sadeceIkon && (
-        <span className="arac-etiket hidden min-[1180px]:inline">
+        <span className={`arac-etiket ${yazi ? 'inline' : 'hidden'}`}>
           {/*
             Öteki yazı sözde öğeye (::after) konuyor: yer kaplıyor ama
             düğmenin metnine karışmıyor — aria-label, title ve testler
