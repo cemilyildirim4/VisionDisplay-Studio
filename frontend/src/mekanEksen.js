@@ -122,7 +122,19 @@ function aciFarki(a, b) {
  * uzanan pikseller birikiyor; gürültü birikemiyor.
  */
 function cizgiParcalari(gx, gy, mag, w, h) {
-  const esik = yuzdelik(mag, 0.82)
+  /*
+   * EŞİK İKİ YANDAN SINIRLI.
+   *
+   * Yalnızca yüzdelik kullanılıyordu: düz renkli, az çizgili bir
+   * karede sıfırdan büyük piksellerin %82'si zaten gerçek kenar
+   * olduğu için eşik tavana vuruyor ve beş parça bulunabiliyordu
+   * (ölçüldü: köşeli oda, 5 parça → çözümleme iptal). En büyük
+   * eğimin bir oranı ikinci bir tavan koyuyor; alttan da sabit bir
+   * taban var ki gürültü çizgi sayılmasın.
+   */
+  let enBuyuk = 0
+  for (let i = 0; i < mag.length; i++) if (mag[i] > enBuyuk) enBuyuk = mag[i]
+  const esik = Math.max(6, Math.min(yuzdelik(mag, 0.82), enBuyuk * 0.07))
   if (!Number.isFinite(esik)) return []
   const adaylar = []
   for (let y = 2; y < h - 2; y++) {
@@ -148,6 +160,26 @@ function cizgiParcalari(gx, gy, mag, w, h) {
     yigin[ucu++] = bas
     kullanildi[bas] = 1
     const nokta = []
+    /*
+     * BÖLGE İNCE BİR ŞERİT OLARAK KALIYOR.
+     *
+     * Yalnızca eğim yönüne bakmak yetmiyordu: köşede buluşan iki
+     * süpürgelik ya da bir noktada toplanan parke çizgileri komşu
+     * oldukları için tek bölgeye akıyor, 900 piksellik tek bir "çizgi"
+     * çıkıyordu (ölçüldü: köşeli odada 20'den fazla çizgi varken 5 parça).
+     * Bölge yeterince büyüyünce kendi doğrusu hesaplanıyor ve o doğrudan
+     * 3 pikselden uzak komşular alınmıyor.
+     */
+    let tx = 0
+    let ty = 0
+    let txx = 0
+    let tyy = 0
+    let txy = 0
+    let mx0 = 0
+    let my0 = 0
+    let ux0 = 1
+    let uy0 = 0
+    let dogruVar = false
 
     while (ucu > 0 && nokta.length < 20000) {
       const i = yigin[--ucu]
@@ -155,6 +187,22 @@ function cizgiParcalari(gx, gy, mag, w, h) {
       const y = (i - x) / w
       nokta.push(i)
       n++
+      tx += x
+      ty += y
+      txx += x * x
+      tyy += y * y
+      txy += x * y
+      if (n >= 24 && (!dogruVar || n % 12 === 0)) {
+        mx0 = tx / n
+        my0 = ty / n
+        const cxx = txx / n - mx0 * mx0
+        const cyy = tyy / n - my0 * my0
+        const cxy = txy / n - mx0 * my0
+        const a2 = 0.5 * Math.atan2(2 * cxy, cxx - cyy)
+        ux0 = Math.cos(a2)
+        uy0 = Math.sin(a2)
+        dogruVar = true
+      }
       const ortalamaAci = 0.5 * Math.atan2(toplamSin / n, toplamCos / n)
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
@@ -166,6 +214,7 @@ function cizgiParcalari(gx, gy, mag, w, h) {
           if (kullanildi[j] || mag[j] < esik * 0.55) continue
           const aj = Math.atan2(gy[j], gx[j])
           if (aciFarki(aj, ortalamaAci) > TOLERANS) continue
+          if (dogruVar && Math.abs(-(nx - mx0) * uy0 + (ny - my0) * ux0) > 3) continue
           kullanildi[j] = 1
           if (ucu < yigin.length) yigin[ucu++] = j
           toplamSin += Math.sin(2 * aj)
@@ -377,123 +426,300 @@ export async function mekaniCozumle(kaynak, secenek = {}) {
   const cx = g.w / 2
   const cy = g.h / 2
 
+  /*
+   * ═══════════════════════════════════════════════════════════════════
+   * EKSEN TAKIMI — "YUKARI" DOĞRUDAN DİKEY ÇİZGİLERDEN.
+   *
+   * Önce yukarı yön, iki yatay kaçış noktasının dik çarpımından
+   * çıkarılıyordu. Gerçek bir oda fotoğrafında bu çöktü: RANSAC'ın
+   * "yatay" saydığı kümeye zemin tahtaları ve eğik duvar dipleri de
+   * giriyor, çarpım dünyanın dikeyi yerine BAŞKA bir yatay yön veriyor
+   * ve "duvar" zemine yatıyordu (ölçüldü: 20,4 × 3,3 m'lik, zemini
+   * kaplayan bir dörtgen).
+   *
+   * Artık yukarı yön, DİKEY parçaların kendi kaçış noktasından geliyor;
+   * yoksa kamera düz tutulmuş sayılıyor. Her aday, bulunan yukarı yöne
+   * DİK olmak zorunda: olmayan kaçış noktası yatay sayılmıyor.
+   * ═══════════════════════════════════════════════════════════════════
+   */
   const dik = []
   const yatay = []
   for (const s of parcalar) {
-    if (Math.abs(aciFarki(s.aci, Math.PI / 2)) < 0.2618 /* 15° */) dik.push(s)
+    if (Math.abs(aciFarki(s.aci, Math.PI / 2)) < 0.3491 /* 20° */) dik.push(s)
     else yatay.push(s)
   }
 
-  const k1 = kacisNoktasi(yatay)
-  const v1 = k1?.nokta || null
+  /** Kaçış noktası merkeze ne kadar uzak — çok uzaksa "sonsuzda" sayılıyor. */
+  const uzaklik = (v) => (v ? Math.hypot(v.x - cx, v.y - cy) : Infinity)
+
+  const dikK = dik.length >= 3 ? kacisNoktasi(dik, 0.045, 500) : null
+  const vDik = dikK?.nokta || null
+
+  const yatayK = kacisNoktasi(yatay)
+  const v1 = yatayK?.nokta || null
   let v2 = null
-  if (k1) {
-    const kalan = yatay.filter((s) => !k1.uyanlar.includes(s))
+  if (yatayK) {
+    const kalan = yatay.filter((s) => !yatayK.uyanlar.includes(s))
     const k2 = kacisNoktasi(kalan)
     if (k2) v2 = k2.nokta
   }
 
   /*
-   * ODAK UZAKLIĞI.
+   * ODAK UZAKLIĞI — birbirine dik iki kaçış noktasından: (v1−p)·(v2−p) = −f².
    *
-   * İki dik kaçış noktası varsa odak onlardan çıkıyor: (v1−p)·(v2−p) = −f².
-   * Karşıdan çekilmiş bir fotoğrafta ikinci kaçış noktası sonsuzda olduğu
-   * için bu denklem çözülmez — orada telefon kamerasının tipik yatay görüş
-   * açısı (≈65°) varsayılıyor. Varsayım hiç yerleştirememekten iyi;
-   * kullanıcı ölçüyü zaten elle düzeltebiliyor.
+   * Sıra: iki yatay kaçış noktası → dikey + bir yatay → varsayım.
+   * Çok uzaktaki (sonsuza yakın) noktalar denkleme girmiyor: oradaki
+   * küçük bir hata odağı katlıyor.
    */
-  let f = null
-  let varsayim = true
-  if (v1 && v2) {
-    const d = -((v1.x - cx) * (v2.x - cx) + (v1.y - cy) * (v2.y - cy))
-    if (d > 1) {
-      const aday = Math.sqrt(d)
-      if (aday > g.w * 0.25 && aday < g.w * 6) { f = aday; varsayim = false }
-    }
+  const odakDene = (a, b) => {
+    if (!a || !b) return null
+    if (uzaklik(a) > g.w * 6 || uzaklik(b) > g.w * 6) return null
+    const d = -((a.x - cx) * (b.x - cx) + (a.y - cy) * (b.y - cy))
+    if (!(d > 1)) return null
+    const aday = Math.sqrt(d)
+    return aday > g.w * 0.3 && aday < g.w * 4 ? aday : null
   }
+  let f = odakDene(v1, v2) ?? odakDene(vDik, v1) ?? odakDene(vDik, v2)
+  let varsayim = f == null
   if (!f) f = g.w / 2 / Math.tan((65 * Math.PI) / 360)
 
-  /* Eksen takımı: iki kaçış noktası yoksa kamera düz tutulmuş sayılıyor. */
-  let eksen = { x: v3(1, 0, 0), y: v3(0, -1, 0), z: v3(0, 0, 1) }
-  if (!varsayim && v1 && v2) {
-    const d1 = birim3(v3(v1.x - cx, v1.y - cy, f))
-    const d2 = birim3(v3(v2.x - cx, v2.y - cy, f))
-    let yukari = birim3(carpim3(d1, d2))
-    /* Görüntüde yukarısı = kamera koordinatında eksi y. */
-    if (yukari.y > 0) yukari = olcekle3(yukari, -1)
-    /* Derinlik ekseni: kameranın baktığı yöne daha yakın olan. */
-    const derinMi = Math.abs(d1.z) >= Math.abs(d2.z)
-    let z = derinMi ? d1 : d2
-    let x = derinMi ? d2 : d1
+  /* Yukarı yön: dikey kaçış noktasından; görüntüde yukarı bakmalı. */
+  let yukari = v3(0, -1, 0)
+  let yukariBulundu = false
+  if (vDik) {
+    let u = birim3(v3(vDik.x - cx, vDik.y - cy, f))
+    if (u.y > 0) u = olcekle3(u, -1)
+    /*
+     * DENETİM: dünyanın dikeyi görüntüde de büyük ölçüde dikey olmalı.
+     * Telefonu 40 dereceden fazla yatırmak zaten kullanışlı bir fotoğraf
+     * vermiyor; bundan sapan bir "yukarı" yanlış bulunmuş demektir.
+     */
+    if (u.y < -0.5) { yukari = u; yukariBulundu = true }
+  }
+
+  /* Yatay adaylar: yukarı yöne DİK olmayanlar eleniyor. */
+  const yatayYon = []
+  for (const v of [v1, v2]) {
+    if (!v) continue
+    const d = birim3(v3(v.x - cx, v.y - cy, f))
+    if (Math.abs(ic3(d, yukari)) > 0.3) continue
+    yatayYon.push(d)
+  }
+
+  /*
+   * HANGİ KAÇIŞ NOKTASI DERİNLİK, HANGİSİ YANAL?
+   *
+   * Önce "z bileşeni büyük olan derinliktir" deniyordu. Tek bir yatay
+   * kaçış noktası bulunduğunda bu kural onu koşulsuz derinlik sayıyor;
+   * karşıdan çekilmiş bir odada bulunan tek nokta ise YANAL olandır ve
+   * eksenler 90 derece dönük çıkıyordu (ölçüldü: x ve z yer değiştirdi,
+   * duvar 6 m yana kaydı).
+   *
+   * Ayrım artık açıyla: optik eksene 50 dereceden yakın bir kaçış
+   * noktası derinliktir, uzaktaki yanaldır.
+   */
+  let eksen = { x: v3(1, 0, 0), y: yukari, z: v3(0, 0, 1) }
+  let derin = null
+  let yanal = null
+  for (const d of yatayYon) {
+    if (Math.abs(d.z) > 0.64) {
+      if (!derin || Math.abs(d.z) > Math.abs(derin.z)) derin = d
+    } else if (!yanal || Math.abs(d.x) > Math.abs(yanal.x)) yanal = d
+  }
+  if (derin) {
+    let z = derin.z < 0 ? olcekle3(derin, -1) : derin
+    let x = birim3(carpim3(yukari, z))
+    if (ic3(x, v3(1, 0, 0)) < 0) x = olcekle3(x, -1)
+    const zd = birim3(carpim3(x, yukari))
+    eksen = { x, y: yukari, z: zd.z >= 0 ? zd : olcekle3(zd, -1) }
+  } else if (yanal) {
+    let x = yanal.x < 0 ? olcekle3(yanal, -1) : yanal
+    let z = birim3(carpim3(x, yukari))
     if (z.z < 0) z = olcekle3(z, -1)
-    if (x.x < 0) x = olcekle3(x, -1)
-    /* Dikliği zorla: x = y × z (işaretlemedeki ufak hatalar düzeliyor). */
-    const xd = birim3(carpim3(yukari, z))
-    eksen = { x: ic3(xd, x) >= 0 ? xd : olcekle3(xd, -1), y: yukari, z }
+    x = birim3(carpim3(yukari, z))
+    if (ic3(x, v3(1, 0, 0)) < 0) x = olcekle3(x, -1)
+    eksen = { x, y: yukari, z }
+  } else if (yukariBulundu) {
+    /* Yalnızca dikey bulundu: kamera yalnızca eğilmiş sayılıyor. */
+    let x = birim3(carpim3(yukari, v3(0, 0, 1)))
+    if (ic3(x, v3(1, 0, 0)) < 0) x = olcekle3(x, -1)
+    /*
+     * z İLERİ BAKMALI. Çapraz çarpımın işareti taban takımın elliğine
+     * bağlı; denetimsiz bırakılınca z geriye bakıyor, zemine çıkan ışın
+     * negatif t veriyor ve bütün uzaklıklar eksi çıkıyordu (ölçüldü:
+     * duvar −4,11 m). Dik takım olduğu sürece işareti çevirmek serbest.
+     */
+    let zz = birim3(carpim3(x, yukari))
+    if (zz.z < 0) zz = olcekle3(zz, -1)
+    eksen = { x, y: yukari, z: zz }
   }
 
   const zeminY = -h
 
   /*
-   * ZEMİN–DUVAR ÇİZGİSİ.
+   * ═══════════════════════════════════════════════════════════════════
+   * DUVAR — KAMERAYA DİK OLMAK ZORUNDA DEĞİL.
    *
-   * Arka duvarın tabanı: görüntünün alt yarısında duran, iki ucu zeminde
-   * BİRBİRİNE YAKIN UZAKLIKTA olan parça. Duvarın tabanı kameraya paralel
-   * bir çizgidir; derinliği boyunca değişen parça (yan duvarın dibi) bu
-   * sınavı geçemiyor.
+   * Önce duvar "z = sabit" düzlemi sayılıyordu, yani kameraya tam dik.
+   * Gerçek fotoğrafların çoğunda böyle bir duvar yok: insan odanın
+   * KÖŞESİNE bakarak çekiyor ve iki duvar da uzaklaşıyor. O modelde
+   * hiçbir aday sınavı geçemiyor ya da geçen aday zemine yatıyordu.
+   *
+   * Duvar artık zemindeki bir ÇİZGİYLE tanımlanıyor: çizginin yönü
+   * duvarın yönü (u), dikeyle birlikte duvar düzlemini kuruyor, düzlemin
+   * kameraya bakan normali n = u × yukarı. Tasarımın konumu bu çerçevede
+   * ölçülüyor: x = duvar boyunca, y = zeminden yukarı, z = duvardan öne.
+   *
+   * ZEMİN–DUVAR ÇİZGİSİNİ AYIRAN ŞEY: üstüyle altının FARKLI görünmesi.
+   * Zemindeki parke çizgisinin iki yanı da parkedir; duvarın dibinde ise
+   * üstte duvar, altta zemin var. Parlaklık farkı bu yüzden sınav.
+   * ═══════════════════════════════════════════════════════════════════
    */
+
+  /** Çizginin iki yanındaki ortalama parlaklık farkı. */
+  const karsitlik = (s) => {
+    const nx = -Math.sin(s.aci)
+    const ny = Math.cos(s.aci)
+    let ust = 0
+    let alt = 0
+    let n = 0
+    for (let i = 1; i <= 9; i++) {
+      const t = i / 10
+      const px = s.x1 + (s.x2 - s.x1) * t
+      const py = s.y1 + (s.y2 - s.y1) * t
+      const a = { x: Math.round(px - nx * 7), y: Math.round(py - ny * 7) }
+      const b = { x: Math.round(px + nx * 7), y: Math.round(py + ny * 7) }
+      if (a.x < 0 || a.y < 0 || a.x >= g.w || a.y >= g.h) continue
+      if (b.x < 0 || b.y < 0 || b.x >= g.w || b.y >= g.h) continue
+      /* Hangi yan yukarıda: ekranda küçük y olan. */
+      const ua = a.y < b.y ? a : b
+      const aa = a.y < b.y ? b : a
+      ust += bulanik[ua.y * g.w + ua.x]
+      alt += bulanik[aa.y * g.w + aa.x]
+      n++
+    }
+    return n > 0 ? Math.abs(ust / n - alt / n) : 0
+  }
+
   const tabanAdaylari = []
   for (const s of parcalar) {
     const my = (s.y1 + s.y2) / 2
-    if (my < g.h * 0.45) continue
+    if (my < g.h * 0.3) continue
+    /* Dik inen parçalar duvar dibi olamaz. */
+    if (Math.abs(aciFarki(s.aci, 0)) > 1.0472 /* 60° */) continue
     const p1 = zeminNoktasi(isin(s.x1, s.y1, eksen, f, cx, cy), zeminY)
     const p2 = zeminNoktasi(isin(s.x2, s.y2, eksen, f, cx, cy), zeminY)
     if (!p1 || !p2) continue
-    const dz = Math.abs(p1.z - p2.z)
-    const en = Math.abs(p2.x - p1.x)
-    if (!(en > 0.4) || en > 30) continue
-    if (dz > Math.max(0.35, en * 0.25)) continue
-    tabanAdaylari.push({ p1, p2, puan: s.boy * (1 - Math.min(1, dz / Math.max(0.3, en))) })
+    const uzunlukM = Math.hypot(p2.x - p1.x, p2.z - p1.z)
+    const z = Math.min(p1.z, p2.z)
+    if (!(z > 0.6) || z > 25) continue
+    if (!(uzunlukM > 0.8) || uzunlukM > 15) continue
+    const k = karsitlik(s)
+    /* Zemin ile duvarın parlaklığı birbirine çok yakınsa bu bir sınır değil. */
+    if (k < 9) continue
+    /*
+     * DUVAR KAMERAYA BAKMALI.
+     *
+     * Zemindeki parke çizgisi de uzundur ve zemine düşer; ondan kurulan
+     * "duvar" kameraya YANDAN bakar, yani neredeyse bir çizgiye iner.
+     * Böyle bir yüzeye ekran konmaz. Duvarın normali ile duvara bakış
+     * yönü arasındaki açı 60 dereceden büyükse aday eleniyor — parke
+     * çizgileri tam burada düşüyor (ölçüldü: 14,5 m'lik sahte duvar).
+     */
+    const om = v3((p1.x + p2.x) / 2, zeminY, (p1.z + p2.z) / 2)
+    const uu = birim3(v3(p2.x - p1.x, 0, p2.z - p1.z))
+    const nn = birim3(carpim3(v3(0, 1, 0), uu))
+    const bakis = birim3(om)
+    if (Math.abs(ic3(nn, bakis)) < 0.5) continue
+    tabanAdaylari.push({ p1, p2, uzunlukM, karsit: k, puan: s.boy * k })
   }
   tabanAdaylari.sort((a, b) => b.puan - a.puan)
   const taban = tabanAdaylari[0] || null
-
-  let duvarZ
-  let solX
-  let sagX
-  if (taban) {
-    duvarZ = (taban.p1.z + taban.p2.z) / 2
-    solX = Math.min(taban.p1.x, taban.p2.x)
-    sagX = Math.max(taban.p1.x, taban.p2.x)
-  } else {
-    /* Taban bulunamadı: alt kenarın ortasındaki zemin noktası "ayağımızın
-       ucu", duvar onun ötesinde varsayılıyor. Kaba ama düzeltilebilir. */
-    const p = zeminNoktasi(isin(cx, g.h * 0.92, eksen, f, cx, cy), zeminY)
-    if (!p) return { ok: false, sebep: 'zemin-yok' }
-    duvarZ = Math.max(2.2, p.z * 1.6)
-    const yari = duvarZ * Math.tan((55 * Math.PI) / 360)
-    solX = -yari
-    sagX = yari
-  }
+  if (!taban) return { ok: false, sebep: 'taban-yok', parcaSayisi: parcalar.length }
 
   /*
-   * DUVAR YÜKSEKLİĞİ — tavan çizgisinden.
+   * DUVARIN ENİ: AYNI DOĞRU ÜZERİNDEKİ BÜTÜN PARÇALAR.
    *
-   * Duvar düzlemi z = duvarZ; üst bölgedeki bir çizginin o düzlemdeki
-   * dünya y'si tavanın yüksekliğini veriyor. Makul aralıkta (2–4,5 m)
-   * değilse ev/ofis için tipik 2,9 m varsayılıyor.
+   * Seçilen parça çoğu zaman duvar dibinin yalnızca bir bölümü: araya
+   * giren bir eşya, gölge ya da kadraj kenarı çizgiyi bölüyor. Tek
+   * parçanın boyu alınınca 4 metrelik duvar 0,8 m ölçülüyordu. Aynı
+   * dünya doğrusu üzerindeki bütün adaylar birleştiriliyor.
    */
+  const uHam = birim3(v3(taban.p2.x - taban.p1.x, 0, taban.p2.z - taban.p1.z))
+  const nHam = birim3(carpim3(v3(0, 1, 0), uHam))
+  const taban0 = taban.p1
+  const izd = (p) => (p.x - taban0.x) * uHam.x + (p.z - taban0.z) * uHam.z
+  const uzakDuzlem = (p) => Math.abs((p.x - taban0.x) * nHam.x + (p.z - taban0.z) * nHam.z)
+  let tMin = Math.min(0, izd(taban.p2))
+  let tMax = Math.max(0, izd(taban.p2))
+  for (const aday of tabanAdaylari) {
+    if (aday === taban) continue
+    if (uzakDuzlem(aday.p1) > 0.25 || uzakDuzlem(aday.p2) > 0.25) continue
+    const ud = birim3(v3(aday.p2.x - aday.p1.x, 0, aday.p2.z - aday.p1.z))
+    if (Math.abs(ud.x * uHam.x + ud.z * uHam.z) < 0.9) continue
+    tMin = Math.min(tMin, izd(aday.p1), izd(aday.p2))
+    tMax = Math.max(tMax, izd(aday.p1), izd(aday.p2))
+  }
+  /* 1,5 m'den dar bir duvar gerçekçi değil: en az 2,5 m'ye açılıyor. */
+  if (tMax - tMin < 1.5) {
+    const o = (tMin + tMax) / 2
+    tMin = o - 1.25
+    tMax = o + 1.25
+  }
+  const tabanEn = tMax - tMin
+  const ortaT = (tMin + tMax) / 2
+  const orta = v3(
+    taban0.x + uHam.x * ortaT,
+    zeminY,
+    taban0.z + uHam.z * ortaT,
+  )
+  const u = uHam
+  /* u ekranda sağa baksın ki "X — sağa" gerçekten sağ olsun. */
+  const uSag = izdusum(v3(orta.x + u.x, orta.y, orta.z + u.z), eksen, f, cx, cy)
+  const uOrta = izdusum(orta, eksen, f, cx, cy)
+  const uYon = uSag && uOrta && uSag.x < uOrta.x ? olcekle3(u, -1) : u
+  /* Normal: duvar düzleminin kameraya bakan yönü. */
+  let n = birim3(carpim3(v3(0, 1, 0), uYon))
+  /* Kameraya (orijine) doğru: orta noktadan bakıldığında ters yön. */
+  if (ic3(n, orta) > 0) n = olcekle3(n, -1)
+
+  /*
+   * DUVAR YÜKSEKLİĞİ — tavan/duvar üstü çizgisinden.
+   *
+   * Işın duvar düzlemiyle kesiştiriliyor; kesişimin zeminden yüksekliği
+   * duvarın boyu. 1,8–4,5 m dışındaki sonuçlar kabul edilmiyor, hiçbiri
+   * geçmezse ev/ofis için tipik 2,7 m varsayılıyor.
+   */
+  const duzlemKesisimi = (r) => {
+    const pay = ic3(orta, n)
+    const bol = ic3(r, n)
+    if (Math.abs(bol) < 1e-6) return null
+    const t = pay / bol
+    return t > 0.2 && t < 200 ? v3(r.x * t, r.y * t, r.z * t) : null
+  }
   let duvarBoy = null
   const ustler = parcalar
-    .filter((s) => (s.y1 + s.y2) / 2 < g.h * 0.5)
+    .filter((s) => (s.y1 + s.y2) / 2 < g.h * 0.6 && Math.abs(aciFarki(s.aci, 0)) < 1.0472)
     .sort((a, b) => b.boy - a.boy)
   for (const s of ustler) {
-    const r = isin((s.x1 + s.x2) / 2, (s.y1 + s.y2) / 2, eksen, f, cx, cy)
-    if (!(r.z > 1e-6)) continue
-    const yuk = (r.y * duvarZ) / r.z - zeminY
-    if (yuk > 2 && yuk < 4.5) { duvarBoy = yuk; break }
+    const q1 = duzlemKesisimi(isin(s.x1, s.y1, eksen, f, cx, cy))
+    const q2 = duzlemKesisimi(isin(s.x2, s.y2, eksen, f, cx, cy))
+    if (!q1 || !q2) continue
+    /*
+     * Tavan çizgisi DUVARIN KENDİ tavanı olmalı: yan duvarın tavanı bu
+     * düzlemde uzaklaştıkça yükseliyormuş gibi görünüyor ve 2,8 m'lik
+     * oda 3,8 m ölçülüyordu. İki ucun yüksekliği birbirine yakın ve
+     * çizgi duvar boyunca uzanıyor olmalı.
+     */
+    const y1 = q1.y - zeminY
+    const y2 = q2.y - zeminY
+    if (Math.abs(y1 - y2) > 0.3) continue
+    const yon = birim3(v3(q2.x - q1.x, 0, q2.z - q1.z))
+    if (Math.abs(yon.x * uYon.x + yon.z * uYon.z) < 0.85) continue
+    const yuk = (y1 + y2) / 2
+    if (yuk > 1.8 && yuk < 4.5) { duvarBoy = yuk; break }
   }
-  if (!(duvarBoy > 0)) duvarBoy = 2.9
+  if (!(duvarBoy > 0)) duvarBoy = 2.7
 
   const coz = {
     ok: true,
@@ -505,31 +731,59 @@ export async function mekaniCozumle(kaynak, secenek = {}) {
     goruntu: { w: g.w, h: g.h, asilW: g.asilW, asilH: g.asilH },
     eksen,
     duvar: {
-      z: duvarZ,
-      solX,
-      sagX,
-      enM: Math.max(0.8, sagX - solX),
+      /* Zemindeki orta nokta, duvar boyunca yön, kameraya bakan normal. */
+      orta,
+      u: uYon,
+      n,
+      enM: Math.max(0.8, tabanEn),
       boyM: duvarBoy,
       kose: null,
     },
     parcaSayisi: parcalar.length,
     dikSayisi: dik.length,
-    tabanBulundu: !!taban,
+    tabanBulundu: true,
+    yukariBulundu,
   }
   coz.duvar.kose = duvarDortgeni(coz)
   if (!coz.duvar.kose) return { ok: false, sebep: 'izdusum-yok' }
+  /*
+   * SON DENETİM — ÇIKAN DÖRTGEN GERÇEKTEN DUVAR MI?
+   *
+   * Buraya kadarki her adım tek başına makul görünüp birlikte saçma bir
+   * sonuç verebiliyor: zemine yatmış, ters dönmüş ya da kadrajın dışına
+   * taşmış bir dörtgen. Üstü altından yukarıda olmalı ve dörtgen büyük
+   * ölçüde fotoğrafın içinde kalmalı. Geçemezse uydurmuyoruz; kullanıcı
+   * elle işaretlemeye yönlendiriliyor.
+   */
+  const kk = coz.duvar.kose
+  const ustY = (kk[0].y + kk[1].y) / 2
+  const altY = (kk[2].y + kk[3].y) / 2
+  if (!(altY - ustY > 0.04)) return { ok: false, sebep: 'ters-dortgen' }
+  const icerde = kk.filter((p) => p.x > -0.35 && p.x < 1.35 && p.y > -0.35 && p.y < 1.35).length
+  if (icerde < 3) return { ok: false, sebep: 'kadraj-disi' }
   return coz
+}
+
+/** Duvar çerçevesindeki (x: duvar boyunca, y: zeminden, z: duvardan öne) nokta. */
+function duvarNoktasi(coz, x, y, z) {
+  const { orta, u, n } = coz.duvar
+  return v3(
+    orta.x + u.x * x + n.x * z,
+    orta.y + y,
+    orta.z + u.z * x + n.z * z,
+  )
 }
 
 /** Duvarın dört köşesi, 0–1 oranlı görüntü koordinatında (SÜ, SağÜ, SağA, SolA). */
 export function duvarDortgeni(coz) {
-  if (!coz) return null
-  const { eksen, odak, merkez, goruntu, zeminY, duvar } = coz
+  if (!coz?.duvar?.u) return null
+  const { eksen, odak, merkez, goruntu, duvar } = coz
+  const yari = duvar.enM / 2
   const k = [
-    v3(duvar.solX, zeminY + duvar.boyM, duvar.z),
-    v3(duvar.sagX, zeminY + duvar.boyM, duvar.z),
-    v3(duvar.sagX, zeminY, duvar.z),
-    v3(duvar.solX, zeminY, duvar.z),
+    duvarNoktasi(coz, -yari, duvar.boyM, 0),
+    duvarNoktasi(coz, +yari, duvar.boyM, 0),
+    duvarNoktasi(coz, +yari, 0, 0),
+    duvarNoktasi(coz, -yari, 0, 0),
   ].map((p) => {
     const q = izdusum(p, eksen, odak, merkez.x, merkez.y)
     return q ? { x: q.x / goruntu.w, y: q.y / goruntu.h } : null
@@ -540,18 +794,15 @@ export function duvarDortgeni(coz) {
 /**
  * Tasarımın dört köşesi — duvar üzerindeki konumuna göre.
  *
- * x: duvar boyunca sağa (m) · y: zeminden yukarı (m) · z: kameraya doğru (m)
+ * x: duvar boyunca sağa (m) · y: zeminden yukarı (m) · z: duvardan öne (m)
  * donusDer: dikey eksen çevresinde dönüş (derece).
  */
 export function tasarimKoseleri(coz, { x = 0, y = 1.2, z = 0, enM, boyM, donusDer = 0 }) {
-  if (!coz?.ok || !(enM > 0) || !(boyM > 0)) return null
-  const { eksen, odak, merkez, goruntu, zeminY, duvar } = coz
+  if (!coz?.ok || !coz.duvar?.u || !(enM > 0) || !(boyM > 0)) return null
+  const { eksen, odak, merkez, goruntu } = coz
   const a = (donusDer * Math.PI) / 180
   const ca = Math.cos(a)
   const sa = Math.sin(a)
-  const ox = (duvar.solX + duvar.sagX) / 2 + x
-  const oy = zeminY + y
-  const oz = duvar.z - z
   const yariEn = enM / 2
   const yariBoy = boyM / 2
   const kose = [
@@ -559,8 +810,12 @@ export function tasarimKoseleri(coz, { x = 0, y = 1.2, z = 0, enM, boyM, donusDe
     [+yariEn, +yariBoy],
     [+yariEn, -yariBoy],
     [-yariEn, -yariBoy],
-  ].map(([u, v]) => {
-    const q = izdusum(v3(ox + u * ca, oy + v, oz - u * sa), eksen, odak, merkez.x, merkez.y)
+  ].map(([du, dv]) => {
+    /* Dönüş duvar düzleminde: yatay kenar normale doğru açılıyor. */
+    const q = izdusum(
+      duvarNoktasi(coz, x + du * ca, y + dv, z + du * sa),
+      eksen, odak, merkez.x, merkez.y,
+    )
     return q ? { x: q.x / goruntu.w, y: q.y / goruntu.h } : null
   })
   return kose.every(Boolean) ? kose : null
@@ -568,26 +823,20 @@ export function tasarimKoseleri(coz, { x = 0, y = 1.2, z = 0, enM, boyM, donusDe
 
 /** Tasarımın merkezinin görüntüdeki yeri — ok tutamaklarını oraya koymak için. */
 export function tasarimMerkezi(coz, { x = 0, y = 1.2, z = 0 }) {
-  if (!coz?.ok) return null
-  const { eksen, odak, merkez, goruntu, zeminY, duvar } = coz
-  const q = izdusum(
-    v3((duvar.solX + duvar.sagX) / 2 + x, zeminY + y, duvar.z - z),
-    eksen, odak, merkez.x, merkez.y,
-  )
-  return q ? { x: q.x / goruntu.w, y: q.y / goruntu.h } : null
+  if (!coz?.ok || !coz.duvar?.u) return null
+  const q = izdusum(duvarNoktasi(coz, x, y, z), coz.eksen, coz.odak, coz.merkez.x, coz.merkez.y)
+  return q ? { x: q.x / coz.goruntu.w, y: q.y / coz.goruntu.h } : null
 }
 
 /** Merkezden bir eksen yönünde uzanan okun ucu (0–1 oranlı). */
 export function eksenOkUcu(coz, { x = 0, y = 1.2, z = 0 }, eksenAdi, boyM = 0.6) {
-  if (!coz?.ok) return null
-  const { eksen, odak, merkez, goruntu, zeminY, duvar } = coz
-  const o = v3((duvar.solX + duvar.sagX) / 2 + x, zeminY + y, duvar.z - z)
-  const uc =
-    eksenAdi === 'x' ? v3(o.x + boyM, o.y, o.z)
-      : eksenAdi === 'y' ? v3(o.x, o.y + boyM, o.z)
-        : v3(o.x, o.y, o.z - boyM)
-  const q = izdusum(uc, eksen, odak, merkez.x, merkez.y)
-  return q ? { x: q.x / goruntu.w, y: q.y / goruntu.h } : null
+  if (!coz?.ok || !coz.duvar?.u) return null
+  const p =
+    eksenAdi === 'x' ? duvarNoktasi(coz, x + boyM, y, z)
+      : eksenAdi === 'y' ? duvarNoktasi(coz, x, y + boyM, z)
+        : duvarNoktasi(coz, x, y, z + boyM)
+  const q = izdusum(p, coz.eksen, coz.odak, coz.merkez.x, coz.merkez.y)
+  return q ? { x: q.x / coz.goruntu.w, y: q.y / coz.goruntu.h } : null
 }
 
 /* ───────────────────────── elle işaretleme ───────────────────────── */
@@ -700,7 +949,6 @@ export function elleEksenTakimi({ o, x, y, z, xM, yM, zM, goruntu }) {
 
   /* Zemin O'dan geçiyor; duvar da O'dan geçen, z'ye dik düzlem. */
   const zeminY = Od.y
-  const duvarZ = Od.z
   const en = Math.max(1.2, lx * 2)
   return {
     ok: true,
@@ -713,10 +961,15 @@ export function elleEksenTakimi({ o, x, y, z, xM, yM, zM, goruntu }) {
     goruntu,
     eksen,
     sapma: enIyi.sapma,
+    /*
+     * Duvar: işaretlenen başlangıçtan geçen, X eksenini içeren düşey
+     * düzlem. Dünya ekseni zaten X/Y/Z olduğu için yön (1,0,0),
+     * normal de kameraya bakan ±Z.
+     */
     duvar: {
-      z: duvarZ,
-      solX: Od.x - en / 2,
-      sagX: Od.x + en / 2,
+      orta: v3(Od.x, zeminY, Od.z),
+      u: v3(1, 0, 0),
+      n: v3(0, 0, Od.z > 0 ? -1 : 1),
       enM: en,
       boyM: Math.max(2, ly * 1.5),
       kose: null,

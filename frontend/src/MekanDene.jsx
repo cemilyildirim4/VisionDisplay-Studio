@@ -129,7 +129,10 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
       const dx = (u.x - merkez.x) * W
       const dy = (u.y - merkez.y) * H
       const uz = Math.hypot(dx, dy)
-      if (uz >= 18) return { uc: u, metrePx: 0.55 / uz, yonX: dx / uz, yonY: dy / uz }
+      /* Duyarlılık sınırlanıyor: dejenere izdüşümde bir piksel metrelere
+         dönüşüyor ve tek sürüklemede tasarım −21 m'ye kaçıyordu. */
+      const sinirla = (m) => Math.min(0.02, Math.max(0.0008, m))
+      if (uz >= 18) return { uc: u, metrePx: sinirla(0.55 / uz), yonX: dx / uz, yonY: dy / uz }
       /* Dejenere: yönü sabit, duyarlılığı 0,1 m'lik adımın izdüşümünden. */
       const kucuk = eksenOkUcu(coz, yer, ad, 0.1)
       const kdx = kucuk ? (kucuk.x - merkez.x) * W : 0
@@ -139,7 +142,7 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
       const yy = 0.7071
       return {
         uc: { x: merkez.x + (yx * 52) / W, y: merkez.y + (yy * 52) / H },
-        metrePx: kuz > 0.5 ? 0.1 / kuz : 0.02,
+        metrePx: sinirla(kuz > 0.5 ? 0.1 / kuz : 0.02),
         yonX: yx,
         yonY: yy,
         dejenere: true,
@@ -156,6 +159,19 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
    * sürükleme o yöne izdüşürülüp metreye çevriliyor. Böylece uzaktaki
    * duvarda da yakındaki duvarda da "1 metre" aynı 1 metre oluyor.
    */
+  /*
+   * KONUM SINIRLARI.
+   *
+   * Tasarımın duvardan metrelerce kaçması bir seçenek değil, bir hata:
+   * fotoğrafın dışına çıkınca ne görünüyor ne de geri getirilebiliyor.
+   * Duvarın eni kadar yanlara, zeminden 6 m yukarı, duvardan 3 m öne.
+   */
+  const kisitla = (ad, v) => {
+    const en = coz?.duvar?.enM || 4
+    const sinir = ad === 'x' ? [-en, en] : ad === 'y' ? [0, 6] : [-1.5, 3]
+    return Number(Math.min(sinir[1], Math.max(sinir[0], v)).toFixed(3))
+  }
+
   const okuTut = (ad) => (e) => {
     const o = oklar?.[ad]
     if (!merkez || !o) return
@@ -183,7 +199,7 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
     }
     const dy = e.clientY - s.by
     const m = dx * s.mx + dy * s.my
-    setYer({ ...s.bas, [s.ad]: Number((s.bas[s.ad] + m).toFixed(3)) })
+    setYer({ ...s.bas, [s.ad]: kisitla(s.ad, s.bas[s.ad] + m) })
   }
   const birak = () => { surukleRef.current = null }
 
@@ -415,7 +431,7 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
                   value={yaz(yer[e.ad])}
                   onChange={(ev) => {
                     const v = oku(ev.target.value)
-                    if (Number.isFinite(v)) setYer((o) => ({ ...o, [e.ad]: v }))
+                    if (Number.isFinite(v)) setYer((o) => ({ ...o, [e.ad]: kisitla(e.ad, v) }))
                   }}
                   inputMode="decimal"
                   className="w-16 rounded border border-white/20 bg-transparent px-1.5 py-1.5 text-right text-[14px]"
