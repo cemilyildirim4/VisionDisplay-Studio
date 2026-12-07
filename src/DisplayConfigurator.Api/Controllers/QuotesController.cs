@@ -78,7 +78,7 @@ public class QuotesController : ControllerBase
         var snapshot = await _campaigns.GetSnapshotAsync(id, quote.Revision);
         if (snapshot is null)
             return NoContent();
-        return Ok(MapSnapshot(snapshot));
+        return Ok(CampaignPrivacy.ForViewer(snapshot, IsAdmin()));
     }
 
     /// <summary>Teklif sahibi (veya admin) müşteri PDF'ini yeniden indirir.</summary>
@@ -138,6 +138,9 @@ public class QuotesController : ControllerBase
             ScreenMode = quote.ScreenMode,
             PreviewImage = await _quoteRepository.GetPreviewImageAsync(id),
         };
+        var snapshot = await _campaigns.GetSnapshotAsync(id, quote.Revision);
+        if (snapshot is not null)
+            extras.Campaign = CampaignPdf.FromSnapshot(snapshot);
 
         try
         {
@@ -366,31 +369,4 @@ public class QuotesController : ControllerBase
         var key = raw.Trim().ToLowerInvariant();
         return key.Length <= 200 ? key : key[..200];
     }
-
-    private static CampaignSnapshotDto MapSnapshot(QuoteCampaignSnapshot s) => new()
-    {
-        QuoteId = s.QuoteId,
-        Revision = s.Revision,
-        CampaignId = s.CampaignId,
-        CampaignName = s.CampaignName,
-        CampaignVersion = s.CampaignVersion,
-        TierId = s.TierId,
-        TierName = s.TierName,
-        BasePrice = s.BasePrice,
-        RewardOptionId = s.RewardOptionId,
-        ProductKind = s.ProductKind,
-        ProductId = s.ProductId,
-        ProductName = s.ProductName,
-        ListPrice = s.ListPrice,
-        RewardType = s.RewardType,
-        DiscountType = s.DiscountType,
-        DiscountRate = s.DiscountRate,
-        DiscountAmount = s.DiscountAmount,
-        GiftValue = s.GiftValue,
-        CustomerAmount = s.CustomerAmount,
-        AppliedAt = s.AppliedAt,
-        Currency = s.Currency,
-        FxRate = s.FxRate,
-        NetSubtotal = s.NetSubtotal,
-    };
 }

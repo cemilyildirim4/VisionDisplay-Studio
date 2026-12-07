@@ -28,4 +28,23 @@ public class PdfReportExtras
 
     /// <summary>TCMB forex satış. Yalnızca admin PDF dipnotunda basılır.</summary>
     public decimal? UsdTryRate { get; set; }
+
+    /// <summary>Teklif revizyonunun kampanya snapshot'ı. Canlı katalog okunmaz.</summary>
+    public PdfCampaignReward? Campaign { get; set; }
+}
+
+/// <summary>PDF kampanya bloğu. Alış maliyeti ve marj yoktur.</summary>
+public class PdfCampaignReward
+{
+    public string CampaignName { get; set; } = string.Empty;
+    public string TierName { get; set; } = string.Empty;
+    public decimal BasePrice { get; set; }
+    public string ProductName { get; set; } = string.Empty;
+    public string RewardType { get; set; } = string.Empty;
+    public string? DiscountType { get; set; }
+    public decimal? DiscountRate { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public decimal ListPrice { get; set; }
+    public decimal GiftValue { get; set; }
+    public decimal CustomerAmount { get; set; }
 }

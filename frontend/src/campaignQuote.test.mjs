@@ -82,8 +82,28 @@ const sentPayload = campaignQuotePayload(qualified, 301, {
 kontrol('gönderilmiş teklif yeni kampanyayla revize edilir', sentPayload.campaignId === 4 && sentPayload.rewardOptionId === 301)
 kontrol('revizyon artar', nextQuoteRevision(1) === 2 && nextQuoteRevision(null) === 1)
 kontrol('hediye etiketi', rewardKindLabel({ rewardType: 'Gift' }) === 'Hediye')
+kontrol(
+  'yüzdesel indirim etiketi',
+  rewardKindLabel({ rewardType: 'Discount', discountType: 'Percentage', discountValue: 10 }) === '%10 indirim',
+)
+kontrol(
+  'sabit indirim etiketi',
+  rewardKindLabel({ rewardType: 'Discount', discountType: 'FixedAmount', discountValue: 100 }) === '$100 indirim',
+)
 kontrol('sunucu upsell metni kullanılır', displayUpsell(qualified)?.includes('$6.000'))
 kontrol('kilit kodu sabit', ACCEPTED_LOCKED_CODE === 'ACCEPTED_QUOTE_LOCKED')
+kontrol(
+  '9.000 kalan tutar',
+  formatUpsellMessage({ qualified: false, remainingUsd: 1000, nextRewardLabel: '10k hediye' })?.includes('$1.000'),
+)
+kontrol(
+  'en üst kademede gizlenir',
+  formatUpsellMessage({ qualified: true, currentBaseUsd: 100000, remainingUsd: 0, nextRewardLabel: '100k' }) === null,
+)
+
+const pdfPayload = campaignQuotePayload(qualified, 301, { sourceQuoteId: null, sourceStatus: null, isAdmin: false })
+kontrol('PDF kampanya kimliği gider', pdfPayload.campaignId === 4 && pdfPayload.rewardOptionId === 301)
+kontrol('PDF kaynak teklif taşımaz', pdfPayload.sourceQuoteId === null)
 
 if (hata) {
   console.error(`\n${hata} test başarısız.`)

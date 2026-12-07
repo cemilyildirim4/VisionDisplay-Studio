@@ -47,6 +47,12 @@ public class PdfReportRequestDto : CreateConfigurationDto
     /// </summary>
     public List<string>? ArImagesBase64 { get; set; }
 
+    /// <summary>PDF anındaki kampanya. İndirim tutarı istemciden alınmaz.</summary>
+    public int? CampaignId { get; set; }
+
+    /// <summary>Seçilen kademe ödülü. Sunucu yeniden hesaplar.</summary>
+    public int? RewardOptionId { get; set; }
+
     public PdfReportExtras ToExtras() => new()
     {
         Phone = Phone,

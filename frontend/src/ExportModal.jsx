@@ -587,6 +587,12 @@ export default function ExportModal({
       const projectName = (customer ? `${customer} - ${summary.modelCode || ''}` : `Taslak - ${belgeNo}`).slice(0, 100)
       const previewImageBase64 = await captureScreenPreview()
       const miniPc = await resolveMiniPcFields(Boolean(summary.hasMiniPc))
+      const campaignPdf = campaignQuotePayload(campaignPreview, campaignRewardId, {
+        sourceQuoteId: null,
+        sourceStatus: null,
+        isAdmin,
+        confirmAccepted: false,
+      })
       const res = await apiFetch(`${API_URL}/api/configurations/export-pdf`, {
         method: 'POST',
         auth: true,
@@ -613,6 +619,8 @@ export default function ExportModal({
           wallWidthM: Number(summary.width) || null,
           wallHeightM: Number(summary.height) || null,
           screenMode: summary.screenMode || 'single',
+          campaignId: campaignPdf.campaignId,
+          rewardOptionId: campaignPdf.rewardOptionId,
           previewImageBase64,
           /*
            * Kamerada "Kaydet" denen kare. Yoksa alan boş gider ve rapora o

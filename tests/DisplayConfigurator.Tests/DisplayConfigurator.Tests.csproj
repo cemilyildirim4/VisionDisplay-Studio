@@ -21,6 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\DisplayConfigurator.Api\DisplayConfigurator.Api.csproj" />
     <ProjectReference Include="..\..\src\DisplayConfigurator.Application\DisplayConfigurator.Application.csproj" />
     <ProjectReference Include="..\..\src\DisplayConfigurator.Domain\DisplayConfigurator.Domain.csproj" />
     <ProjectReference Include="..\..\src\DisplayConfigurator.Infrastructure\DisplayConfigurator.Infrastructure.csproj" />

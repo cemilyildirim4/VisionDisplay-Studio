@@ -42,7 +42,10 @@ public class CampaignsController : ControllerBase
         if (!admin)
         {
             var now = DateTime.UtcNow;
-            items = items.Where(c => CampaignCalculator.IsLive(c, now)).ToList();
+            items = items
+                .Where(c => CampaignCalculator.IsLive(c, now))
+                .Select(CampaignPrivacy.ForDealer)
+                .ToList();
         }
 
         return Ok(items);
@@ -55,7 +58,7 @@ public class CampaignsController : ControllerBase
         if (campaign is null) return NotFound(new { message = "Kampanya bulunamadı." });
         if (!IsAdmin() && !CampaignCalculator.IsLive(campaign, DateTime.UtcNow))
             return NotFound(new { message = "Kampanya bulunamadı." });
-        return Ok(campaign);
+        return Ok(IsAdmin() ? campaign : CampaignPrivacy.ForDealer(campaign));
     }
 
     [AdminOnly]
@@ -141,7 +144,8 @@ public class CampaignsController : ControllerBase
             return ValidationProblemFactory.Create(ControllerContext);
         try
         {
-            return Ok(await _calculator.PreviewForQuoteAsync(input));
+            var result = await _calculator.PreviewForQuoteAsync(input);
+            return Ok(IsAdmin() ? result : CampaignPrivacy.ForDealer(result));
         }
         catch (CampaignException ex)
         {
@@ -160,7 +164,7 @@ public class CampaignsController : ControllerBase
             var result = await _calculator.EvaluateAsync(input, requireReward: true);
             if (!result.Qualified)
                 return BadRequest(new { message = "Kampanya bu teklif tutarına uygulanamıyor." });
-            return Ok(result);
+            return Ok(IsAdmin() ? result : CampaignPrivacy.ForDealer(result));
         }
         catch (CampaignException ex)
         {

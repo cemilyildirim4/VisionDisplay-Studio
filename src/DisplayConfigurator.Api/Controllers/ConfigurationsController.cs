@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using DisplayConfigurator.Api.ExceptionHandling;
 using DisplayConfigurator.Api.Security;
 using DisplayConfigurator.Application.DTOs;
+using DisplayConfigurator.Application.Engine;
 using DisplayConfigurator.Application.Interfaces;
 
 namespace DisplayConfigurator.Api.Controllers;
@@ -14,13 +15,16 @@ namespace DisplayConfigurator.Api.Controllers;
 public class ConfigurationsController : ControllerBase
 {
     private readonly IConfigurationService _configurationService;
+    private readonly ICampaignCalculationService _campaigns;
     private readonly ILogger<ConfigurationsController> _logger;
 
     public ConfigurationsController(
         IConfigurationService configurationService,
+        ICampaignCalculationService campaigns,
         ILogger<ConfigurationsController> logger)
     {
         _configurationService = configurationService;
+        _campaigns = campaigns;
         _logger = logger;
     }
 
@@ -189,8 +193,22 @@ public class ConfigurationsController : ControllerBase
             if (reportKind == PdfReportKind.Admin)
                 ApplyAdminDefaults(dto);
 
+            var extras = dto.ToExtras();
+            if (dto.CampaignId is > 0)
+            {
+                var preview = await _configurationService.PreviewAsync(dto);
+                var eval = await _campaigns.EvaluateAsync(new CampaignEvaluateRequestDto
+                {
+                    HardwareSubtotal = preview.HardwareSubtotal,
+                    LaborCost = preview.LaborCost,
+                    CampaignId = dto.CampaignId,
+                    RewardOptionId = dto.RewardOptionId,
+                }, requireReward: true);
+                extras.Campaign = CampaignPdf.FromEvaluate(eval);
+            }
+
             var pdfBytes = await _configurationService.GenerateSpecSheetPdfFromDtoAsync(
-                dto, dto.ToExtras(), reportKind);
+                dto, extras, reportKind);
 
             if (pdfBytes == null || pdfBytes.Length == 0)
             {
@@ -201,6 +219,13 @@ public class ConfigurationsController : ControllerBase
 
             var fileName = reportKind == PdfReportKind.Admin ? "Ic_Rapor.pdf" : "Musteri_Rapor.pdf";
             return File(pdfBytes, "application/pdf", fileName);
+        }
+        catch (CampaignException ex)
+        {
+            return Problem(
+                title: "Kampanya uygulanamadı",
+                detail: ex.Message,
+                statusCode: StatusCodes.Status400BadRequest);
         }
         catch (ArgumentException ex)
         {

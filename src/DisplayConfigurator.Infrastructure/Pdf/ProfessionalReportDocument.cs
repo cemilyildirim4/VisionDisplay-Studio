@@ -787,6 +787,7 @@ public class ProfessionalReportDocument : IDocument
             }
             else
             {
+                column.Item().Element(ComposeCampaign);
                 column.Item().Element(ComposeClientTotalPrice);
             }
 
@@ -906,6 +907,37 @@ public class ProfessionalReportDocument : IDocument
             });
         });
     }
+    private decimal SalesTotal() =>
+        CampaignPdf.SalesTotal(_config.HardwareSubtotal, _config.LaborCost, _extras.Campaign);
+
+    private void ComposeCampaign(IContainer container)
+    {
+        var reward = _extras.Campaign;
+        if (reward is null) return;
+
+        var lines = _isAdmin ? CampaignPdf.AdminLines(reward) : CampaignPdf.ClientLines(reward);
+        container.ShowEntire().PaddingTop(12).Column(column =>
+        {
+            column.Item().Text("Kampanya").FontSize(12).Bold().FontColor(BrandBlue);
+            column.Item().PaddingTop(5).Table(table =>
+            {
+                table.ColumnsDefinition(c =>
+                {
+                    c.RelativeColumn(2);
+                    c.RelativeColumn(3);
+                });
+                bool alt = true;
+                foreach (var (label, value) in lines)
+                    AddRow(table, label, value, ref alt);
+            });
+            if (CampaignPdf.IsGift(reward))
+            {
+                column.Item().PaddingTop(4).Text("Hediye ürün satış toplamına eklenmez.")
+                    .FontSize(7.5f).Italic().FontColor(Colors.Grey.Medium);
+            }
+        });
+    }
+
     private void ComposeClientTotalPrice(IContainer container)
     {
         container.PaddingTop(14).Border(1.5f).BorderColor(BrandBlue)
@@ -919,7 +951,7 @@ public class ProfessionalReportDocument : IDocument
                         .FontSize(7.5f).FontColor(Colors.Grey.Medium);
                 });
                 row.AutoItem().AlignRight().AlignMiddle()
-                    .Text($"${_config.TotalPrice:N2}")
+                    .Text($"${SalesTotal():N2}")
                     .FontSize(20).Bold().FontColor(BrandBlue);
             });
     }
@@ -987,13 +1019,14 @@ public class ProfessionalReportDocument : IDocument
                 AddRow(table, "İşçilik hesabı", $"{areaM2:F2} m² x ${_config.LaborCostMultiplier:N2}", ref alt);
                 AddRow(table, "İşçilik tutarı", $"${_config.LaborCost:N2}", ref alt);
                 AddRow(table, "Donanım ara toplamı", $"${_config.HardwareSubtotal:N2}", ref alt);
-                AddRow(table, "Nihai satış fiyatı", $"${_config.TotalPrice:N2}", ref alt);
+                AddRow(table, "Nihai satış fiyatı", $"${SalesTotal():N2}", ref alt);
             });
+            block.Item().Element(ComposeCampaign);
 
             block.Item().PaddingTop(8).AlignRight().Border(1).BorderColor(Color.FromHex("#e2e8f0")).Background(Color.FromHex("#f5f7fb")).Padding(8).Column(c =>
             {
                 c.Item().Text("Nihai toplam satış fiyatı").FontSize(8).FontColor(Colors.Grey.Darken1);
-                c.Item().Text($"${_config.TotalPrice:N2}").FontSize(16).Bold().FontColor(BrandBlue);
+                c.Item().Text($"${SalesTotal():N2}").FontSize(16).Bold().FontColor(BrandBlue);
             });
             });
 
