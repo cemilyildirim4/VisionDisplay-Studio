@@ -100,6 +100,33 @@ public class CampaignCalculatorTests
     }
 
     [Fact]
+    public void SelectNextHigherTier_ReturnsNearestUnreachedBase()
+    {
+        var tiers = new[]
+        {
+            Tier(1, "20k", 20000m, 1),
+            Tier(2, "50k", 50000m, 2),
+            Tier(3, "65k", 65000m, 3),
+        };
+        var next = CampaignCalculator.SelectNextHigherTier(tiers, 44000m, "USD", null);
+        Assert.NotNull(next);
+        Assert.Equal(2, next!.Id);
+        Assert.Equal(6000m, CampaignCalculator.RemainingToTier(44000m, 50000m));
+        Assert.Null(CampaignCalculator.SelectNextHigherTier(tiers, 65000m, "USD", null));
+    }
+
+    [Fact]
+    public void BuildUpsellMessage_HidesAtTopTier_AndUsesCurrentBase()
+    {
+        var next = Tier(2, "55 inç", 50000m, 2);
+        var msg = CampaignCalculator.BuildUpsellMessage(true, 20000m, next, 6000m, "55 inç ekran");
+        Assert.Equal(
+            "Şu an $20.000 kampanyasına hak kazandınız! Teklifinize $6.000 daha eklerseniz 55 inç ekran HEDİYE fırsatını yakalayabilirsiniz.",
+            msg);
+        Assert.Null(CampaignCalculator.BuildUpsellMessage(true, 65000m, null, 0m, "65 inç"));
+    }
+
+    [Fact]
     public void TryCampaign_ConvertsBasePriceWithUsdTryRate()
     {
         var tiers = new[] { Tier(1, "TRY eşik", 40000m, 1) };

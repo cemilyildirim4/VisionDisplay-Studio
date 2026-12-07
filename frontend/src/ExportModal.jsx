@@ -18,6 +18,8 @@ import {
   validateContactValue,
 } from './contactFormValidation.js'
 import { istanbulSimdi, turkiyeTarihSaat } from './turkiyeSaati.js'
+import CampaignQuoteCard from './CampaignQuoteCard.jsx'
+import { ACCEPTED_LOCKED_CODE, campaignQuotePayload } from './campaignQuote.js'
 
 function snapshotWebglCanvases(root) {
   const snaps = []
@@ -340,7 +342,21 @@ async function resolveMiniPcFields(hasMiniPc) {
   }
 }
 
-export default function ExportModal({ open, onClose, summary, onMiniPc }) {
+export default function ExportModal({
+  open,
+  onClose,
+  summary,
+  onMiniPc,
+  campaignPreview = null,
+  campaignRewardId = null,
+  onCampaignReward,
+  campaignLoading = false,
+  campaignLocked = false,
+  sourceQuoteId = null,
+  sourceQuoteStatus = null,
+  confirmAcceptedRevision = false,
+  onConfirmAcceptedRevision,
+}) {
   const { t } = useLang()
   const { isAuthenticated, isAdmin, session, displayName, email: accountEmail } = useSession()
   /*
@@ -666,6 +682,12 @@ export default function ExportModal({ open, onClose, summary, onMiniPc }) {
         miniPcId: miniPc.miniPcId,
         cabinId: model.id,
         previewImageBase64,
+        ...campaignQuotePayload(campaignPreview, campaignRewardId, {
+          sourceQuoteId,
+          sourceStatus: sourceQuoteStatus,
+          isAdmin,
+          confirmAccepted: confirmAcceptedRevision,
+        }),
       }
       const sendQuote = (body) =>
         apiFetch(`${API_URL}/api/quotes`, {
@@ -687,6 +709,10 @@ export default function ExportModal({ open, onClose, summary, onMiniPc }) {
               address: null,
               message: null,
             })
+            return
+          }
+          if (quoteRes.status === 409 && err.code === ACCEPTED_LOCKED_CODE) {
+            setUyari(err.message || t('cq.acceptedLock'))
             return
           }
           console.error('Teklif kaydı gönderilemedi (PDF yine de indirildi):', err.message || quoteRes.status)
@@ -767,6 +793,22 @@ export default function ExportModal({ open, onClose, summary, onMiniPc }) {
           Kullanıcı kimin adına rapor aldığını görsün diye özet satır olarak
           gösteriliyor, düzenlenmiyor.
         */}
+        {(campaignPreview || campaignLocked) && (
+          <div className="mb-4">
+            <CampaignQuoteCard
+              compact
+              preview={campaignPreview}
+              rewardOptionId={campaignRewardId}
+              onSelectReward={onCampaignReward}
+              loading={campaignLoading}
+              locked={campaignLocked}
+              isAdmin={isAdmin}
+              confirmAccepted={confirmAcceptedRevision}
+              onConfirmAccepted={onConfirmAcceptedRevision}
+            />
+          </div>
+        )}
+
         {(customer || phone || email) && (
           <div className="mb-4 rounded-xl border border-neutral-200 dark:border-[#2c333f] px-3.5 py-2.5">
             <div className="text-[11.5px] font-medium uppercase tracking-[0.06em] text-neutral-400 dark:text-neutral-500">

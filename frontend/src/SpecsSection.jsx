@@ -26,6 +26,7 @@ import { DASH, fmt, computeSpecs } from './specsData.js'
 import { patchCableCount } from './hardwareRules.js'
 import { birimBasligi, birimSozcugu } from './productType.js'
 import { kioskModeli } from './kioskModelleri.js'
+import CampaignQuoteCard from './CampaignQuoteCard.jsx'
 
 /* ------------------------------------------------------------- yapı taşları */
 
@@ -140,7 +141,27 @@ function Izgara({ children }) {
 /* ------------------------------------------------------------------ içerik */
 
 /** Pop-up içeriği (Teknik Özellikler + Bileşenler tek ızgarada). */
-function SpecsBody({ model, cols = 1, rows = 1, sboxRedundancy = 'no', screenType = 'flat', isVideoWall = false, hasMiniPc = false, preview = null, matchError = null, ekranlar = [], toplam = null, kioskKod = null }) {
+function SpecsBody({
+  model,
+  cols = 1,
+  rows = 1,
+  sboxRedundancy = 'no',
+  screenType = 'flat',
+  isVideoWall = false,
+  hasMiniPc = false,
+  preview = null,
+  matchError = null,
+  ekranlar = [],
+  toplam = null,
+  kioskKod = null,
+  campaignPreview = null,
+  campaignRewardId = null,
+  onCampaignReward,
+  campaignLoading = false,
+  campaignLocked = false,
+  confirmAcceptedRevision = false,
+  onConfirmAcceptedRevision,
+}) {
   const { t } = useLang()
   const { isAdmin } = useSession()
   const has = !!model
@@ -315,6 +336,21 @@ function SpecsBody({ model, cols = 1, rows = 1, sboxRedundancy = 'no', screenTyp
   if (isVideoWall) {
     const depthM = has ? (model.depthMm || 0) / 1000 : 0
     return (
+      <>
+      {(campaignPreview || campaignLocked) && (
+        <div className="mb-4">
+          <CampaignQuoteCard
+            preview={campaignPreview}
+            rewardOptionId={campaignRewardId}
+            onSelectReward={onCampaignReward}
+            loading={campaignLoading}
+            locked={campaignLocked}
+            isAdmin={isAdmin}
+            confirmAccepted={confirmAcceptedRevision}
+            onConfirmAccepted={onConfirmAcceptedRevision}
+          />
+        </div>
+      )}
       <Izgara>
         {ekranDokumu}
         {secenekler}
@@ -339,6 +375,7 @@ function SpecsBody({ model, cols = 1, rows = 1, sboxRedundancy = 'no', screenTyp
         </Kart>
         )}
       </Izgara>
+      </>
     )
   }
 
@@ -351,6 +388,21 @@ function SpecsBody({ model, cols = 1, rows = 1, sboxRedundancy = 'no', screenTyp
             {t('sp.hwMatchError')}
           </div>
           <p className="m-0 mt-1 text-[13px] leading-relaxed text-amber-700 dark:text-amber-300">{matchError}</p>
+        </div>
+      )}
+
+      {(campaignPreview || campaignLocked) && (
+        <div className="mb-4">
+          <CampaignQuoteCard
+            preview={campaignPreview}
+            rewardOptionId={campaignRewardId}
+            onSelectReward={onCampaignReward}
+            loading={campaignLoading}
+            locked={campaignLocked}
+            isAdmin={isAdmin}
+            confirmAccepted={confirmAcceptedRevision}
+            onConfirmAccepted={onConfirmAcceptedRevision}
+          />
         </div>
       )}
 

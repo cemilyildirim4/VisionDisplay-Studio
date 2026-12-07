@@ -37,7 +37,8 @@ public sealed class CampaignProductLookup : ICampaignProductLookup
                 cabin.Id,
                 string.IsNullOrWhiteSpace(cabin.Name) ? cabin.ModelCode : cabin.Name,
                 cabin.Price,
-                IsActive: true);
+                IsActive: true,
+                cabin.ImageUrl);
 
     private static CampaignProductRef? MapHw(string kind, HardwareComponent? item) =>
         item is null

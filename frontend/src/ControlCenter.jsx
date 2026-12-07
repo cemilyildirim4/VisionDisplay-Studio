@@ -76,6 +76,9 @@ function teklifTaslagi(q) {
 function teklifiDuzenle(q) {
   const taslak = teklifTaslagi(q)
   if (!taslakDolu(taslak)) return
+  taslak.sourceQuoteId = q.id
+  taslak.sourceQuoteStatus = q.status
+  taslak.sourceQuoteRevision = q.revision
   duzenlemeyeGonder(taslak)
   goToConfigurator()
 }
@@ -171,6 +174,7 @@ export default function ControlCenter() {
   const [teklifYukleniyor, setTeklifYukleniyor] = useState(false)
   const [teklifHata, setTeklifHata] = useState(null)
   const [acikTeklif, setAcikTeklif] = useState(null)
+  const [kampanyaSnap, setKampanyaSnap] = useState({})
 
   useEffect(() => {
     const onHash = () => setTab(parseTabFromHash())
@@ -270,6 +274,26 @@ export default function ControlCenter() {
   useEffect(() => {
     if (tab === 'quotes') teklifleriYukle()
   }, [tab, teklifleriYukle])
+
+  useEffect(() => {
+    if (!acikTeklif || kampanyaSnap[acikTeklif] !== undefined) return
+    let iptal = false
+    apiFetch(`${API_URL}/api/quotes/${acikTeklif}/campaign`, { auth: true })
+      .then(async (res) => {
+        if (iptal) return
+        if (res.status === 204) {
+          setKampanyaSnap((s) => ({ ...s, [acikTeklif]: null }))
+          return
+        }
+        if (!res.ok) return
+        const data = await res.json().catch(() => null)
+        setKampanyaSnap((s) => ({ ...s, [acikTeklif]: data }))
+      })
+      .catch(() => {})
+    return () => {
+      iptal = true
+    }
+  }, [acikTeklif, kampanyaSnap])
 
   const goTab = (next) => {
     setTab(next)
@@ -494,6 +518,7 @@ export default function ControlCenter() {
                         </div>
                         <div className="text-[12px] text-neutral-500 dark:text-neutral-400">
                           {tarihMetni(q.createdAt)} · {q.status}
+                          {q.revision > 1 ? ` · ${t('cc.quotes.revision')} ${q.revision}` : ''}
                         </div>
                       </div>
                       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full md:w-auto">
@@ -541,6 +566,13 @@ export default function ControlCenter() {
                           [t('cc.quotes.f.screens'), q.screensSummary],
                           [t('cc.quotes.f.customer'), q.customerName],
                           [t('cc.quotes.f.note'), q.adminNote],
+                          [t('cc.quotes.revision'), q.revision],
+                          [t('cc.quotes.f.campaign'), kampanyaSnap[q.id]?.campaignName
+                            ? `${kampanyaSnap[q.id].campaignName} · ${kampanyaSnap[q.id].tierName}`
+                            : kampanyaSnap[q.id] === null
+                              ? '—'
+                              : null],
+                          [t('cc.quotes.f.campaignReward'), kampanyaSnap[q.id]?.productName],
                         ]
                           .filter(([, v]) => v !== null && v !== undefined && v !== '')
                           .map(([etiket, deger]) => (

@@ -9,6 +9,7 @@ import ExportModal from './ExportModal.jsx'
 import WallPreview from './WallPreview.jsx'
 import SpecsSection from './SpecsSection.jsx'
 import { useConfigurationPreview } from './useConfigurationPreview.js'
+import { useCampaignQuote } from './useCampaignQuote.js'
 import { computeSpecs, fmt } from './specsData.js'
 import ContactModal from './ContactModal.jsx'
 import PrivacyModal from './PrivacyModal.jsx'
@@ -584,8 +585,13 @@ function yerlesimSecenekleri(m, genislikM, yukseklikM) {
 function App({ theme, onToggleTheme: temaDegistir }) {
   const { t, lang, setLang } = useLang()
   /* Davet kodu doğrulanınca misafir jetonu buraya yazılıyor. */
-  const { setSessionData } = useSession()
+  const { setSessionData, isAuthenticated, isAdmin } = useSession()
   const [width, setWidth] = useState(0)
+  const [sourceQuoteId, setSourceQuoteId] = useState(null)
+  const [sourceQuoteStatus, setSourceQuoteStatus] = useState(null)
+  const [sourceQuoteRevision, setSourceQuoteRevision] = useState(null)
+  const [confirmAcceptedRevision, setConfirmAcceptedRevision] = useState(false)
+  const kampanyaTaslakRef = useRef(null)
   const [height, setHeight] = useState(0)
 
   // Kabin/model listesi React Query üzerinden cache'lenir (bkz. hooks/useCabinets.js);
@@ -2023,6 +2029,14 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     setContent(t.content ?? 'led')
     // Yüklenen görsel/video geri gelemez (blob adresi ölmüştür) — söyle.
     if (t.icerikDustu) setTaslakUyari('Yüklediğiniz görsel/video geri yüklenemedi; içerik LED yüzeye alındı.')
+    setSourceQuoteId(t.sourceQuoteId ?? null)
+    setSourceQuoteStatus(t.sourceQuoteStatus ?? null)
+    setSourceQuoteRevision(t.sourceQuoteRevision ?? null)
+    setConfirmAcceptedRevision(false)
+    kampanyaTaslakRef.current = {
+      rewardOptionId: t.rewardOptionId ?? null,
+      previousTierId: t.previousTierId ?? null,
+    }
     /*
      * TASARIM KURULDU, SIRA FOTOĞRAFTA.
      *
@@ -3175,6 +3189,21 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     hasMiniPc,
     enabled: !!selectedModel?.id,
   })
+  const campaignQuote = useCampaignQuote({
+    hardwareSubtotal: hwPreview?.hardwareSubtotal,
+    laborCost: hwPreview?.laborCost,
+    enabled: !!selectedModel?.id && hwPreview != null,
+    isAuthenticated,
+    sourceStatus: sourceQuoteStatus,
+    isAdmin,
+    confirmAccepted: confirmAcceptedRevision,
+  })
+  useEffect(() => {
+    const k = kampanyaTaslakRef.current
+    if (!k) return
+    kampanyaTaslakRef.current = null
+    campaignQuote.hydrate(k)
+  }, [campaignQuote.hydrate])
 
   const cwM = (previewModel?.widthMm || 500) / 1000
   const chM = (previewModel?.heightMm || 500) / 1000
@@ -16904,6 +16933,13 @@ function App({ theme, onToggleTheme: temaDegistir }) {
         toplam={tasarimToplami}
         preview={hwPreview}
         matchError={hwMatchError}
+        campaignPreview={campaignQuote.preview}
+        campaignRewardId={campaignQuote.rewardOptionId}
+        onCampaignReward={campaignQuote.selectReward}
+        campaignLoading={campaignQuote.loading}
+        campaignLocked={campaignQuote.locked}
+        confirmAcceptedRevision={confirmAcceptedRevision}
+        onConfirmAcceptedRevision={setConfirmAcceptedRevision}
       />
 
       <ModelSelectModal
@@ -17003,6 +17039,15 @@ function App({ theme, onToggleTheme: temaDegistir }) {
         onClose={() => setExportOpen(false)}
         /* Mini PC kararı PDF penceresinde; cevap buraya dönüyor. */
         onMiniPc={setHasMiniPc}
+        campaignPreview={campaignQuote.preview}
+        campaignRewardId={campaignQuote.rewardOptionId}
+        onCampaignReward={campaignQuote.selectReward}
+        campaignLoading={campaignQuote.loading}
+        campaignLocked={campaignQuote.locked}
+        sourceQuoteId={sourceQuoteId}
+        sourceQuoteStatus={sourceQuoteStatus}
+        confirmAcceptedRevision={confirmAcceptedRevision}
+        onConfirmAcceptedRevision={setConfirmAcceptedRevision}
         summary={{
           modelCode: selectedModel?.modelCode,
           // Rapordaki teknik özet (ağırlık, güç, ısı) modelin kendi
@@ -17042,6 +17087,10 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             ekranlar: sabitEkranlar, content,
             /* Birleşim ve kimlikler olmadan teklif düzenlenirken düzen dağılıyor. */
             lSolCols, lYon, aktifEkranId, aktifSira, grup, icerikGruplari,
+            sourceQuoteId, sourceQuoteStatus, sourceQuoteRevision,
+            campaignId: campaignQuote.preview?.campaign?.id ?? null,
+            rewardOptionId: campaignQuote.rewardOptionId,
+            previousTierId: campaignQuote.preview?.tier?.id ?? null,
           }),
         }}
       />

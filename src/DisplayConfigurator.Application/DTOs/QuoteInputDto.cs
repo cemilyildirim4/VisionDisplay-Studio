@@ -78,6 +78,12 @@ public class QuoteInputDto
     /// <summary>Seçilen kademe ödül alternatifi.</summary>
     public int? RewardOptionId { get; set; }
 
+    /// <summary>Düzenlenen önceki teklif. Yeni satır bu kaydın revizyonudur.</summary>
+    public int? SourceQuoteId { get; set; }
+
+    /// <summary>Kabul edilmiş tekliften kampanyalı revizyon için yönetici onayı.</summary>
+    public bool ConfirmAcceptedRevision { get; set; }
+
     /// <summary>Tuval görüntüsü. Listeye yazılmaz; teklif kaydında saklanır.</summary>
     public string? PreviewImageBase64 { get; set; }
 }

@@ -205,6 +205,13 @@ public class InMemoryCampaignRepository : ICampaignRepository
     private int _usageSeq = 1;
     private int _snapshotSeq = 1;
 
+    public void Clear()
+    {
+        _campaigns.Clear();
+        _usages.Clear();
+        _snapshots.Clear();
+    }
+
     public void Seed(Campaign campaign)
     {
         if (campaign.Id <= 0) campaign.Id = _campaignSeq++;

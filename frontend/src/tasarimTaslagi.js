@@ -130,6 +130,12 @@ export function taslakOlustur(durum) {
     content: yuklenen ? 'led' : (durum.content ?? 'led'),
     // Kendi dosyası olan içerik geri yüklenemiyor; kullanıcıya bunu söyleyelim
     icerikDustu: yuklenen,
+    sourceQuoteId: durum.sourceQuoteId ?? null,
+    sourceQuoteStatus: durum.sourceQuoteStatus ?? null,
+    sourceQuoteRevision: durum.sourceQuoteRevision ?? null,
+    campaignId: durum.campaignId ?? null,
+    rewardOptionId: durum.rewardOptionId ?? null,
+    previousTierId: durum.previousTierId ?? null,
   }
 }
 

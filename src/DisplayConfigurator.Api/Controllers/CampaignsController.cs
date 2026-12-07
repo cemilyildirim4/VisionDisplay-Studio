@@ -134,13 +134,14 @@ public class CampaignsController : ControllerBase
 
     [EnableRateLimiting("write")]
     [HttpPost("evaluate")]
+    [HttpPost("quote-preview")]
     public async Task<IActionResult> Evaluate([FromBody] CampaignEvaluateRequestDto input)
     {
         if (!ModelState.IsValid)
             return ValidationProblemFactory.Create(ControllerContext);
         try
         {
-            return Ok(await _calculator.EvaluateAsync(input, requireReward: false));
+            return Ok(await _calculator.PreviewForQuoteAsync(input));
         }
         catch (CampaignException ex)
         {

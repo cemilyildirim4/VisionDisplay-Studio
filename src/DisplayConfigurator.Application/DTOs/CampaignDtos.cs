@@ -65,6 +65,26 @@ public class CampaignEvaluateRequestDto
 
     public int? CampaignId { get; set; }
     public int? RewardOptionId { get; set; }
+
+    /// <summary>Önceki kademe. Yükselme/düşüş uyarısı için.</summary>
+    public int? PreviousTierId { get; set; }
+}
+
+public class CampaignRewardChoiceDto
+{
+    public int Id { get; set; }
+    public string ProductKind { get; set; } = string.Empty;
+    public int ProductId { get; set; }
+    public string ProductName { get; set; } = string.Empty;
+    public string? ProductImageUrl { get; set; }
+    public decimal ListPrice { get; set; }
+    public string RewardType { get; set; } = string.Empty;
+    public string? DiscountType { get; set; }
+    public decimal? DiscountValue { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public decimal GiftValue { get; set; }
+    public decimal CustomerAmount { get; set; }
+    public bool IsActive { get; set; } = true;
 }
 
 public class CampaignEvaluateResultDto
@@ -77,11 +97,24 @@ public class CampaignEvaluateResultDto
     public CampaignTier? Tier { get; set; }
     public CampaignRewardOption? SelectedReward { get; set; }
     public string? ProductName { get; set; }
+    public string? ProductImageUrl { get; set; }
     public decimal? ListPrice { get; set; }
+    public string? RewardType { get; set; }
+    public string? DiscountType { get; set; }
+    public decimal? DiscountRate { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal GiftValue { get; set; }
     public decimal CustomerAmount { get; set; }
+    public bool AutoSelected { get; set; }
+    public bool NeedsRewardSelection { get; set; }
+    public string? ChangeKind { get; set; }
+    public string? ChangeMessage { get; set; }
+    public CampaignTier? NextTier { get; set; }
+    public decimal? AmountToNextTier { get; set; }
+    public string? NextRewardLabel { get; set; }
+    public string? UpsellMessage { get; set; }
     public IReadOnlyList<CampaignRewardOption> EligibleRewards { get; set; } = [];
+    public IReadOnlyList<CampaignRewardChoiceDto> RewardChoices { get; set; } = [];
 }
 
 public class CampaignVersionDto

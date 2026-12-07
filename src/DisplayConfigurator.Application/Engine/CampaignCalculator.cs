@@ -1,3 +1,4 @@
+using System.Globalization;
 using DisplayConfigurator.Domain.Entities;
 
 namespace DisplayConfigurator.Application.Engine;
@@ -68,6 +69,62 @@ public static class CampaignCalculator
         }
 
         return best;
+    }
+
+    /// <summary>Net ara toplamın henüz ulaşmadığı en yakın üst kademe.</summary>
+    public static CampaignTier? SelectNextHigherTier(
+        IEnumerable<CampaignTier> tiers,
+        decimal netSubtotalUsd,
+        string campaignCurrency,
+        decimal? usdTryRate)
+    {
+        CampaignTier? next = null;
+        decimal nextBaseUsd = decimal.MaxValue;
+        foreach (var tier in tiers)
+        {
+            var baseUsd = ToUsd(tier.BasePrice, campaignCurrency, usdTryRate);
+            if (netSubtotalUsd >= baseUsd) continue;
+            if (next is null
+                || baseUsd < nextBaseUsd
+                || (baseUsd == nextBaseUsd && tier.SortOrder < next.SortOrder))
+            {
+                next = tier;
+                nextBaseUsd = baseUsd;
+            }
+        }
+
+        return next;
+    }
+
+    public static decimal RemainingToTier(decimal netSubtotalUsd, decimal nextBaseUsd) =>
+        RoundMoney(Math.Max(0m, nextBaseUsd - netSubtotalUsd));
+
+    public static string FormatUsdMoney(decimal amount)
+    {
+        var rounded = RoundMoney(amount);
+        return "$" + rounded.ToString("N0", CultureInfo.GetCultureInfo("tr-TR"));
+    }
+
+    public static string? BuildUpsellMessage(
+        bool qualified,
+        decimal? currentTierBaseUsd,
+        CampaignTier? nextTier,
+        decimal remainingUsd,
+        string? nextRewardLabel)
+    {
+        if (nextTier is null) return null;
+        var remain = FormatUsdMoney(remainingUsd);
+        var nextLabel = string.IsNullOrWhiteSpace(nextRewardLabel)
+            ? nextTier.Name
+            : nextRewardLabel.Contains("HEDİYE", StringComparison.OrdinalIgnoreCase)
+                ? nextRewardLabel
+                : $"{nextRewardLabel} HEDİYE";
+        if (qualified && currentTierBaseUsd is decimal currentBase)
+        {
+            return $"Şu an {FormatUsdMoney(currentBase)} kampanyasına hak kazandınız! Teklifinize {remain} daha eklerseniz {nextLabel} fırsatını yakalayabilirsiniz.";
+        }
+
+        return $"Teklifinize {remain} daha eklerseniz {nextLabel} fırsatını yakalayabilirsiniz.";
     }
 
     public static CampaignReward ComputeReward(

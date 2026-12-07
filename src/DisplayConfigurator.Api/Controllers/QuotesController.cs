@@ -62,6 +62,25 @@ public class QuotesController : ControllerBase
         return Ok(quotes);
     }
 
+    /// <summary>Teklif satırına kilitlenmiş kampanya snapshot'ı. Katalog değişse de aynı kalır.</summary>
+    [Authorize]
+    [HttpGet("{id:int}/campaign")]
+    public async Task<IActionResult> GetCampaignSnapshot(int id)
+    {
+        var quote = await _quoteRepository.GetByIdAsync(id);
+        if (quote == null)
+            return NotFound(new { message = "Teklif bulunamadı." });
+
+        var userId = GetUserId();
+        if (!IsAdmin() && (userId == null || quote.UserId != userId))
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bu teklife erişim yetkiniz yok." });
+
+        var snapshot = await _campaigns.GetSnapshotAsync(id, quote.Revision);
+        if (snapshot is null)
+            return NoContent();
+        return Ok(MapSnapshot(snapshot));
+    }
+
     /// <summary>Teklif sahibi (veya admin) müşteri PDF'ini yeniden indirir.</summary>
     [Authorize]
     [HttpGet("{id:int}/pdf")]
@@ -153,6 +172,30 @@ public class QuotesController : ControllerBase
             });
         }
 
+        Quote? source = null;
+        if (input.SourceQuoteId is > 0)
+        {
+            source = await _quoteRepository.GetByIdAsync(input.SourceQuoteId.Value);
+            if (source is null)
+                return NotFound(new { message = "Kaynak teklif bulunamadı." });
+            var userId = GetUserId();
+            if (!IsAdmin() && (userId == null || source.UserId != userId))
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bu teklife erişim yetkiniz yok." });
+        }
+
+        if (input.CampaignId is > 0)
+        {
+            var locked = QuoteCampaignGuard.BlockCampaignApply(source, IsAdmin(), input.ConfirmAcceptedRevision);
+            if (locked is not null)
+            {
+                return Conflict(new
+                {
+                    code = QuoteCampaignGuard.AcceptedLockedCode,
+                    message = locked,
+                });
+            }
+        }
+
         var quote = new Quote
         {
             CustomerName = FirstNonEmpty(input.Customer?.Name, input.CustomerName),
@@ -174,7 +217,7 @@ public class QuotesController : ControllerBase
             MiniPcId = input.MiniPcId,
             CabinId = input.CabinId is > 0 ? input.CabinId : null,
             Status = "Beklemede",
-            Revision = 1,
+            Revision = QuoteCampaignGuard.NextRevision(source),
             UserId = GetUserId(),
         };
 
@@ -323,4 +366,31 @@ public class QuotesController : ControllerBase
         var key = raw.Trim().ToLowerInvariant();
         return key.Length <= 200 ? key : key[..200];
     }
+
+    private static CampaignSnapshotDto MapSnapshot(QuoteCampaignSnapshot s) => new()
+    {
+        QuoteId = s.QuoteId,
+        Revision = s.Revision,
+        CampaignId = s.CampaignId,
+        CampaignName = s.CampaignName,
+        CampaignVersion = s.CampaignVersion,
+        TierId = s.TierId,
+        TierName = s.TierName,
+        BasePrice = s.BasePrice,
+        RewardOptionId = s.RewardOptionId,
+        ProductKind = s.ProductKind,
+        ProductId = s.ProductId,
+        ProductName = s.ProductName,
+        ListPrice = s.ListPrice,
+        RewardType = s.RewardType,
+        DiscountType = s.DiscountType,
+        DiscountRate = s.DiscountRate,
+        DiscountAmount = s.DiscountAmount,
+        GiftValue = s.GiftValue,
+        CustomerAmount = s.CustomerAmount,
+        AppliedAt = s.AppliedAt,
+        Currency = s.Currency,
+        FxRate = s.FxRate,
+        NetSubtotal = s.NetSubtotal,
+    };
 }

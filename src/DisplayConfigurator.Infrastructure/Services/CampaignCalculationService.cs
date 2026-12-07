@@ -32,78 +32,49 @@ public sealed class CampaignCalculationService : ICampaignCalculationService
 
         var campaign = await _campaigns.GetByIdAsync(request.CampaignId.Value)
             ?? throw new CampaignException("Kampanya bulunamadı.");
-        var now = DateTime.UtcNow;
-        if (!CampaignCalculator.IsLive(campaign, now))
+        if (!CampaignCalculator.IsLive(campaign, DateTime.UtcNow))
             throw new CampaignException("Kampanya aktif değil veya tarih aralığı dışında.");
 
-        decimal? rate = null;
-        if (CampaignCalculator.NormalizeCurrency(campaign.Currency) == CampaignCalculator.Try)
+        var rate = await ResolveRateAsync(campaign, cancellationToken);
+        return await BuildResultAsync(request, campaign, net, rate, requireReward, softReward: !requireReward);
+    }
+
+    public async Task<CampaignEvaluateResultDto> PreviewForQuoteAsync(
+        CampaignEvaluateRequestDto request,
+        CancellationToken cancellationToken = default)
+    {
+        var net = CampaignCalculator.NetSubtotal(request.HardwareSubtotal, request.LaborCost);
+        var campaign = await ResolvePreviewCampaignAsync(request, net, cancellationToken);
+        if (campaign is null)
         {
-            rate = await (_fx?.TryGetAsync(cancellationToken) ?? Task.FromResult<decimal?>(null));
-            if (rate is not > 0)
-                throw new CampaignException("TRY kampanyası için USD/TRY kuru alınamadı.");
+            return new CampaignEvaluateResultDto
+            {
+                NetSubtotal = net,
+                Currency = CampaignCalculator.Usd,
+                Qualified = false,
+            };
         }
 
-        var netUsd = CampaignCalculator.ToUsd(net, CampaignCalculator.Usd, rate);
-        var tier = CampaignCalculator.SelectHighestTier(campaign.Tiers, netUsd, campaign.Currency, rate);
-        if (tier is null)
+        var rate = await ResolveRateAsync(campaign, cancellationToken, optional: true);
+        if (CampaignCalculator.NormalizeCurrency(campaign.Currency) == CampaignCalculator.Try && rate is not > 0)
         {
             return new CampaignEvaluateResultDto
             {
                 NetSubtotal = net,
                 Currency = campaign.Currency,
-                FxRate = rate,
                 Qualified = false,
                 Campaign = PublicCampaign(campaign),
             };
         }
 
-        var eligible = tier.Rewards.Where(r => r.IsActive).ToList();
-        CampaignRewardOption? selected = null;
-        if (request.RewardOptionId is > 0)
-        {
-            selected = eligible.FirstOrDefault(r => r.Id == request.RewardOptionId.Value)
-                ?? throw new CampaignException("Seçilen ödül bu kademeye ait değil veya pasif.");
-        }
-        else if (requireReward)
-        {
-            throw new CampaignException("Bu kademe için bir ödül alternatifi seçin.");
-        }
-
-        decimal listPrice = 0;
-        string? productName = null;
-        decimal discount = 0, gift = 0, customer = 0;
-        if (selected is not null)
-        {
-            var product = await _products.FindAsync(selected.ProductKind, selected.ProductId)
-                ?? throw new CampaignException("Ödül ürünü katalogda bulunamadı.");
-            if (!product.IsActive)
-                throw new CampaignException("Ödül ürünü katalogda pasif.");
-            listPrice = CampaignCalculator.RoundMoney(product.ListPrice);
-            productName = product.Name;
-            var money = CampaignCalculator.ComputeReward(selected, listPrice);
-            discount = money.DiscountAmount;
-            gift = money.GiftValue;
-            customer = money.CustomerAmount;
-        }
-
-        return new CampaignEvaluateResultDto
-        {
-            NetSubtotal = net,
-            Currency = campaign.Currency,
-            FxRate = rate,
-            Qualified = true,
-            Campaign = PublicCampaign(campaign),
-            Tier = tier,
-            SelectedReward = selected,
-            ProductName = productName,
-            ListPrice = selected is null ? null : listPrice,
-            DiscountAmount = discount,
-            GiftValue = gift,
-            CustomerAmount = customer,
-            EligibleRewards = eligible,
-        };
+        return await BuildResultAsync(request, campaign, net, rate, requireReward: false, softReward: true);
     }
+
+    public Task<QuoteCampaignSnapshot?> GetSnapshotAsync(
+        int quoteId,
+        int revision,
+        CancellationToken cancellationToken = default) =>
+        _campaigns.GetSnapshotAsync(quoteId, revision);
 
     public async Task<QuoteCampaignSnapshot> ApplyToQuoteAsync(
         int quoteId,
@@ -162,6 +133,305 @@ public sealed class CampaignCalculationService : ICampaignCalculationService
             eval.Campaign.PerCustomerUsageLimit);
     }
 
+    private async Task<CampaignEvaluateResultDto> BuildResultAsync(
+        CampaignEvaluateRequestDto request,
+        Campaign campaign,
+        decimal net,
+        decimal? rate,
+        bool requireReward,
+        bool softReward)
+    {
+        var netUsd = CampaignCalculator.ToUsd(net, CampaignCalculator.Usd, rate);
+        var tier = CampaignCalculator.SelectHighestTier(campaign.Tiers, netUsd, campaign.Currency, rate);
+        var nextTier = CampaignCalculator.SelectNextHigherTier(campaign.Tiers, netUsd, campaign.Currency, rate);
+        var (changeKind, changeMessage) = DescribeTierChange(campaign, request.PreviousTierId, tier);
+
+        if (tier is null)
+        {
+            var emptyUpsell = await BuildUpsellAsync(false, null, nextTier, netUsd, campaign, rate);
+            return new CampaignEvaluateResultDto
+            {
+                NetSubtotal = net,
+                Currency = campaign.Currency,
+                FxRate = rate,
+                Qualified = false,
+                Campaign = PublicCampaign(campaign),
+                ChangeKind = changeKind,
+                ChangeMessage = changeMessage,
+                NextTier = PublicTier(nextTier),
+                AmountToNextTier = emptyUpsell.Amount,
+                NextRewardLabel = emptyUpsell.Label,
+                UpsellMessage = emptyUpsell.Message,
+            };
+        }
+
+        var eligible = tier.Rewards.Where(r => r.IsActive).ToList();
+        var selected = PickReward(request.RewardOptionId, eligible, requireReward, softReward, out var autoSelected, out var needsSelection);
+        var choices = await MapChoicesAsync(eligible);
+
+        decimal listPrice = 0;
+        string? productName = null;
+        string? productImage = null;
+        decimal discount = 0, gift = 0, customer = 0;
+        CampaignReward? money = null;
+        if (selected is not null)
+        {
+            var product = await _products.FindAsync(selected.ProductKind, selected.ProductId);
+            if (product is null || !product.IsActive)
+            {
+                if (!softReward)
+                    throw new CampaignException(product is null ? "Ödül ürünü katalogda bulunamadı." : "Ödül ürünü katalogda pasif.");
+                selected = null;
+                autoSelected = false;
+                needsSelection = eligible.Count > 0;
+            }
+            else
+            {
+                listPrice = CampaignCalculator.RoundMoney(product.ListPrice);
+                productName = product.Name;
+                productImage = product.ImageUrl;
+                money = CampaignCalculator.ComputeReward(selected, listPrice);
+                discount = money.Value.DiscountAmount;
+                gift = money.Value.GiftValue;
+                customer = money.Value.CustomerAmount;
+            }
+        }
+
+        if (selected is null && requireReward)
+            throw new CampaignException("Bu kademe için bir ödül alternatifi seçin.");
+
+        var upsell = await BuildUpsellAsync(true, tier, nextTier, netUsd, campaign, rate);
+        return new CampaignEvaluateResultDto
+        {
+            NetSubtotal = net,
+            Currency = campaign.Currency,
+            FxRate = rate,
+            Qualified = true,
+            Campaign = PublicCampaign(campaign),
+            Tier = tier,
+            SelectedReward = selected,
+            ProductName = productName,
+            ProductImageUrl = productImage,
+            ListPrice = selected is null ? null : listPrice,
+            RewardType = selected?.RewardType,
+            DiscountType = money?.DiscountType ?? selected?.DiscountType,
+            DiscountRate = money?.DiscountRate,
+            DiscountAmount = discount,
+            GiftValue = gift,
+            CustomerAmount = customer,
+            AutoSelected = autoSelected,
+            NeedsRewardSelection = needsSelection && selected is null,
+            ChangeKind = changeKind,
+            ChangeMessage = AppendSelectionHint(changeMessage, needsSelection && selected is null),
+            NextTier = PublicTier(nextTier),
+            AmountToNextTier = upsell.Amount,
+            NextRewardLabel = upsell.Label,
+            UpsellMessage = upsell.Message,
+            EligibleRewards = eligible,
+            RewardChoices = choices,
+        };
+    }
+
+    private static CampaignRewardOption? PickReward(
+        int? rewardOptionId,
+        List<CampaignRewardOption> eligible,
+        bool requireReward,
+        bool softReward,
+        out bool autoSelected,
+        out bool needsSelection)
+    {
+        autoSelected = false;
+        needsSelection = false;
+        CampaignRewardOption? selected = null;
+        if (rewardOptionId is > 0)
+        {
+            selected = eligible.FirstOrDefault(r => r.Id == rewardOptionId.Value);
+            if (selected is null && !softReward)
+                throw new CampaignException("Seçilen ödül bu kademeye ait değil veya pasif.");
+        }
+
+        if (selected is null && eligible.Count == 1)
+        {
+            selected = eligible[0];
+            autoSelected = rewardOptionId is not > 0 || rewardOptionId != selected.Id;
+        }
+        else if (selected is null)
+        {
+            needsSelection = eligible.Count > 1;
+            if (requireReward && !softReward)
+                throw new CampaignException("Bu kademe için bir ödül alternatifi seçin.");
+        }
+
+        return selected;
+    }
+
+    private async Task<IReadOnlyList<CampaignRewardChoiceDto>> MapChoicesAsync(IEnumerable<CampaignRewardOption> rewards)
+    {
+        var list = new List<CampaignRewardChoiceDto>();
+        foreach (var reward in rewards)
+        {
+            var product = await _products.FindAsync(reward.ProductKind, reward.ProductId);
+            var price = CampaignCalculator.RoundMoney(product?.ListPrice ?? 0m);
+            var money = product is null ? default(CampaignReward?) : CampaignCalculator.ComputeReward(reward, price);
+            list.Add(new CampaignRewardChoiceDto
+            {
+                Id = reward.Id,
+                ProductKind = reward.ProductKind,
+                ProductId = reward.ProductId,
+                ProductName = product?.Name ?? "",
+                ProductImageUrl = product?.ImageUrl,
+                ListPrice = price,
+                RewardType = reward.RewardType,
+                DiscountType = reward.DiscountType,
+                DiscountValue = reward.DiscountValue,
+                DiscountAmount = money?.DiscountAmount ?? 0m,
+                GiftValue = money?.GiftValue ?? 0m,
+                CustomerAmount = money?.CustomerAmount ?? 0m,
+                IsActive = reward.IsActive && (product?.IsActive ?? false),
+            });
+        }
+
+        return list;
+    }
+
+    private async Task<(decimal? Amount, string? Label, string? Message)> BuildUpsellAsync(
+        bool qualified,
+        CampaignTier? current,
+        CampaignTier? next,
+        decimal netUsd,
+        Campaign campaign,
+        decimal? rate)
+    {
+        if (next is null) return (null, null, null);
+        var nextBaseUsd = CampaignCalculator.ToUsd(next.BasePrice, campaign.Currency, rate);
+        var remaining = CampaignCalculator.RemainingToTier(netUsd, nextBaseUsd);
+        var label = await NextRewardLabelAsync(next);
+        decimal? currentBaseUsd = current is null
+            ? null
+            : CampaignCalculator.ToUsd(current.BasePrice, campaign.Currency, rate);
+        var message = CampaignCalculator.BuildUpsellMessage(qualified, currentBaseUsd, next, remaining, label);
+        return (remaining, label, message);
+    }
+
+    private async Task<string?> NextRewardLabelAsync(CampaignTier next)
+    {
+        var gift = next.Rewards.FirstOrDefault(r =>
+            r.IsActive && string.Equals(r.RewardType, CampaignRewardTypes.Gift, StringComparison.OrdinalIgnoreCase));
+        var option = gift ?? next.Rewards.FirstOrDefault(r => r.IsActive);
+        if (option is null) return next.Name;
+        var product = await _products.FindAsync(option.ProductKind, option.ProductId);
+        return string.IsNullOrWhiteSpace(product?.Name) ? next.Name : product.Name;
+    }
+
+    private static (string? Kind, string? Message) DescribeTierChange(
+        Campaign campaign,
+        int? previousTierId,
+        CampaignTier? current)
+    {
+        if (previousTierId is not > 0) return (null, null);
+        if (current is not null && current.Id == previousTierId.Value) return (null, null);
+
+        var previous = campaign.Tiers.FirstOrDefault(t => t.Id == previousTierId.Value);
+        if (current is null)
+        {
+            return ("downgrade",
+                "Teklif tutarı düştüğü için önceki kademe geçersiz. Kampanya yeniden hesaplandı.");
+        }
+
+        if (previous is null)
+            return ("upgrade", "Kampanya kademesi güncellendi.");
+
+        if (current.BasePrice > previous.BasePrice || current.SortOrder > previous.SortOrder)
+        {
+            return ("upgrade",
+                "Üst kademeye geçtiniz. Önceki hediye yeni kademenin ödülüyle değiştirildi.");
+        }
+
+        return ("downgrade",
+            $"Teklif tutarı düştüğü için {CampaignCalculator.FormatUsdMoney(previous.BasePrice)} kademesi geçersiz. {CampaignCalculator.FormatUsdMoney(current.BasePrice)} kademesi yeniden hesaplandı.");
+    }
+
+    private static string? AppendSelectionHint(string? message, bool needsSelection)
+    {
+        if (!needsSelection) return message;
+        const string hint = "Yeni ödül seçimi gerekiyor.";
+        if (string.IsNullOrWhiteSpace(message)) return hint;
+        return message.Contains(hint, StringComparison.Ordinal) ? message : $"{message} {hint}";
+    }
+
+    private async Task<Campaign?> ResolvePreviewCampaignAsync(
+        CampaignEvaluateRequestDto request,
+        decimal net,
+        CancellationToken cancellationToken)
+    {
+        if (request.CampaignId is > 0)
+        {
+            var chosen = await _campaigns.GetByIdAsync(request.CampaignId.Value);
+            if (chosen is null || !CampaignCalculator.IsLive(chosen, DateTime.UtcNow))
+                return null;
+            return chosen;
+        }
+
+        var items = await _campaigns.ListAsync(includeArchived: false, activeOnly: true);
+        var now = DateTime.UtcNow;
+        Campaign? bestQualified = null;
+        decimal bestBase = decimal.MinValue;
+        Campaign? bestUpsell = null;
+        decimal bestRemain = decimal.MaxValue;
+        foreach (var campaign in items.Where(c => CampaignCalculator.IsLive(c, now)))
+        {
+            decimal? rate = null;
+            try
+            {
+                rate = await ResolveRateAsync(campaign, cancellationToken, optional: true);
+            }
+            catch (CampaignException)
+            {
+                continue;
+            }
+
+            if (CampaignCalculator.NormalizeCurrency(campaign.Currency) == CampaignCalculator.Try && rate is not > 0)
+                continue;
+
+            var netUsd = CampaignCalculator.ToUsd(net, CampaignCalculator.Usd, rate);
+            var tier = CampaignCalculator.SelectHighestTier(campaign.Tiers, netUsd, campaign.Currency, rate);
+            if (tier is not null)
+            {
+                var baseUsd = CampaignCalculator.ToUsd(tier.BasePrice, campaign.Currency, rate);
+                if (bestQualified is null || baseUsd > bestBase)
+                {
+                    bestQualified = campaign;
+                    bestBase = baseUsd;
+                }
+            }
+            else
+            {
+                var next = CampaignCalculator.SelectNextHigherTier(campaign.Tiers, netUsd, campaign.Currency, rate);
+                if (next is null) continue;
+                var remain = CampaignCalculator.RemainingToTier(
+                    netUsd,
+                    CampaignCalculator.ToUsd(next.BasePrice, campaign.Currency, rate));
+                if (bestUpsell is null || remain < bestRemain)
+                {
+                    bestUpsell = campaign;
+                    bestRemain = remain;
+                }
+            }
+        }
+
+        return bestQualified ?? bestUpsell;
+    }
+
+    private async Task<decimal?> ResolveRateAsync(Campaign campaign, CancellationToken cancellationToken, bool optional = false)
+    {
+        if (CampaignCalculator.NormalizeCurrency(campaign.Currency) != CampaignCalculator.Try)
+            return null;
+        var rate = await (_fx?.TryGetAsync(cancellationToken) ?? Task.FromResult<decimal?>(null));
+        if (rate is not > 0 && !optional)
+            throw new CampaignException("TRY kampanyası için USD/TRY kuru alınamadı.");
+        return rate;
+    }
+
     private static Campaign PublicCampaign(Campaign c) => new()
     {
         Id = c.Id,
@@ -179,4 +449,17 @@ public sealed class CampaignCalculationService : ICampaignCalculationService
         UpdatedAt = c.UpdatedAt,
         Tiers = c.Tiers,
     };
+
+    private static CampaignTier? PublicTier(CampaignTier? tier) =>
+        tier is null
+            ? null
+            : new CampaignTier
+            {
+                Id = tier.Id,
+                CampaignId = tier.CampaignId,
+                Name = tier.Name,
+                BasePrice = tier.BasePrice,
+                SortOrder = tier.SortOrder,
+                Rewards = tier.Rewards,
+            };
 }
