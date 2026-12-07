@@ -16,6 +16,7 @@ import { BrandMark, BrandStripe } from './BrandChrome.jsx'
 import ProductTypeBadge from './ProductTypeBadge.jsx'
 import ProfileMenu from './ProfileMenu.jsx'
 import DikeyUyari from './DikeyUyari.jsx'
+import { FOTO_YERLESIM_V1 } from './featureFlags.js'
 import ChatHelp from './ChatHelp.jsx'
 import Scene, { PANO_ID, SALON_ID, CEPHE_ID } from './Scene.jsx'
 import { salonOlcek } from './Salon.jsx'
@@ -201,6 +202,8 @@ import ArView from './ArView.jsx'
  */
 /* Fotograflı mekânda tasarımı yerinde 3B çizen katman — yalnızca gerekince yüklenir. */
 const Mekan3D = guvenliLazy(() => import('./Mekan3D.jsx'))
+/* Fotoğraf çözümlemesi ağır: ana pakete girmiyor, açılınca çekiliyor. */
+const MekanDene = guvenliLazy(() => import('./MekanDene.jsx'))
 const DuvarIzgara = guvenliLazy(() => import('./DuvarIzgara.jsx'))
 
 /*
@@ -1793,6 +1796,15 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const ozelDosyaRef = useRef(null)
   const [arAcik, setArAcik] = useState(false)
   const [scene3dOpen, setScene3dOpen] = useState(false)
+  /*
+   * KENDİ MEKÂNINDA DENE — fotoğraftan eksen çıkaran yeni yol.
+   * Sonuç ayrı pencereden dönüyor; uygulanması tuval ölçüsünü
+   * beklediği için bir ref üzerinden kuyruğa alınıyor.
+   */
+  const [mekanDeneAcik, setMekanDeneAcik] = useState(false)
+  const [sanalNotu, setSanalNotu] = useState(false)
+  const mekanDeneSonucRef = useRef(null)
+  const mekanDeneKoseRef = useRef(null)
   const [wizardOpen, setWizardOpen] = useState(false)
   /*
    * TELEFON YATAY: hangi panel açık ('sol' | 'sag' | null).
@@ -5368,6 +5380,90 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * kullanıcı yalnızca uçları düzeltiyor. Araç açıldığı için tasarım bu
    * sırada gizleniyor.
    */
+  /*
+   * ═══════════════════════════════════════════════════════════════
+   * "KENDİ MEKÂNINDA DENE" SONUCUNUN UYGULANMASI.
+   *
+   * Pencere fotoğrafı, duvarın dört köşesini (fotoğrafa göre 0–1),
+   * duvarın gerçek ölçüsünü ve tasarımın köşelerini döndürüyor.
+   * Burada ikiye ayrılıyor:
+   *   • Fotoğraf, var olan yoldan yükleniyor (mekanFotoSecildi) —
+   *     doğrulama, IndexedDB kaydı, sahne geçişi hep orada.
+   *   • Duvar ve yerleşim, fotoğraf ÇİZİLDİKTEN sonra yazılıyor.
+   *
+   * NEDEN BEKLİYOR: köşeleri tuval pikseline çevirmek fotoğrafın
+   * tuvaldeki yerini (fotoYer) gerektiriyor; o da ancak fotoğraf
+   * ölçülüp çizildikten sonra oluşuyor. Erken yazınca tasarım
+   * fotoğrafın dışına düşüyordu.
+   * ═══════════════════════════════════════════════════════════════
+   */
+  const mekanDeneUygula = (sonuc) => {
+    if (!sonuc?.dosya) return
+    mekanDeneSonucRef.current = sonuc
+    setMekanDeneAcik(false)
+    mekanFotoSecildi({ target: { files: [sonuc.dosya], value: '' } })
+  }
+
+  useEffect(() => {
+    const s = mekanDeneSonucRef.current
+    if (!s || scene !== 'ozel' || !ozelSahne?.dosya) return
+    if (!(tuvalBoyut.w > 0) || !(fotoYer?.genislik > 0)) return
+    mekanDeneSonucRef.current = null
+    /* Duvar, elle işaretlenmiş alanın yerine geçiyor: ölçek oradan. */
+    setAlanNokta(s.duvarKose)
+    setAlanCizgi([])
+    setAlanKipi(false)
+    setAlanKenarKipi(false)
+    setAlanKonum({ u: 0.5, v: 0.5 })
+    setAlanOlcek(null)
+    setAlanElleEn(String(Math.round(s.duvarEnM * 100)))
+    setAlanElleBoy(String(Math.round(s.duvarBoyM * 100)))
+    setHedefKose(s.duvarKose)
+    /* İkinci adım: ölçek oturduktan sonra yerleştirme (aşağıdaki etki). */
+    mekanDeneKoseRef.current = s.tasarimKose
+  })
+
+  /*
+   * İKİNCİ ADIM — ÖLÇEK OTURDUKTAN SONRA YERLEŞTİRME.
+   *
+   * alanNokta ve santimler bir önceki etkide yazılıyor; onlardan türeyen
+   * ölçek (alanOlcegiPxM) ancak BİR SONRAKİ çizimde hazır oluyor. Tasarımı
+   * aynı tıkta koymaya çalışmak ölçeksiz bir yerleşim demekti: köşeler
+   * yazılıyor ama tasarım çizilmiyordu.
+   */
+  useEffect(() => {
+    const k = mekanDeneKoseRef.current
+    if (!k || alanNokta.length !== 4 || !(alanOlcegiPxM > 0)) return
+    mekanDeneKoseRef.current = null
+    /*
+     * Onayı var olan akışın kendi işlevi yapıyor: ölçüyü alandan türetmek,
+     * sihirbazı kapatmak, tasarımı görünür kılmak hep orada. Elle yazmaya
+     * kalkınca tasarım çiziliyor ama görünmüyordu — eksik kalan bayrak
+     * tasarimiAlanaSigdir içindeydi.
+     */
+    /*
+     * Ölçü sihirbazı kapanıyor: açıkken tasarım bilerek gizleniyor
+     * (işaretlerken altındaki yer görünsün diye). Ölçü zaten elimizde.
+     */
+    setSihirbazAdim(0)
+    setRefKipi(false)
+    setRef2Kipi(false)
+    setAlanKipi(false)
+    setAlanDoldur(false)
+    setTasarimAcik(true)
+    /* Tasarım, pencerede bırakıldığı yere taşınıyor — ÖLÇÜSÜ DEĞİŞMEDEN. */
+    const tuval = k.map(oranTuvale)
+    if (tuval.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))) elleKoseyeYaz(tuval)
+    setElleYerlesti(true)
+    /*
+     * Ekran "yerleşmiş" sayılmalı: yerleşmemiş ekranın çizimi bilerek
+     * gizleniyor (bkz. WallPreview gizle propu). Yeri artık belli.
+     */
+    setYerlesmisIdler((l) => (l.includes(aktifEkranId) ? l : [...l, aktifEkranId]))
+    /* Ölçü sihirbazına düşmesin: ölçü zaten elimizde. */
+    setSagBolum('mekan')
+  })
+
   const alaniDuzenle = () => {
     setTasarimAcik(false)
     setAlanKipi(true)
@@ -12075,6 +12171,17 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     <div className="bg-[#f7f9fc] dark:bg-[#0b0f16] text-[#1c1c2b] dark:text-neutral-100 font-sans">
       {/* Dik telefonda uyarı; yan çevrilince kendiliğinden kalkıyor. */}
       <DikeyUyari />
+      {mekanDeneAcik && (
+        <Suspense fallback={null}>
+          <MekanDene
+            enM={tasarimWm}
+            boyM={tasarimHm}
+            icerikUrl={contentUrl || null}
+            onKapat={() => setMekanDeneAcik(false)}
+            onUygula={mekanDeneUygula}
+          />
+        </Suspense>
+      )}
       {/* Konfigüratör — tek ekran yüksekliği */}
       {/* Masaüstü: tek ekran yüksekliği. Mobil: içerik alt alta dizilip sayfa kayar. */}
       <div className="yatay-sayfa min-h-screen lg:h-screen lg:overflow-hidden flex flex-col">
@@ -14958,6 +15065,40 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                 >
                   <p className="text-[14px] text-neutral-400 dark:text-neutral-500 m-0 mb-3">{t('scene.hint')}</p>
                   {/*
+                    İKİ YENİ YOL — HAZIR MEKÂNLARIN ÜSTÜNDE.
+
+                    Aşağıdaki kartlar hazır sahneler: ekranın "bir" mekânda
+                    nasıl durduğunu gösteriyorlar. Buradaki iki düğme ise
+                    müşterinin KENDİ mekânı için: biri fotoğrafından ölçü
+                    çıkarıyor, öteki (yakında) sanal bir mekân kurduracak.
+                    Sıra bilinçli: müşteri önce kendi mekânını arıyor.
+                  */}
+                  {!kioskVar && (
+                    <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        onClick={() => { setSanalNotu(false); setMekanDeneAcik(true) }}
+                        className="rounded-xl border-2 border-brand bg-brand-tint px-3 py-3 text-left transition-colors hover:bg-brand hover:text-white dark:bg-[#15253c] dark:hover:bg-brand"
+                      >
+                        <span className="block text-[15px] font-semibold leading-tight">{t('mekan.dene')}</span>
+                        <span className="mt-0.5 block text-[12px] leading-snug opacity-70">{t('mekan.deneAlt')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSanalNotu((a) => !a)}
+                        className="rounded-xl border border-neutral-300 px-3 py-3 text-left transition-colors hover:border-brand dark:border-[#39414f]"
+                      >
+                        <span className="block text-[15px] font-semibold leading-tight">{t('mekan.sanal')}</span>
+                        <span className="mt-0.5 block text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">{t('mekan.sanalAlt')}</span>
+                      </button>
+                    </div>
+                  )}
+                  {sanalNotu && (
+                    <p className="mb-3 rounded-lg bg-neutral-100 px-3 py-2 text-[13px] text-neutral-600 dark:bg-[#1b2029] dark:text-neutral-300">
+                      {t('mekan.sanalYakinda')}
+                    </p>
+                  )}
+                  {/*
                     İki mekân: iç mekân (Salon.jsx) ve dış mekân (Cephe.jsx).
                     İkisi de aynı mantıkta çizim — "Duvar" alanları mekânın
                     yüzeyini, "Ekran" alanları ekranı belirler, ikisi de gerçek
@@ -14977,6 +15118,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                       { id: 'ozel', ad: 'scene.custom' },
                       { id: 'none', ad: 'scene.customOff' }]
                       .filter((s) => !kioskVar || KIOSK_MEKANLARI.includes(s.id))
+                      .filter((s) => s.id !== 'ozel' || FOTO_YERLESIM_V1)
                       .map((s) => (
                       <button
                         key={s.id}

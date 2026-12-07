@@ -565,6 +565,19 @@ const dict = {
   'scene.pano': { tr: 'Açık hava panosu', en: 'Outdoor billboard', ar: 'لوحة خارجية' },
   'scene.customOff': { tr: 'Mekân yok', en: 'No scene', ar: 'بدون مكان' },
   'scene.custom': { tr: 'Kendi fotoğrafım', en: 'My photo', ar: 'صورتي' },
+  'mekan.dene': { tr: 'Kendi mekânında dene', en: 'Try it in your own space', ar: 'جرّبه في مكانك' },
+  'mekan.deneAlt': {
+    tr: 'Fotoğrafını yükle, ölçü kendiliğinden çıksın',
+    en: 'Upload a photo and let the measurements come out by themselves',
+    ar: 'ارفع صورة ودع القياسات تُستخرج تلقائيًا',
+  },
+  'mekan.sanal': { tr: 'Sanal mekânda dene', en: 'Try it in a virtual space', ar: 'جرّبه في مكان افتراضي' },
+  'mekan.sanalAlt': { tr: 'Hazır bir mekân kur', en: 'Build a ready-made space', ar: 'أنشئ مكانًا جاهزًا' },
+  'mekan.sanalYakinda': {
+    tr: 'Yakında: kendi mekânınızı oluşturabileceksiniz.',
+    en: 'Coming soon: you will be able to build your own space.',
+    ar: 'قريبًا: ستتمكن من إنشاء مكانك الخاص.',
+  },
   'scene.viewDist': { tr: 'Mesafe', en: 'Distance', ar: 'المسافة' },
   'scene.viewDistHint': {
     tr: 'Ekrandan izleyiciye tahmini uzaklık',

@@ -31,3 +31,17 @@ export const CHAT_LOG_ENABLED = true
  * bayrak true yapılacak.
  */
 export const KIOSK_GOVDESI_ACIK = false
+
+/**
+ * ESKİ FOTOĞRAF YERLEŞİMİ (dört köşe işaretleme) AÇIK.
+ *
+ * "Kendi mekânında dene" fotoğraftan eksenleri kendisi çıkarıyor; eski
+ * yol ise kullanıcıdan dört köşe + ölçü istiyor. Eski yol SİLİNMEDİ:
+ * yeni çözümleme her fotoğrafta tutmuyor ve elde çalışan, ölçülmüş bir
+ * akış varken onu atmak geri dönüşü olmayan bir karar olurdu.
+ *
+ * Bu bayrak false yapılırsa "Kendi fotoğrafım" düğmesi listeden kalkar;
+ * kod yerinde durur. Dosyadaki hâli git'te "foto-yerlesim-v1" etiketiyle
+ * de işaretli.
+ */
+export const FOTO_YERLESIM_V1 = true
