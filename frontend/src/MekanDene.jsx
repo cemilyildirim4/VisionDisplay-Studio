@@ -6,7 +6,9 @@ import {
   tasarimMerkezi,
   eksenOkUcu,
   elleEksenTakimi,
+  uygunYer,
 } from './mekanEksen.js'
+import { exif35mmOdak } from './exifOdak.js'
 
 /**
  * "KENDİ MEKÂNINDA DENE" — fotoğraf yükle, tasarım kendiliğinden otursun.
@@ -25,6 +27,8 @@ import {
  */
 
 const EKSEN_RENGI = { x: '#e5484d', y: '#30a46c', z: '#3b82f6' }
+/* Döndürme halkasının yarıçapı; oklar bunun dışında bitiyor. */
+const HALKA = 30
 
 /** 1,25 → "1,25" (virgüllü, en çok iki basamak). */
 const yaz = (v, basamak = 2) =>
@@ -43,6 +47,8 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
   const [durum, setDurum] = useState('bos') /* bos | cozuluyor | hazir | basarisiz */
   const [coz, setCoz] = useState(null)
   const [kameraY, setKameraY] = useState('1,60')
+  /* Ölçek tavandan kuruluyorsa dayanak bu: duvarın yüksekliği. */
+  const [duvarY, setDuvarY] = useState('2,70')
   const [kameraDuzenle, setKameraDuzenle] = useState(false)
   const [yer, setYer] = useState({ x: 0, y: 1.2, z: 0 })
   const [donus, setDonus] = useState(0)
@@ -52,6 +58,10 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
   const dosyaRef = useRef(null)
   const kutuRef = useRef(null)
   const surukleRef = useRef(null)
+  /* Kullanıcı yüksekliği elle verdiyse ölçek düzeltmesi devreye girmiyor. */
+  const elleYukseklikRef = useRef(false)
+  const duvarYRef = useRef('2,70')
+  duvarYRef.current = duvarY
 
   /* Fotoğrafın ekranda kapladığı kutu: SVG koordinatları buna göre. */
   useEffect(() => {
@@ -69,24 +79,34 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
 
   useEffect(() => () => { if (url) URL.revokeObjectURL(url) }, [url])
 
-  const cozumle = useCallback(async (adres, yukseklik) => {
+  const cozumle = useCallback(async (adres, yukseklik, exifPx) => {
     setDurum('cozuluyor')
     /* Bir kare bekle: "Çözümleniyor" yazısı ekrana çıksın, sonra ağır iş. */
     await new Promise((c) => setTimeout(c, 30))
-    const s = await mekaniCozumle(adres, { kameraYuksekligiM: yukseklik }).catch(() => null)
+    const s = await mekaniCozumle(adres, {
+      kameraYuksekligiM: yukseklik,
+      odakPx: exifPx || undefined,
+      hedefDuvarBoyM: oku(duvarYRef.current),
+      /* Kullanıcı KAMERA yüksekliğini elle verdiyse tavan dayanağı kapalı. */
+      tavandanOlcek: !elleYukseklikRef.current,
+    }).catch(() => null)
     if (!s?.ok) {
       setCoz(null)
       setDurum('basarisiz')
       return
     }
     setCoz(s)
-    /* Tasarım duvarın ortasına, dikeyde de ortalanmış olarak. */
-    setYer({ x: 0, y: Math.max(boyM / 2 + 0.2, s.duvar.boyM / 2), z: 0 })
+    /* Duvarın BOŞ bir yerine: kapı, pencere, pano varsa onlardan kaçınarak. */
+    setYer({ ...uygunYer(s, enM, boyM), z: 0 })
     setDonus(0)
+    /* Ölçek tavandan düzeltildiyse kutudaki yükseklik de onunla güncel. */
+    if (!elleYukseklikRef.current && !s.tavandanOlcek && s.kameraYuksekligiM > 0) {
+      setKameraY(yaz(s.kameraYuksekligiM))
+    }
     setDurum('hazir')
-  }, [boyM])
+  }, [enM, boyM])
 
-  const dosyaSecildi = (e) => {
+  const dosyaSecildi = async (e) => {
     const d = e.target.files?.[0]
     if (!d) return
     if (url) URL.revokeObjectURL(url)
@@ -94,12 +114,37 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
     setDosya(d)
     setUrl(a)
     setElleKipi(false)
-    cozumle(a, oku(kameraY))
+    elleYukseklikRef.current = false
+    /*
+     * EXIF ODAĞI. Telefon kareye odak uzaklığını yazıyor; okunabilirse
+     * kameranın görüş açısı tahmin edilmiyor (bkz. exifOdak.js).
+     */
+    let exifPx = null
+    try {
+      const f35 = exif35mmOdak(await d.slice(0, 256 * 1024).arrayBuffer())
+      if (f35 > 0) {
+        const im = await new Promise((c, r) => {
+          const gi = new Image()
+          gi.onload = () => c(gi)
+          gi.onerror = r
+          gi.src = a
+        })
+        exifPx = (f35 / 36) * im.naturalWidth
+      }
+    } catch { /* EXIF yoksa olağan: tahmine düşülüyor */ }
+    cozumle(a, oku(kameraY), exifPx)
   }
 
   const kameraUygula = () => {
     setKameraDuzenle(false)
+    if (coz?.tavandanOlcek) {
+      /* Dayanak duvarın yüksekliği: yeni değerle yeniden ölçekleniyor. */
+      const b = oku(duvarY)
+      if (url && b > 1.5 && b < 8) cozumle(url, oku(kameraY), null)
+      return
+    }
     const h = oku(kameraY)
+    elleYukseklikRef.current = true
     if (url && h > 0.3 && h < 4) cozumle(url, h)
   }
 
@@ -124,7 +169,7 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
   const oklar = useMemo(() => {
     if (!coz || !merkez || !(W > 0)) return null
     const yap = (ad) => {
-      const u = eksenOkUcu(coz, yer, ad, 0.55)
+      const u = eksenOkUcu(coz, yer, ad, 0.8)
       if (!u) return null
       const dx = (u.x - merkez.x) * W
       const dy = (u.y - merkez.y) * H
@@ -132,7 +177,23 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
       /* Duyarlılık sınırlanıyor: dejenere izdüşümde bir piksel metrelere
          dönüşüyor ve tek sürüklemede tasarım −21 m'ye kaçıyordu. */
       const sinirla = (m) => Math.min(0.02, Math.max(0.0008, m))
-      if (uz >= 18) return { uc: u, metrePx: sinirla(0.55 / uz), yonX: dx / uz, yonY: dy / uz }
+      /*
+       * OK HALKANIN DIŞINDA BİTİYOR.
+       *
+       * Ok ucu döndürme halkasının içinde kalınca, oku tutmak isteyen
+       * parmak halkayı yakalıyor ve ekran dönüyordu (ölçüldü: X oku
+       * sürüklenince dönüş 31° oldu). Ok en az halka yarıçapı + 34
+       * piksel uzunlukta çiziliyor; metre karşılığı gerçek izdüşümden.
+       */
+      if (uz >= 18) {
+        const k = Math.max(1, (HALKA + 34) / uz)
+        return {
+          uc: { x: merkez.x + (dx * k) / W, y: merkez.y + (dy * k) / H },
+          metrePx: sinirla(0.8 / uz),
+          yonX: dx / uz,
+          yonY: dy / uz,
+        }
+      }
       /* Dejenere: yönü sabit, duyarlılığı 0,1 m'lik adımın izdüşümünden. */
       const kucuk = eksenOkUcu(coz, yer, ad, 0.1)
       const kdx = kucuk ? (kucuk.x - merkez.x) * W : 0
@@ -141,7 +202,7 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
       const yx = -0.7071
       const yy = 0.7071
       return {
-        uc: { x: merkez.x + (yx * 52) / W, y: merkez.y + (yy * 52) / H },
+        uc: { x: merkez.x + (yx * (HALKA + 40)) / W, y: merkez.y + (yy * (HALKA + 40)) / H },
         metrePx: sinirla(kuz > 0.5 ? 0.1 / kuz : 0.02),
         yonX: yx,
         yonY: yy,
@@ -238,12 +299,23 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
           <span className="ml-auto flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[13px]">
             <span>Arka duvar ≈ <b>{olcuMetni}</b></span>
             <span className="text-neutral-400">·</span>
+            {/*
+              ÖLÇEĞİN DAYANAĞI NE İSE O YAZIYOR.
+
+              Tavan çizgisi bulunduğunda ölçek "duvar 2,7 m" varsayımından
+              geliyor (bkz. mekanEksen → olcek). O durumda kullanıcıya
+              kamera yüksekliğini sormak yanıltıcı: düzeltilecek sayı
+              duvarın yüksekliği. Tavan bulunamadıysa dayanak yine kamera
+              yüksekliği.
+            */}
             {kameraDuzenle ? (
               <>
-                <span className="text-neutral-400">kamera yüksekliği</span>
+                <span className="text-neutral-400">
+                  {coz?.tavandanOlcek ? 'duvar yüksekliği' : 'kamera yüksekliği'}
+                </span>
                 <input
-                  value={kameraY}
-                  onChange={(e) => setKameraY(e.target.value)}
+                  value={coz?.tavandanOlcek ? duvarY : kameraY}
+                  onChange={(e) => (coz?.tavandanOlcek ? setDuvarY(e.target.value) : setKameraY(e.target.value))}
                   onKeyDown={(e) => e.key === 'Enter' && kameraUygula()}
                   inputMode="decimal"
                   className="w-14 rounded border border-white/20 bg-transparent px-1 py-0.5 text-center text-[13px]"
@@ -252,7 +324,11 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
               </>
             ) : (
               <>
-                <span className="text-neutral-400">kamera yüksekliği {kameraY} m</span>
+                <span className="text-neutral-400">
+                  {coz?.tavandanOlcek
+                    ? `duvar yüksekliği ${duvarY} m varsayıldı`
+                    : `kamera yüksekliği ${kameraY} m`}
+                </span>
                 <button
                   type="button"
                   onClick={() => setKameraDuzenle(true)}
@@ -335,27 +411,16 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
                       )}
                     </>
                   )}
-                  {/* Eksen okları */}
-                  {merkez && oklar && ['x', 'y', 'z'].map((ad) => {
-                    const o = oklar[ad]
-                    if (!o) return null
-                    const x1 = merkez.x * W
-                    const y1 = merkez.y * H
-                    const x2 = o.uc.x * W
-                    const y2 = o.uc.y * H
-                    return (
-                      <g key={ad} style={{ cursor: 'grab' }} onPointerDown={okuTut(ad)}>
-                        <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={EKSEN_RENGI[ad]} strokeWidth="3" strokeLinecap="round" />
-                        <circle cx={x2} cy={y2} r="8" fill={EKSEN_RENGI[ad]} />
-                        <text x={x2} y={y2 + 4} textAnchor="middle" fontSize="10" fontWeight="700" fill="#fff">
-                          {ad.toUpperCase()}
-                        </text>
-                        {/* Tutma alanı: ince çizgiyi parmakla yakalamak zor. */}
-                        <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth="22" />
-                      </g>
-                    )
-                  })}
-                  {/* Döndürme halkası */}
+                  {/*
+                    DÖNDÜRME HALKASI OKLARDAN ÖNCE ÇİZİLİYOR.
+
+                    SVG'de sonra çizilen üstte kalır ve tıklamayı o alır.
+                    Halka sonra çizildiğinde, merkezden çıkan okların
+                    tutma alanıyla çakıştığı yerde parmağı halka
+                    yakalıyor, kullanıcı oku sürüklediğini sanırken ekran
+                    dönüyordu (ölçüldü: X oku → dönüş 31°). Sıra ters
+                    çevrildi; ayrıca oklar halkanın dışında bitiyor.
+                  */}
                   {merkez && (
                     <g
                       style={{ cursor: 'grab' }}
@@ -368,16 +433,38 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
                       <circle
                         cx={merkez.x * W}
                         cy={merkez.y * H}
-                        r="34"
+                        r={HALKA}
                         fill="none"
                         stroke="#eab308"
                         strokeWidth="2"
                         strokeDasharray="4 5"
                         opacity="0.85"
                       />
-                      <circle cx={merkez.x * W} cy={merkez.y * H} r="34" fill="none" stroke="transparent" strokeWidth="16" />
+                      <circle cx={merkez.x * W} cy={merkez.y * H} r={HALKA} fill="none" stroke="transparent" strokeWidth="14" />
                     </g>
                   )}
+                  {/* Eksen okları — halkanın üstünde, dışarı doğru uzanıyor. */}
+                  {merkez && oklar && ['x', 'y', 'z'].map((ad) => {
+                    const o = oklar[ad]
+                    if (!o) return null
+                    const x2 = o.uc.x * W
+                    const y2 = o.uc.y * H
+                    /* Ok halkanın kenarından başlıyor: ortadaki tutma alanı halkanın. */
+                    const uz = Math.max(1, Math.hypot(x2 - merkez.x * W, y2 - merkez.y * H))
+                    const x1 = merkez.x * W + ((x2 - merkez.x * W) / uz) * (HALKA + 3)
+                    const y1 = merkez.y * H + ((y2 - merkez.y * H) / uz) * (HALKA + 3)
+                    return (
+                      <g key={ad} style={{ cursor: 'grab' }} onPointerDown={okuTut(ad)}>
+                        <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={EKSEN_RENGI[ad]} strokeWidth="3" strokeLinecap="round" />
+                        <circle cx={x2} cy={y2} r="9" fill={EKSEN_RENGI[ad]} />
+                        <text x={x2} y={y2 + 4} textAnchor="middle" fontSize="10" fontWeight="700" fill="#fff">
+                          {ad.toUpperCase()}
+                        </text>
+                        {/* Tutma alanı: ince çizgiyi parmakla yakalamak zor. */}
+                        <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth="24" />
+                      </g>
+                    )
+                  })}
                 </svg>
               )}
 
