@@ -45,3 +45,18 @@ export const KIOSK_GOVDESI_ACIK = false
  * de işaretli.
  */
 export const FOTO_YERLESIM_V1 = true
+
+/**
+ * OTOMATİK ÇİZGİ BULMA KAPALI.
+ *
+ * "Kendi mekânında dene" fotoğraftaki düz çizgilerden eksenleri kendi
+ * çıkarıyordu. Sitenin kendi fotoğraflarında çalışıyor, gerçek mekânlarda
+ * sık sık yanlış duvarı seçiyor ya da hiç ölçü çıkaramayıp kullanıcıyı boş
+ * bir hata ekranında bırakıyordu. Yerine kullanıcının okları kendi
+ * yerleştirdiği, her fotoğrafta aynı sonucu veren yol kondu.
+ *
+ * Kod silinmedi: bu bayrak true yapılınca eski ekran geri geliyor
+ * (bkz. MekanDeneOto.jsx). Eski hâli git etiketi "foto-yerlesim-v1" ve
+ * aynı adlı dalla da işaretli.
+ */
+export const OTO_EKSEN_V1 = false

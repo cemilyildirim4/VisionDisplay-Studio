@@ -1075,6 +1075,307 @@ export function eksenOkUcu(coz, { x = 0, y = 1.2, z = 0 }, eksenAdi, boyM = 0.6)
  * odak seçiliyor — doğru odakta "1 metre" üç eksende de aynı sayıda
  * piksel eder.
  */
+/**
+ * DİKLİK ÇÖZÜMÜ — verilen odak uzaklığı için O, X, Y, Z derinlikleri.
+ *
+ * Kamera merkezinden dört noktaya birer ışın çıkıyor; noktalar bu
+ * ışınların üzerinde, bilinmeyen birer katsayıyla (s) duruyor. Üç eksenin
+ * birbirine dik olması üç denklem veriyor, üç de bilinmeyen var — Newton
+ * ile çözülüyor. P noktaları PİKSEL cinsinden, cx/cy ana nokta.
+ *
+ * lx/ly/lz verilirse dönen "sapma", üç eksenin metre başına uzunluğunun
+ * birbirini ne kadar tuttuğunu söyler; odak taranırken ölçüt odur.
+ */
+function dikCozum(P, f, cx, cy, lx = 1, ly = 1, lz = 1) {
+  const a = (p) => birim3(v3(p.x - cx, p.y - cy, f))
+  const aO = a(P.o)
+  const aX = a(P.x)
+  const aY = a(P.y)
+  const aZ = a(P.z)
+  /* (sI·aI − aO)·(sJ·aJ − aO) = 0 — üç çift için. */
+  const ciftler = [[aX, aY, 0, 1], [aX, aZ, 0, 2], [aY, aZ, 1, 2]]
+  const s = [1, 1, 1] /* sX, sY, sZ */
+  const d = [ic3(aX, aO), ic3(aY, aO), ic3(aZ, aO)]
+  const n = [aX, aY, aZ]
+  for (let tur = 0; tur < 40; tur++) {
+    /* Newton: F(s) = 0, 3×3 Jacobian. */
+    const F = [0, 0, 0]
+    const J = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
+    ciftler.forEach(([, , i, j], k) => {
+      const nn = ic3(n[i], n[j])
+      F[k] = s[i] * s[j] * nn - s[i] * d[i] - s[j] * d[j] + 1
+      J[k][i] = s[j] * nn - d[i]
+      J[k][j] = s[i] * nn - d[j]
+    })
+    /* 3×3 çözüm (Cramer). */
+    const det =
+      J[0][0] * (J[1][1] * J[2][2] - J[1][2] * J[2][1]) -
+      J[0][1] * (J[1][0] * J[2][2] - J[1][2] * J[2][0]) +
+      J[0][2] * (J[1][0] * J[2][1] - J[1][1] * J[2][0])
+    if (Math.abs(det) < 1e-12) return null
+    const sut = (c) => J.map((r, i2) => r.map((v, j2) => (j2 === c ? F[i2] : v)))
+    const detOf = (m) =>
+      m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
+      m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+      m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
+    const ds = [detOf(sut(0)) / det, detOf(sut(1)) / det, detOf(sut(2)) / det]
+    let enBuyuk = 0
+    for (let i = 0; i < 3; i++) {
+      s[i] -= ds[i]
+      if (!Number.isFinite(s[i]) || s[i] <= 0.01) return null
+      enBuyuk = Math.max(enBuyuk, Math.abs(ds[i]))
+    }
+    if (enBuyuk < 1e-9) break
+  }
+  const O = aO
+  const X3 = cikar3(olcekle3(aX, s[0]), O)
+  const Y3 = cikar3(olcekle3(aY, s[1]), O)
+  const Z3 = cikar3(olcekle3(aZ, s[2]), O)
+  const bx = boy3(X3)
+  const by = boy3(Y3)
+  const bz = boy3(Z3)
+  if (!(bx > 1e-6) || !(by > 1e-6) || !(bz > 1e-6)) return null
+  /* Doğru odakta üç eksenin metre başına birim uzunluğu eşit olur. */
+  const k = [bx / lx, by / ly, bz / lz]
+  const ort = (k[0] + k[1] + k[2]) / 3
+  const sapma = Math.max(...k.map((v) => Math.abs(v - ort))) / ort
+  return { f, s, O, X3, Y3, Z3, olcek: ort, sapma }
+}
+
+/**
+ * İŞARETLENEN OKLARDAN EKSEN TAKIMI — "Kendi mekânında dene"nin yeni yolu.
+ *
+ * Kullanıcı başlangıcı (duvar köşesi) ve üç okun ucunu fotoğrafın üstünde
+ * kendisi koyuyor. Buradan çıkan şey tam bir kamera: tasarım artık duvarın
+ * eğimine oturmuş gerçek perspektifle çiziliyor.
+ *
+ * ODAK NEDEN TARANMIYOR: üç diklik denklemine karşı dört bilinmeyen var
+ * (üç derinlik + odak). Eski yol bunu "üç eksenin metre uzunluğu da
+ * yazılır" varsayımıyla kapatıyordu; yeni akışta uzunluk İSTEĞE BAĞLI.
+ * Onun yerine odak sabitleniyor: EXIF'te varsa oradan, yoksa tipik telefon
+ * kamerası (yaklaşık 65° yatay görüş). Kalan üç denklem üç bilinmeyeni
+ * tam olarak belirliyor, çözüm de her sürüklemede anında geliyor.
+ *
+ * ÖLÇEK: kullanıcı bir kenarın metresini yazarsa oradan. Yazmazsa kamera
+ * yüksekliği varsayılıyor ve sonuç "yaklaşık" diye işaretleniyor.
+ */
+export function elleEksenCozum({
+  o, x, y, z, goruntu, odakPx,
+  olcekEkseni = 'x', olcekM = 0, kameraYuksekligiM = 1.6,
+}) {
+  if (!o || !x || !y || !z || !(goruntu?.w > 0)) return { ok: false, sebep: 'eksik' }
+  const W = goruntu.w
+  const H = goruntu.h
+  const cx = W / 2
+  const cy = H / 2
+  const pik = (p) => ({ x: p.x * W, y: p.y * H })
+  const P = { o: pik(o), x: pik(x), y: pik(y), z: pik(z) }
+  /* Tipik telefon: 35 mm karşılığı ~26 mm, yani odak ≈ 0,74 × genişlik. */
+  const f = odakPx > 0 ? odakPx : W * 0.74
+  const isinla = (p) => birim3(v3(p.x - cx, p.y - cy, f))
+  const aO = isinla(P.o)
+  const aUc = [isinla(P.x), isinla(P.y), isinla(P.z)]
+
+  /*
+   * EKSEN TAKIMI — ÇİZGİNİN DÜZLEMİNDEN.
+   *
+   * İşaretlenen her ok, kamera merkezinden geçen bir DÜZLEM belirliyor:
+   * başlangıcın ışını ile ok ucunun ışını o düzlemi geriyor. Eksenin
+   * gerçek yönü, uzaklığı ne olursa olsun, bu düzlemin içindedir — yani
+   * düzlemin normaline diktir. Üç ok üç denklem veriyor, dönme de üç
+   * serbestlikte; takım tam olarak belirleniyor.
+   *
+   * NEDEN DERİNLİKLE DEĞİL: önce noktaların kameradan uzaklıkları
+   * çözülüyordu. Duvar 6 m ötedeyken bir metrelik okun perspektifi çok
+   * az değişiyor, denklem takımı neredeyse tekil kalıyor ve Newton
+   * dağılıyordu (ölçüldü: sentetik odada determinant 7e−6, çözüm yok).
+   * Yön denklemi uzaklığı hiç içermediği için bu sorun ortadan kalkıyor.
+   */
+  const normal = aUc.map((a) => {
+    const nk = carpim3(aO, a)
+    const b = boy3(nk)
+    return b > 1e-7 ? olcekle3(nk, 1 / b) : null
+  })
+  if (normal.some((n) => !n)) return { ok: false, sebep: 'cakisik' }
+
+  /* Başlangıç tahmini: zayıf perspektif (ok kirişleri) + Gram-Schmidt. */
+  let ex = birim3(cikar3(aUc[0], aO))
+  const yHam = cikar3(aUc[1], aO)
+  let ey = birim3(cikar3(yHam, olcekle3(ex, ic3(yHam, ex))))
+  let ez = birim3(carpim3(ex, ey))
+  if (ic3(ez, cikar3(aUc[2], aO)) < 0) ez = olcekle3(ez, -1)
+  if (![ex, ey, ez].every((e) => Number.isFinite(e.x))) return { ok: false, sebep: 'cakisik' }
+
+  /* Gauss-Newton: artık r_k = n_k · e_k, bilinmeyen küçük dönme w. */
+  for (let tur = 0; tur < 40; tur++) {
+    const e = [ex, ey, ez]
+    const r = [ic3(normal[0], ex), ic3(normal[1], ey), ic3(normal[2], ez)]
+    /* J[k][i] = n_k · (ĝ_i × ĝ_k) takımın içinde — ε işaretiyle. */
+    const J = [
+      [0, -ic3(normal[0], ez), ic3(normal[0], ey)],
+      [ic3(normal[1], ez), 0, -ic3(normal[1], ex)],
+      [-ic3(normal[2], ey), ic3(normal[2], ex), 0],
+    ]
+    const det =
+      J[0][0] * (J[1][1] * J[2][2] - J[1][2] * J[2][1]) -
+      J[0][1] * (J[1][0] * J[2][2] - J[1][2] * J[2][0]) +
+      J[0][2] * (J[1][0] * J[2][1] - J[1][1] * J[2][0])
+    if (!(Math.abs(det) > 1e-9)) break
+    const sut = (c2) => J.map((sat, i2) => sat.map((v, j2) => (j2 === c2 ? -r[i2] : v)))
+    const detOf = (m) =>
+      m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
+      m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+      m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
+    let w = [detOf(sut(0)) / det, detOf(sut(1)) / det, detOf(sut(2)) / det]
+    if (!w.every(Number.isFinite)) break
+    /* Adım sınırı: büyük düzeltme takımı ters çevirebiliyor. */
+    const bw = Math.hypot(w[0], w[1], w[2])
+    if (bw > 0.35) w = w.map((v) => (v * 0.35) / bw)
+    const yx = v3(e[0].x + w[2] * e[1].x - w[1] * e[2].x, e[0].y + w[2] * e[1].y - w[1] * e[2].y, e[0].z + w[2] * e[1].z - w[1] * e[2].z)
+    const yy = v3(e[1].x + w[0] * e[2].x - w[2] * e[0].x, e[1].y + w[0] * e[2].y - w[2] * e[0].y, e[1].z + w[0] * e[2].z - w[2] * e[0].z)
+    ex = birim3(yx)
+    ey = birim3(cikar3(yy, olcekle3(ex, ic3(yy, ex))))
+    ez = birim3(carpim3(ex, ey))
+    if (![ex, ey, ez].every((v) => Number.isFinite(v.x))) return { ok: false, sebep: 'cozulemedi' }
+    if (bw < 1e-10) break
+  }
+  if (ic3(ez, cikar3(aUc[2], aO)) < 0) { ez = olcekle3(ez, -1); ex = olcekle3(ex, -1) }
+
+  /*
+   * EKSENLERİN İŞARETİ — kullanıcının oklarına göre.
+   *
+   * Takım dik olmak zorunda ama hangi ucun artı olduğunu diklik
+   * söylemiyor; onu oklar söylüyor. Her eksen, kendi okunun gösterdiği
+   * yöne çevriliyor; Y ayrıca dünyanın yukarısına bakıyor.
+   */
+  if (ic3(ex, cikar3(aUc[0], aO)) < 0) ex = olcekle3(ex, -1)
+  if (ey.y > 0) ey = olcekle3(ey, -1) /* dünyanın yukarısı görüntüde yukarı */
+  ez = birim3(carpim3(ex, ey))
+  if (ic3(ez, cikar3(aUc[2], aO)) < 0) ez = olcekle3(ez, -1)
+  const eksen = { x: ex, y: ey, z: ez }
+
+  /*
+   * OK UZUNLUKLARI — başlangıcın uzaklığı 1 kabul edilerek.
+   *
+   * t·aO + L·e = s·a denklemi a ile çarpımlanınca uzaklık düşüyor;
+   * geriye L/t oranı kalıyor. Mutlak ölçek aşağıda, ya yazılan metreden
+   * ya da kamera yüksekliğinden geliyor.
+   */
+  const c = { O: aO }
+  const boyuHam = [ex, ey, ez].map((e, k) => {
+    const n2 = normal[k]
+    const payda = ic3(carpim3(e, aUc[k]), n2)
+    if (!(Math.abs(payda) > 1e-9)) return 0
+    return -ic3(carpim3(aO, aUc[k]), n2) / payda
+  })
+  if (boyuHam.some((b) => !(b > 1e-6) || !Number.isFinite(b))) return { ok: false, sebep: 'cozulemedi' }
+
+  /*
+   * ÖLÇEK: birim → metre.
+   *
+   * Yazılan kenar uzunluğu varsa ondan; yoksa kameranın zeminden
+   * yüksekliğinden. Başlangıç noktası zeminde olduğu için kameranın
+   * zemin düzlemine uzaklığı −(O·ey) kadar birim eder.
+   */
+  const boyu = { x: boyuHam[0], y: boyuHam[1], z: boyuHam[2] }
+  const kamBirim = -ic3(c.O, ey)
+  let olcek = 0
+  let yaklasik = true
+  if (olcekM > 0 && boyu[olcekEkseni] > 1e-9) {
+    olcek = boyu[olcekEkseni] / olcekM
+    yaklasik = false
+  } else if (kamBirim > 1e-9) {
+    olcek = kamBirim / Math.max(0.3, kameraYuksekligiM)
+  }
+  if (!(olcek > 1e-12) || !Number.isFinite(olcek)) return { ok: false, sebep: 'olcek' }
+
+  /* O noktasının dünya koordinatı (kamera merkezli, metre). */
+  const Om = olcekle3(c.O, 1 / olcek)
+  const Od = v3(ic3(Om, ex), ic3(Om, ey), ic3(Om, ez))
+  const zeminY = Od.y
+  if (!Number.isFinite(Od.x) || !Number.isFinite(Od.z)) return { ok: false, sebep: 'cozulemedi' }
+
+  const kenarM = { x: boyu.x / olcek, y: boyu.y / olcek, z: boyu.z / olcek }
+  return {
+    ok: true,
+    elle: true,
+    yaklasik,
+    varsayilanOdak: !(odakPx > 0),
+    tabanBulundu: true,
+    kameraYuksekligiM: -zeminY,
+    zeminY,
+    odak: f,
+    merkez: { x: cx, y: cy },
+    goruntu,
+    eksen,
+    kenarM,
+    /*
+     * Duvar: işaretlenen başlangıçtan geçen, X eksenini içeren düşey
+     * düzlem. Dünya ekseni zaten X/Y/Z olduğu için yön (1,0,0), normal de
+     * kameraya bakan ±Z.
+     */
+    duvar: {
+      orta: v3(Od.x, zeminY, Od.z),
+      u: v3(1, 0, 0),
+      n: v3(0, 0, Od.z > 0 ? -1 : 1),
+      enM: Math.max(3, kenarM.x * 2),
+      boyM: Math.max(2.4, kenarM.y * 1.4),
+      kose: null,
+    },
+  }
+}
+
+/**
+ * KANAT DÖRTGENLERİ — L / U / açılı tasarımın her kanadı kendi açısıyla.
+ *
+ * Kanatlar duvar düzleminde uç uca diziliyor: her biri bir önceki bittiği
+ * yerden kendi açısıyla devam ediyor. Açı 0 ise kanat duvara paralel,
+ * büyüdükçe kameraya doğru kırılıyor. Zincir yatayda ORTALANIYOR, böylece
+ * panelde yazılan x "tasarımın yatay ortası" anlamını koruyor.
+ *
+ * Dönen dizi uzaktan yakına sıralı: yakındaki kanat uzaktakinin üstüne
+ * çiziliyor, köşe doğru kapanıyor.
+ */
+export function kanatKoseleri(coz, { x = 0, y = 1.2, z = 0, donusDer = 0, kanatlar }) {
+  if (!coz?.ok || !coz.duvar?.u || !Array.isArray(kanatlar) || kanatlar.length === 0) return null
+  const { eksen, odak, merkez, goruntu } = coz
+  const d0 = (donusDer * Math.PI) / 180
+  /* Zincirin köşe noktaları (duvar düzleminde: u sağa, n kameraya). */
+  const nokta = [{ u: 0, n: 0 }]
+  let u = 0
+  let nn = 0
+  const acilar = kanatlar.map((k) => d0 + ((Number(k.aciDer) || 0) * Math.PI) / 180)
+  kanatlar.forEach((k, i) => {
+    u += Math.cos(acilar[i]) * (Number(k.enM) || 0)
+    nn += Math.sin(acilar[i]) * (Number(k.enM) || 0)
+    nokta.push({ u, n: nn })
+  })
+  /* Ortalama: zincirin yatay ve derinlik ortası sıfıra çekiliyor. */
+  const uOrta = (Math.min(...nokta.map((p) => p.u)) + Math.max(...nokta.map((p) => p.u))) / 2
+  const nOrta = (Math.min(...nokta.map((p) => p.n)) + Math.max(...nokta.map((p) => p.n))) / 2
+
+  const dortgenler = kanatlar.map((k, i) => {
+    const boy = Number(k.boyM) || 0
+    const a = nokta[i]
+    const b = nokta[i + 1]
+    const kose = [
+      [a, +boy / 2], [b, +boy / 2], [b, -boy / 2], [a, -boy / 2],
+    ].map(([p, dv]) => {
+      const q = izdusum(
+        duvarNoktasi(coz, x + p.u - uOrta, y + dv, z + p.n - nOrta),
+        eksen, odak, merkez.x, merkez.y,
+      )
+      return q ? { x: q.x / goruntu.w, y: q.y / goruntu.h } : null
+    })
+    /* Derinlik: zincir noktası kameraya ne kadar yakın (n büyük = yakın). */
+    return kose.every(Boolean)
+      ? { kose, derinlik: (a.n + b.n) / 2, icerikUrl: k.icerikUrl || null, dizin: i }
+      : null
+  })
+  if (dortgenler.some((d) => !d)) return null
+  return dortgenler.sort((p, q) => p.derinlik - q.derinlik)
+}
+
 export function elleEksenTakimi({ o, x, y, z, xM, yM, zM, goruntu }) {
   if (!o || !x || !y || !z || !goruntu) return { ok: false, sebep: 'eksik' }
   const lx = Number(String(xM).replace(',', '.'))
@@ -1089,62 +1390,8 @@ export function elleEksenTakimi({ o, x, y, z, xM, yM, zM, goruntu }) {
   const pik = (p) => ({ x: p.x * W, y: p.y * H })
   const P = { o: pik(o), x: pik(x), y: pik(y), z: pik(z) }
 
-  /** Verilen odak için diklik denklemlerini çözer. */
-  const coz = (f) => {
-    const a = (p) => birim3(v3(p.x - cx, p.y - cy, f))
-    const aO = a(P.o)
-    const aX = a(P.x)
-    const aY = a(P.y)
-    const aZ = a(P.z)
-    /* (sI·aI − aO)·(sJ·aJ − aO) = 0 — üç çift için. */
-    const ciftler = [[aX, aY, 0, 1], [aX, aZ, 0, 2], [aY, aZ, 1, 2]]
-    const s = [1, 1, 1] /* sX, sY, sZ */
-    const d = [ic3(aX, aO), ic3(aY, aO), ic3(aZ, aO)]
-    const n = [aX, aY, aZ]
-    for (let tur = 0; tur < 40; tur++) {
-      /* Newton: F(s) = 0, 3×3 Jacobian. */
-      const F = [0, 0, 0]
-      const J = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
-      ciftler.forEach(([, , i, j], k) => {
-        const nn = ic3(n[i], n[j])
-        F[k] = s[i] * s[j] * nn - s[i] * d[i] - s[j] * d[j] + 1
-        J[k][i] = s[j] * nn - d[i]
-        J[k][j] = s[i] * nn - d[j]
-      })
-      /* 3×3 çözüm (Cramer). */
-      const det =
-        J[0][0] * (J[1][1] * J[2][2] - J[1][2] * J[2][1]) -
-        J[0][1] * (J[1][0] * J[2][2] - J[1][2] * J[2][0]) +
-        J[0][2] * (J[1][0] * J[2][1] - J[1][1] * J[2][0])
-      if (Math.abs(det) < 1e-12) return null
-      const sut = (c) => J.map((r, i2) => r.map((v, j2) => (j2 === c ? F[i2] : v)))
-      const detOf = (m) =>
-        m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
-        m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
-        m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
-      const ds = [detOf(sut(0)) / det, detOf(sut(1)) / det, detOf(sut(2)) / det]
-      let enBuyuk = 0
-      for (let i = 0; i < 3; i++) {
-        s[i] -= ds[i]
-        if (!Number.isFinite(s[i]) || s[i] <= 0.01) return null
-        enBuyuk = Math.max(enBuyuk, Math.abs(ds[i]))
-      }
-      if (enBuyuk < 1e-9) break
-    }
-    const O = aO
-    const X3 = cikar3(olcekle3(aX, s[0]), O)
-    const Y3 = cikar3(olcekle3(aY, s[1]), O)
-    const Z3 = cikar3(olcekle3(aZ, s[2]), O)
-    const bx = boy3(X3)
-    const by = boy3(Y3)
-    const bz = boy3(Z3)
-    if (!(bx > 1e-6) || !(by > 1e-6) || !(bz > 1e-6)) return null
-    /* Doğru odakta üç eksenin metre başına birim uzunluğu eşit olur. */
-    const k = [bx / lx, by / ly, bz / lz]
-    const ort = (k[0] + k[1] + k[2]) / 3
-    const sapma = Math.max(...k.map((v) => Math.abs(v - ort))) / ort
-    return { f, s, O, X3, Y3, Z3, olcek: ort, sapma }
-  }
+  /* Diklik denklemleri modül düzeyinde: elle çözüm de aynısını kullanıyor. */
+  const coz = (f) => dikCozum(P, f, cx, cy, lx, ly, lz)
 
   let enIyi = null
   for (let i = 0; i <= 60; i++) {

@@ -4372,6 +4372,47 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   })()
 
   /*
+   * MEKÂN DENEMESİNİN KANATLARI.
+   *
+   * "Kendi mekânında dene" tasarımı fotoğrafa gerçek perspektifle
+   * oturtuyor. L, U ve açılı yerleşimde ekran tek bir düzlem değil:
+   * kanatlar birbirine açıyla bağlanıyor ve duvarda yan yana durmuyor.
+   * Düz çizilirse köşe kayboluyor, fotoğrafta duvarın üstüne yapışmış
+   * tek bir dikdörtgen görünüyordu.
+   *
+   * Liste: her kanadın eni (m), boyu (m) ve duvar düzlemine göre açısı
+   * (derece). Açılar birleşim geometrisinden olduğu gibi geliyor
+   * (bkz. birlesimGeometrisi → yon), yani tasarım ekranında görülen
+   * duruşun aynısı.
+   */
+  const mekanKanatlari = (() => {
+    const uyeler = Array.isArray(grup?.uyeler) ? grup.uyeler : null
+    if (uyeler && uyeler.length > 1) {
+      const dizi = ekranSeridi
+        .filter((e) => uyeler.includes(e.id) && Number.isFinite(e.yon))
+        .map((e) => ({
+          enM: e.wm,
+          boyM: e.hm,
+          /* İŞARET TERS: birleşim geometrisinde büyük derinlik UZAK,
+             mekân denemesinde ise büyük derinlik KAMERAYA YAKIN. */
+          aciDer: (-e.yon * 180) / Math.PI,
+          icerikUrl: e.contentUrl || null,
+        }))
+      if (dizi.length > 1 && dizi.every((k) => k.enM > 0 && k.boyM > 0)) return dizi
+    }
+    if (lEkran && !cokluAktif && tasarimWm > 0 && tasarimHm > 0) {
+      /* Tek ekranın köşede katlanması: 90°'lik köşe iki yana eşit açılıyor. */
+      const d = (lYon || 'ice') === 'disa' ? 1 : -1
+      const sol = (tasarimWm * lEkran.solCols) / lEkran.cols
+      return [
+        { enM: sol, boyM: tasarimHm, aciDer: 45 * d },
+        { enM: tasarimWm - sol, boyM: tasarimHm, aciDer: -45 * d },
+      ]
+    }
+    return null
+  })()
+
+  /*
    * KÖŞE İKİ ÇİZİLMİŞ MEKÂNDA DA ÇALIŞIYOR.
    *
    * İç mekânda köşe odanın kendi köşesi, dış mekânda binanın döndüğü köşe.
@@ -12177,6 +12218,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             enM={tasarimWm}
             boyM={tasarimHm}
             icerikUrl={contentUrl || null}
+            kanatlar={mekanKanatlari}
             onKapat={() => setMekanDeneAcik(false)}
             onUygula={mekanDeneUygula}
           />

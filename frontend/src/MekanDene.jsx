@@ -1,67 +1,96 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  mekaniCozumle,
-  duvarDortgeni,
-  tasarimKoseleri,
-  tasarimMerkezi,
-  eksenOkUcu,
-  elleEksenTakimi,
-  uygunYer,
-} from './mekanEksen.js'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { elleEksenCozum, kanatKoseleri, tasarimKoseleri, tasarimMerkezi, duvarDortgeni } from './mekanEksen.js'
 import { exif35mmOdak } from './exifOdak.js'
+import { OTO_EKSEN_V1 } from './featureFlags.js'
+
+const MekanDeneOto = lazy(() => import('./MekanDeneOto.jsx'))
 
 /**
- * "KENDİ MEKÂNINDA DENE" — fotoğraf yükle, tasarım kendiliğinden otursun.
+ * ═══════════════════════════════════════════════════════════════════════
+ * "KENDİ MEKÂNINDA DENE" — OKLARI KULLANICI YERLEŞTİRİYOR.
+ * ═══════════════════════════════════════════════════════════════════════
  *
- * Kullanıcıdan istenen tek şey fotoğraf. Program fotoğraftaki düz çizgileri
- * bulup x/y/z eksenlerini çıkarıyor (bkz. mekanEksen.js), arka duvarı
- * ölçüyor ve tasarımı oraya gerçek ölçüsüyle koyuyor.
+ * Fotoğraf yüklenince tasarım olduğu gibi görünüyor ve ortasında üç ok
+ * çıkıyor. Kullanıcı beyaz noktayı duvarın köşesine, kırmızıyı duvar
+ * dibine, yeşili köşedeki dikey kenara, maviyi yan duvarın dibine
+ * sürüklüyor. Duvarın eğimi bu üç yönden hesaplanıyor; tasarım gerçek
+ * perspektifle oraya oturuyor ve her sürüklemede anında güncelleniyor.
  *
- * NEDEN AYRI PENCERE: yerleştirme bir kez yapılıyor ve dikkat isteyen bir
- * iş. Ana ekranda yapılsaydı sol paneldeki her ayar, ortadaki her tutamak
- * bu işin üstüne binerdi. Burada yalnızca fotoğraf, tasarım ve üç ok var;
- * "Bu mekânı kullan" denince sonuç ana ekrana dönüyor.
+ * NEDEN ÇİZGİ ARAMA KALKTI: program fotoğraftaki düz çizgileri kendi
+ * buluyordu. Sitenin kendi fotoğraflarında çalışıyordu ama gerçek
+ * mekânlarda sık sık yanlış duvarı seçiyor, bazen de hiç ölçü
+ * çıkaramayıp kullanıcıyı boş bir hata ekranında bırakıyordu. Dört
+ * noktayı işaretlemek birkaç saniye sürüyor ve HER fotoğrafta aynı
+ * sonucu veriyor. Eski yol silinmedi: OTO_EKSEN_V1 açılınca geri geliyor
+ * (bkz. MekanDeneOto.jsx, git etiketi "foto-yerlesim-v1").
  *
- * ESKİ YOL DURUYOR: dört köşe işaretlemeli eski akış (FOTO_YERLESIM_V1)
- * silinmedi; "Kendi fotoğrafım" düğmesi onu açmaya devam ediyor.
+ * YAPIŞTIRMA YOK: ok ucu nereye bırakılırsa orada kalıyor. En yakın
+ * kenara çekmek, kullanıcının bilerek koyduğu noktayı oynatıyor ve
+ * düzeltmesi imkânsız hâle geliyor.
  */
 
-const EKSEN_RENGI = { x: '#e5484d', y: '#30a46c', z: '#3b82f6' }
-/* Döndürme halkasının yarıçapı; oklar bunun dışında bitiyor. */
-const HALKA = 30
+const EKSEN = {
+  x: { renk: '#e5484d', ad: 'X', etiket: 'Duvar dibi (sağa)' },
+  y: { renk: '#30a46c', ad: 'Y', etiket: 'Köşedeki dikey kenar' },
+  z: { renk: '#3b82f6', ad: 'Z', etiket: 'Yan duvar dibi (derinlik)' },
+}
+const TUTAMAKLAR = ['o', 'x', 'y', 'z']
 
-/** 1,25 → "1,25" (virgüllü, en çok iki basamak). */
+/* Fotoğraf yeni geldiğinde okların durduğu yer — kadrajın ortası. */
+const BASLANGIC = {
+  o: { x: 0.46, y: 0.70 },
+  x: { x: 0.72, y: 0.75 },
+  y: { x: 0.46, y: 0.40 },
+  z: { x: 0.21, y: 0.78 },
+}
+
 const yaz = (v, basamak = 2) =>
   Number.isFinite(v) ? String(Number(v.toFixed(basamak))).replace('.', ',') : ''
 const oku = (s) => Number(String(s).replace(',', '.'))
+const sinirli = (v, a, b) => Math.min(b, Math.max(a, v))
 
-/** 0–1 oranlı noktaları SVG yoluna çevirir. */
+/** 0–1 oranlı dört noktayı SVG yoluna çevirir. */
 const yol = (k, W, H) =>
   k && k.length === 4
     ? `M ${k[0].x * W} ${k[0].y * H} L ${k[1].x * W} ${k[1].y * H} L ${k[2].x * W} ${k[2].y * H} L ${k[3].x * W} ${k[3].y * H} Z`
     : ''
 
-export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
+export default function MekanDene(props) {
+  if (OTO_EKSEN_V1) {
+    return (
+      <Suspense fallback={null}>
+        <MekanDeneOto {...props} />
+      </Suspense>
+    )
+  }
+  return <MekanDeneElle {...props} />
+}
+
+function MekanDeneElle({ enM, boyM, icerikUrl, kanatlar, onKapat, onUygula }) {
   const [dosya, setDosya] = useState(null)
   const [url, setUrl] = useState(null)
-  const [durum, setDurum] = useState('bos') /* bos | cozuluyor | hazir | basarisiz */
-  const [coz, setCoz] = useState(null)
+  const [odakPx, setOdakPx] = useState(0)
+  const [nokta, setNokta] = useState(BASLANGIC)
+  const [secili, setSecili] = useState('o')
+  const [olcuEkseni, setOlcuEkseni] = useState('x')
+  const [olcuM, setOlcuM] = useState('')
   const [kameraY, setKameraY] = useState('1,60')
-  /* Ölçek tavandan kuruluyorsa dayanak bu: duvarın yüksekliği. */
-  const [duvarY, setDuvarY] = useState('2,70')
   const [kameraDuzenle, setKameraDuzenle] = useState(false)
-  const [yer, setYer] = useState({ x: 0, y: 1.2, z: 0 })
+  const [yer, setYer] = useState({ x: 0, y: 1.5, z: 0 })
   const [donus, setDonus] = useState(0)
-  const [elleKipi, setElleKipi] = useState(false)
   const [kutuBoyut, setKutuBoyut] = useState({ w: 0, h: 0 })
+  const [imlec, setImlec] = useState(null)
 
   const dosyaRef = useRef(null)
+  const kapsayiciRef = useRef(null)
   const kutuRef = useRef(null)
+  const imgRef = useRef(null)
   const surukleRef = useRef(null)
-  /* Kullanıcı yüksekliği elle verdiyse ölçek düzeltmesi devreye girmiyor. */
-  const elleYukseklikRef = useRef(false)
-  const duvarYRef = useRef('2,70')
-  duvarYRef.current = duvarY
+  /* Çözüm bir an tutmazsa ekran boşalmasın: son geçerli takım saklanıyor. */
+  const sonCozRef = useRef(null)
+
+  const W = kutuBoyut.w
+  const H = kutuBoyut.h
 
   /* Fotoğrafın ekranda kapladığı kutu: SVG koordinatları buna göre. */
   useEffect(() => {
@@ -79,33 +108,6 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
 
   useEffect(() => () => { if (url) URL.revokeObjectURL(url) }, [url])
 
-  const cozumle = useCallback(async (adres, yukseklik, exifPx) => {
-    setDurum('cozuluyor')
-    /* Bir kare bekle: "Çözümleniyor" yazısı ekrana çıksın, sonra ağır iş. */
-    await new Promise((c) => setTimeout(c, 30))
-    const s = await mekaniCozumle(adres, {
-      kameraYuksekligiM: yukseklik,
-      odakPx: exifPx || undefined,
-      hedefDuvarBoyM: oku(duvarYRef.current),
-      /* Kullanıcı KAMERA yüksekliğini elle verdiyse tavan dayanağı kapalı. */
-      tavandanOlcek: !elleYukseklikRef.current,
-    }).catch(() => null)
-    if (!s?.ok) {
-      setCoz(null)
-      setDurum('basarisiz')
-      return
-    }
-    setCoz(s)
-    /* Duvarın BOŞ bir yerine: kapı, pencere, pano varsa onlardan kaçınarak. */
-    setYer({ ...uygunYer(s, enM, boyM), z: 0 })
-    setDonus(0)
-    /* Ölçek tavandan düzeltildiyse kutudaki yükseklik de onunla güncel. */
-    if (!elleYukseklikRef.current && !s.tavandanOlcek && s.kameraYuksekligiM > 0) {
-      setKameraY(yaz(s.kameraYuksekligiM))
-    }
-    setDurum('hazir')
-  }, [enM, boyM])
-
   const dosyaSecildi = async (e) => {
     const d = e.target.files?.[0]
     if (!d) return
@@ -113,13 +115,18 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
     const a = URL.createObjectURL(d)
     setDosya(d)
     setUrl(a)
-    setElleKipi(false)
-    elleYukseklikRef.current = false
+    setNokta(BASLANGIC)
+    setSecili('o')
+    setOlcuM('')
+    setDonus(0)
+    sonCozRef.current = null
     /*
-     * EXIF ODAĞI. Telefon kareye odak uzaklığını yazıyor; okunabilirse
-     * kameranın görüş açısı tahmin edilmiyor (bkz. exifOdak.js).
+     * EXIF ODAĞI. Telefon kareye odak uzaklığını yazıyor; okunabiliyorsa
+     * kameranın görüş açısı tahmin edilmiyor. Odak yanlış olduğunda
+     * duvar düzlemi yine doğru çıkıyor, bozulan DERİNLİK oluyor
+     * (ölçüldü: odak %28 şişince Z ekseni %50 şaşıyor, Y %2).
      */
-    let exifPx = null
+    let px = 0
     try {
       const f35 = exif35mmOdak(await d.slice(0, 256 * 1024).arrayBuffer())
       if (f35 > 0) {
@@ -129,163 +136,218 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
           gi.onerror = r
           gi.src = a
         })
-        exifPx = (f35 / 36) * im.naturalWidth
+        px = (f35 / 36) * im.naturalWidth
       }
-    } catch { /* EXIF yoksa olağan: tahmine düşülüyor */ }
-    cozumle(a, oku(kameraY), exifPx)
+    } catch { /* EXIF yoksa olağan: tipik telefon varsayılıyor */ }
+    setOdakPx(px)
   }
 
-  const kameraUygula = () => {
-    setKameraDuzenle(false)
-    if (coz?.tavandanOlcek) {
-      /* Dayanak duvarın yüksekliği: yeni değerle yeniden ölçekleniyor. */
-      const b = oku(duvarY)
-      if (url && b > 1.5 && b < 8) cozumle(url, oku(kameraY), null)
-      return
+  /* ───────────────── çözüm: dört noktadan eksen takımı ───────────────── */
+
+  /* Çözüm fotoğrafın KENDİ pikseliyle çalışıyor; ekrandaki boy değişince bozulmasın. */
+  const [goruntu, setGoruntu] = useState({ w: 1600, h: 1200 })
+
+  const coz = useMemo(() => {
+    if (!url) return null
+    const s = elleEksenCozum({
+      ...nokta,
+      goruntu,
+      odakPx,
+      olcekEkseni: olcuEkseni,
+      olcekM: oku(olcuM) > 0 ? oku(olcuM) : 0,
+      kameraYuksekligiM: oku(kameraY) || 1.6,
+    })
+    if (s?.ok) {
+      sonCozRef.current = s
+      return s
     }
-    const h = oku(kameraY)
-    elleYukseklikRef.current = true
-    if (url && h > 0.3 && h < 4) cozumle(url, h)
-  }
+    return sonCozRef.current ? { ...sonCozRef.current, bayat: true } : null
+  }, [url, nokta, goruntu, odakPx, olcuEkseni, olcuM, kameraY])
 
-  const W = kutuBoyut.w
-  const H = kutuBoyut.h
+  /* Kanat listesi yoksa tasarım tek düz parça. */
+  const kanatListesi = useMemo(
+    () =>
+      Array.isArray(kanatlar) && kanatlar.length > 0
+        ? kanatlar
+        : [{ enM, boyM, aciDer: 0, icerikUrl }],
+    [kanatlar, enM, boyM, icerikUrl],
+  )
 
-  const duvarKose = coz?.duvar?.kose || null
-  const tasarimKose = useMemo(
-    () => (coz ? tasarimKoseleri(coz, { ...yer, enM, boyM, donusDer: donus }) : null),
-    [coz, yer, enM, boyM, donus],
+  const parcalar = useMemo(
+    () => (coz ? kanatKoseleri(coz, { ...yer, donusDer: donus, kanatlar: kanatListesi }) : null),
+    [coz, yer, donus, kanatListesi],
   )
   const merkez = useMemo(() => (coz ? tasarimMerkezi(coz, yer) : null), [coz, yer])
-  /*
-   * EKSEN OKLARI.
-   *
-   * Z ekseni kameraya doğru bakıyor: tam karşıdan çekilmiş bir duvarda
-   * izdüşümü neredeyse NOKTA oluyor, ok çizilemiyor ve tutulamıyordu
-   * (ölçüldü: sentetik odada 0 piksel). Kısa kalan ok ekranda sabit bir
-   * yöne (sol-aşağı) çiziliyor; metre karşılığı ayrıca, küçük bir adımın
-   * gerçek izdüşümünden alınıyor.
-   */
-  const oklar = useMemo(() => {
-    if (!coz || !merkez || !(W > 0)) return null
-    const yap = (ad) => {
-      const u = eksenOkUcu(coz, yer, ad, 0.8)
-      if (!u) return null
-      const dx = (u.x - merkez.x) * W
-      const dy = (u.y - merkez.y) * H
-      const uz = Math.hypot(dx, dy)
-      /* Duyarlılık sınırlanıyor: dejenere izdüşümde bir piksel metrelere
-         dönüşüyor ve tek sürüklemede tasarım −21 m'ye kaçıyordu. */
-      const sinirla = (m) => Math.min(0.02, Math.max(0.0008, m))
-      /*
-       * OK HALKANIN DIŞINDA BİTİYOR.
-       *
-       * Ok ucu döndürme halkasının içinde kalınca, oku tutmak isteyen
-       * parmak halkayı yakalıyor ve ekran dönüyordu (ölçüldü: X oku
-       * sürüklenince dönüş 31° oldu). Ok en az halka yarıçapı + 34
-       * piksel uzunlukta çiziliyor; metre karşılığı gerçek izdüşümden.
-       */
-      if (uz >= 18) {
-        const k = Math.max(1, (HALKA + 34) / uz)
-        return {
-          uc: { x: merkez.x + (dx * k) / W, y: merkez.y + (dy * k) / H },
-          metrePx: sinirla(0.8 / uz),
-          yonX: dx / uz,
-          yonY: dy / uz,
-        }
-      }
-      /* Dejenere: yönü sabit, duyarlılığı 0,1 m'lik adımın izdüşümünden. */
-      const kucuk = eksenOkUcu(coz, yer, ad, 0.1)
-      const kdx = kucuk ? (kucuk.x - merkez.x) * W : 0
-      const kdy = kucuk ? (kucuk.y - merkez.y) * H : 0
-      const kuz = Math.hypot(kdx, kdy)
-      const yx = -0.7071
-      const yy = 0.7071
-      return {
-        uc: { x: merkez.x + (yx * (HALKA + 40)) / W, y: merkez.y + (yy * (HALKA + 40)) / H },
-        metrePx: sinirla(kuz > 0.5 ? 0.1 / kuz : 0.02),
-        yonX: yx,
-        yonY: yy,
-        dejenere: true,
-      }
-    }
-    return { x: yap('x'), y: yap('y'), z: yap('z') }
-  }, [coz, yer, merkez, W, H])
 
   /*
-   * OKLARLA TAŞIMA.
+   * İÇERİĞİN TAMAMININ ÇERÇEVESİ.
    *
-   * Fare ekranda piksel kadar kayıyor; bizim istediğimiz METRE. Okun
-   * görüntüdeki yönü ve uzunluğu biliniyor (0,55 m kaç piksel ediyor),
-   * sürükleme o yöne izdüşürülüp metreye çevriliyor. Böylece uzaktaki
-   * duvarda da yakındaki duvarda da "1 metre" aynı 1 metre oluyor.
+   * Kanadın kendi görseli yoksa içerik BÜTÜN tasarıma ait: her kanat
+   * aynı resmi baştan çizerse içerik kanat sayısı kadar tekrarlanıyor.
+   * Resim tasarımın tamamının çerçevesine koyulup kanada kırpılıyor;
+   * böylece her kanat kendi payına düşen parçayı gösteriyor.
    */
+  const tumCerceve = useMemo(() => {
+    if (!parcalar?.length) return null
+    const hepsi = parcalar.flatMap((p) => p.kose)
+    const xs = hepsi.map((k) => k.x)
+    const ys = hepsi.map((k) => k.y)
+    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }
+  }, [parcalar])
+
   /*
-   * KONUM SINIRLARI.
+   * TASARIMIN İLK YERİ — köşenin biraz sağında, göz hizasında.
    *
-   * Tasarımın duvardan metrelerce kaçması bir seçenek değil, bir hata:
-   * fotoğrafın dışına çıkınca ne görünüyor ne de geri getirilebiliyor.
-   * Duvarın eni kadar yanlara, zeminden 6 m yukarı, duvardan 3 m öne.
+   * Başlangıç noktası duvarın köşesi olduğu için tasarımı oraya koymak
+   * onu zemine ve köşeye yapıştırıyor; kullanıcı ne tasarımı ne de
+   * okları ayırt edebiliyor.
    */
-  const kisitla = (ad, v) => {
-    const en = coz?.duvar?.enM || 4
-    const sinir = ad === 'x' ? [-en, en] : ad === 'y' ? [0, 6] : [-1.5, 3]
-    return Number(Math.min(sinir[1], Math.max(sinir[0], v)).toFixed(3))
+  const ilkYerRef = useRef(false)
+  useEffect(() => {
+    if (!url) { ilkYerRef.current = false; return }
+    if (ilkYerRef.current || !coz?.ok) return
+    ilkYerRef.current = true
+    setYer({ x: enM / 2 + 0.2, y: Math.max(1.2, boyM / 2 + 0.9), z: 0 })
+  }, [url, coz, enM, boyM])
+
+  /* ───────────────── sürükleme ───────────────── */
+
+  const oranla = (e) => {
+    const r = kutuRef.current?.getBoundingClientRect()
+    if (!r) return { x: 0, y: 0 }
+    return {
+      x: sinirli((e.clientX - r.left) / r.width, 0, 1),
+      y: sinirli((e.clientY - r.top) / r.height, 0, 1),
+    }
   }
 
-  const okuTut = (ad) => (e) => {
-    const o = oklar?.[ad]
-    if (!merkez || !o) return
+  const tutamakTut = (ad) => (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    /* Klavye okları kapsayıcının tuş dinleyicisine bağlı; odak oraya alınıyor. */
+    kapsayiciRef.current?.focus({ preventScroll: true })
+    setSecili(ad)
+    surukleRef.current = { tip: 'tutamak', ad }
+    setImlec(oranla(e))
+  }
+
+  /*
+   * TASARIMI SÜRÜKLEME — pikseli metreye çeviren 2×2.
+   *
+   * Fare pikselle kayıyor, tasarımın konumu metre. Merkezin görüntüdeki
+   * yerinin x ve y'ye göre türevi alınıp (5 cm'lik iki küçük adım)
+   * matris ters çevriliyor; böylece uzaktaki duvarda da yakındakinde de
+   * tasarım parmağın altında kalıyor.
+   */
+  const tasarimTut = (e) => {
+    if (!coz?.ok || !merkez || !(W > 0)) return
+    const adim = 0.05
+    const mx = tasarimMerkezi(coz, { ...yer, x: yer.x + adim })
+    const my = tasarimMerkezi(coz, { ...yer, y: yer.y + adim })
+    if (!mx || !my) return
+    const a = ((mx.x - merkez.x) * W) / adim
+    const b = ((my.x - merkez.x) * W) / adim
+    const c = ((mx.y - merkez.y) * H) / adim
+    const d = ((my.y - merkez.y) * H) / adim
+    const det = a * d - b * c
+    if (!(Math.abs(det) > 1e-6)) return
     e.preventDefault()
     e.currentTarget.setPointerCapture?.(e.pointerId)
     surukleRef.current = {
-      ad,
+      tip: 'tasarim',
       bx: e.clientX,
       by: e.clientY,
       bas: { ...yer },
-      /* Sürüklemenin ok yönündeki bileşeni metreye çevriliyor. */
-      mx: o.yonX * o.metrePx,
-      my: o.yonY * o.metrePx,
+      ters: [d / det, -b / det, -c / det, a / det],
     }
   }
 
   const sureklen = (e) => {
     const s = surukleRef.current
     if (!s) return
-    const dx = e.clientX - s.bx
-    if (s.ad === 'donus') {
-      /* Yatay sürükleme dereceye: 2 piksel ≈ 1°. */
-      setDonus(Math.round(s.basDonus + dx / 2))
+    if (s.tip === 'tutamak') {
+      const p = oranla(e)
+      setImlec(p)
+      setNokta((o) => ({ ...o, [s.ad]: p }))
       return
     }
+    const dx = e.clientX - s.bx
     const dy = e.clientY - s.by
-    const m = dx * s.mx + dy * s.my
-    setYer({ ...s.bas, [s.ad]: kisitla(s.ad, s.bas[s.ad] + m) })
+    setYer({
+      ...s.bas,
+      x: Number((s.bas.x + s.ters[0] * dx + s.ters[1] * dy).toFixed(3)),
+      y: Math.max(0, Number((s.bas.y + s.ters[2] * dx + s.ters[3] * dy).toFixed(3))),
+    })
   }
-  const birak = () => { surukleRef.current = null }
+  const birak = () => { surukleRef.current = null; setImlec(null) }
 
-  const olcuMetni = coz
-    ? `${yaz(coz.duvar.enM, 1)} × ${yaz(coz.duvar.boyM, 1)} m`
-    : ''
+  /* Seçili ok ucu klavye oklarıyla bir piksel oynuyor. */
+  const tusBas = (e) => {
+    if (!secili || !(W > 0)) return
+    const adim = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
+    if (!adim) return
+    e.preventDefault()
+    setNokta((o) => ({
+      ...o,
+      [secili]: {
+        x: sinirli(o[secili].x + adim[0] / W, 0, 1),
+        y: sinirli(o[secili].y + adim[1] / H, 0, 1),
+      },
+    }))
+  }
+
+  /* ───────────────── sonucu ana ekrana ver ───────────────── */
 
   const uygula = () => {
-    if (!coz || !tasarimKose || !dosya) return
+    if (!coz?.ok || !dosya) return
+    const duz = tasarimKoseleri(coz, { ...yer, enM, boyM, donusDer: donus })
+    if (!duz) return
+    /*
+     * Duvar dikdörtgeni ana ekrandaki ölçeğin dayanağı. Çok geniş
+     * tutulursa köşeleri kameranın arkasına düşüp hiç çizilemiyor;
+     * sığana kadar daraltılıyor.
+     */
+    let duvar = null
+    let enD = coz.duvar.enM
+    let boyD = coz.duvar.boyM
+    for (let i = 0; i < 8 && !duvar; i++) {
+      const d = duvarDortgeni({ ...coz, duvar: { ...coz.duvar, enM: enD, boyM: boyD } })
+      if (d) { duvar = d; break }
+      enD *= 0.7
+      boyD *= 0.85
+    }
+    if (!duvar) return
     onUygula?.({
       dosya,
       url,
-      duvarKose,
-      duvarEnM: coz.duvar.enM,
-      duvarBoyM: coz.duvar.boyM,
-      tasarimKose,
+      duvarKose: duvar,
+      duvarEnM: enD,
+      duvarBoyM: boyD,
+      tasarimKose: duz,
       yer,
       donus,
     })
   }
 
+  const yaklasik = !coz?.ok || coz.yaklasik
+  /* Bir odanın içinde 5 cm'den kısa ya da 40 m'den uzun bir kenar yok. */
+  const sacmaOlcek =
+    !!coz?.ok && ['x', 'y', 'z'].some((ad) => !(coz.kenarM?.[ad] > 0.05 && coz.kenarM[ad] < 40))
+
+  /* ───────────────── çizim ───────────────── */
+
+  const tutamakPx = (ad) => ({ x: nokta[ad].x * W, y: nokta[ad].y * H })
+
   return (
-    <div className="fixed inset-0 z-[120] flex flex-col bg-[#0d1117] text-neutral-100">
+    <div
+      ref={kapsayiciRef}
+      className="fixed inset-0 z-[120] flex flex-col bg-[#0d1117] text-neutral-100 outline-none"
+      tabIndex={-1}
+      onKeyDown={tusBas}
+    >
       {/* Üst şerit */}
-      <div className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 py-2.5">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-white/10 px-4 py-2.5">
         <button
           type="button"
           onClick={onKapat}
@@ -295,48 +357,39 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
           ×
         </button>
         <b className="text-[16px] font-semibold">Kendi mekânında dene</b>
-        {coz && (
+        {url && (
           <span className="ml-auto flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[13px]">
-            <span>Arka duvar ≈ <b>{olcuMetni}</b></span>
-            <span className="text-neutral-400">·</span>
-            {/*
-              ÖLÇEĞİN DAYANAĞI NE İSE O YAZIYOR.
-
-              Tavan çizgisi bulunduğunda ölçek "duvar 2,7 m" varsayımından
-              geliyor (bkz. mekanEksen → olcek). O durumda kullanıcıya
-              kamera yüksekliğini sormak yanıltıcı: düzeltilecek sayı
-              duvarın yüksekliği. Tavan bulunamadıysa dayanak yine kamera
-              yüksekliği.
-            */}
-            {kameraDuzenle ? (
-              <>
-                <span className="text-neutral-400">
-                  {coz?.tavandanOlcek ? 'duvar yüksekliği' : 'kamera yüksekliği'}
-                </span>
-                <input
-                  value={coz?.tavandanOlcek ? duvarY : kameraY}
-                  onChange={(e) => (coz?.tavandanOlcek ? setDuvarY(e.target.value) : setKameraY(e.target.value))}
-                  onKeyDown={(e) => e.key === 'Enter' && kameraUygula()}
-                  inputMode="decimal"
-                  className="w-14 rounded border border-white/20 bg-transparent px-1 py-0.5 text-center text-[13px]"
-                />
-                <button type="button" onClick={kameraUygula} className="font-semibold text-sky-400">uygula</button>
-              </>
+            {yaklasik ? (
+              kameraDuzenle ? (
+                <>
+                  <span className="text-neutral-400">kamera yüksekliği</span>
+                  <input
+                    value={kameraY}
+                    onChange={(e) => setKameraY(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') setKameraDuzenle(false) }}
+                    inputMode="decimal"
+                    className="w-14 rounded border border-white/20 bg-transparent px-1 py-0.5 text-center text-[13px]"
+                  />
+                  <button type="button" onClick={() => setKameraDuzenle(false)} className="font-semibold text-sky-400">tamam</button>
+                </>
+              ) : (
+                <>
+                  <span className="text-neutral-400">
+                    Yaklaşık ölçü — kamera yüksekliği {kameraY} m varsayıldı
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setKameraDuzenle(true)}
+                    className="font-semibold text-sky-400 underline underline-offset-2"
+                  >
+                    düzelt
+                  </button>
+                </>
+              )
             ) : (
-              <>
-                <span className="text-neutral-400">
-                  {coz?.tavandanOlcek
-                    ? `duvar yüksekliği ${duvarY} m varsayıldı`
-                    : `kamera yüksekliği ${kameraY} m`}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setKameraDuzenle(true)}
-                  className="font-semibold text-sky-400 underline underline-offset-2"
-                >
-                  düzelt
-                </button>
-              </>
+              <span>
+                Ölçek: <b>{EKSEN[olcuEkseni].ad} = {olcuM} m</b>
+              </span>
             )}
           </span>
         )}
@@ -348,8 +401,8 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
           {!url && (
             <div className="flex flex-col items-center gap-4 text-center">
               <p className="m-0 max-w-sm text-[15px] text-neutral-400">
-                Mekânınızın fotoğrafını yükleyin. Duvarın tabanı ve köşeleri görünsün —
-                program çizgilerden kendiliğinden ölçü çıkarıyor.
+                Mekânınızın fotoğrafını yükleyin. Tasarım fotoğrafın üstünde çıkacak;
+                okları duvarın köşesine ve kenarlarına siz sürükleyeceksiniz.
               </p>
               <button
                 type="button"
@@ -359,140 +412,122 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
                 Fotoğraf seç
               </button>
               <p className="m-0 text-[12.5px] text-neutral-500">
-                Fotoğraf bilgisayarınızdan çıkmıyor; çözümleme tarayıcıda yapılıyor.
+                Fotoğraf bilgisayarınızdan çıkmıyor; her şey tarayıcıda yapılıyor.
               </p>
             </div>
           )}
 
           {url && (
             <div ref={kutuRef} className="relative max-h-full max-w-full">
-              <img src={url} alt="" className="block max-h-[78vh] max-w-full select-none" draggable="false" />
+              <img
+                ref={imgRef}
+                src={url}
+                alt=""
+                className="block max-h-[78vh] max-w-full select-none"
+                draggable="false"
+                onLoad={(e) => setGoruntu({ w: e.currentTarget.naturalWidth || 1600, h: e.currentTarget.naturalHeight || 1200 })}
+              />
 
-              {durum === 'cozuluyor' && (
-                <div className="absolute inset-0 grid place-items-center bg-black/55 text-[15px] font-semibold">
-                  Çizgiler aranıyor…
-                </div>
-              )}
-
-              {durum === 'hazir' && W > 0 && (
+              {W > 0 && (
                 <svg
-                  className="absolute inset-0 h-full w-full"
+                  className="absolute inset-0 h-full w-full touch-none"
                   viewBox={`0 0 ${W} ${H}`}
                   onPointerMove={sureklen}
                   onPointerUp={birak}
-                  onPointerLeave={birak}
+                  onPointerCancel={birak}
                 >
-                  {/* Duvar çerçevesi */}
-                  {duvarKose && (
-                    <path d={yol(duvarKose, W, H)} fill="rgba(56,189,248,.08)" stroke="#38bdf8" strokeWidth="1" strokeDasharray="5 4" />
-                  )}
-                  {/* Tasarım */}
-                  {tasarimKose && (
-                    <>
-                      <path d={yol(tasarimKose, W, H)} fill="#0b0f14" fillOpacity="0.92" stroke="#e2e8f0" strokeWidth="1.2" />
-                      {icerikUrl && (
-                        <>
-                          <defs>
-                            <clipPath id="tasarimKirp">
-                              <path d={yol(tasarimKose, W, H)} />
-                            </clipPath>
-                          </defs>
-                          <image
-                            href={icerikUrl}
-                            x={Math.min(...tasarimKose.map((k) => k.x)) * W}
-                            y={Math.min(...tasarimKose.map((k) => k.y)) * H}
-                            width={(Math.max(...tasarimKose.map((k) => k.x)) - Math.min(...tasarimKose.map((k) => k.x))) * W}
-                            height={(Math.max(...tasarimKose.map((k) => k.y)) - Math.min(...tasarimKose.map((k) => k.y))) * H}
-                            preserveAspectRatio="none"
-                            clipPath="url(#tasarimKirp)"
-                            opacity="0.95"
-                          />
-                        </>
-                      )}
-                    </>
-                  )}
-                  {/*
-                    DÖNDÜRME HALKASI OKLARDAN ÖNCE ÇİZİLİYOR.
-
-                    SVG'de sonra çizilen üstte kalır ve tıklamayı o alır.
-                    Halka sonra çizildiğinde, merkezden çıkan okların
-                    tutma alanıyla çakıştığı yerde parmağı halka
-                    yakalıyor, kullanıcı oku sürüklediğini sanırken ekran
-                    dönüyordu (ölçüldü: X oku → dönüş 31°). Sıra ters
-                    çevrildi; ayrıca oklar halkanın dışında bitiyor.
-                  */}
-                  {merkez && (
-                    <g
-                      style={{ cursor: 'grab' }}
-                      onPointerDown={(e) => {
-                        e.preventDefault()
-                        e.currentTarget.setPointerCapture?.(e.pointerId)
-                        surukleRef.current = { ad: 'donus', bx: e.clientX, by: 0, bas: { ...yer }, basDonus: donus }
-                      }}
-                    >
-                      <circle
-                        cx={merkez.x * W}
-                        cy={merkez.y * H}
-                        r={HALKA}
-                        fill="none"
-                        stroke="#eab308"
-                        strokeWidth="2"
-                        strokeDasharray="4 5"
-                        opacity="0.85"
-                      />
-                      <circle cx={merkez.x * W} cy={merkez.y * H} r={HALKA} fill="none" stroke="transparent" strokeWidth="14" />
+                  {/* Tasarım — kanatlar uzaktan yakına. */}
+                  {parcalar?.map((p) => (
+                    <g key={p.dizin} style={{ cursor: 'move' }} onPointerDown={tasarimTut}>
+                      <path d={yol(p.kose, W, H)} fill="#0b0f14" fillOpacity="0.92" stroke="#e2e8f0" strokeWidth="1.2" />
+                      {(p.icerikUrl || icerikUrl) && (() => {
+                        const kendi = Boolean(p.icerikUrl)
+                        const c = kendi
+                          ? {
+                            x0: Math.min(...p.kose.map((k) => k.x)),
+                            x1: Math.max(...p.kose.map((k) => k.x)),
+                            y0: Math.min(...p.kose.map((k) => k.y)),
+                            y1: Math.max(...p.kose.map((k) => k.y)),
+                          }
+                          : tumCerceve
+                        if (!c) return null
+                        return (
+                          <>
+                            <defs>
+                              <clipPath id={`kanatKirp${p.dizin}`}>
+                                <path d={yol(p.kose, W, H)} />
+                              </clipPath>
+                            </defs>
+                            <image
+                              href={kendi ? p.icerikUrl : icerikUrl}
+                              x={c.x0 * W}
+                              y={c.y0 * H}
+                              width={(c.x1 - c.x0) * W}
+                              height={(c.y1 - c.y0) * H}
+                              preserveAspectRatio="none"
+                              clipPath={`url(#kanatKirp${p.dizin})`}
+                              opacity="0.95"
+                            />
+                          </>
+                        )
+                      })()}
                     </g>
-                  )}
-                  {/* Eksen okları — halkanın üstünde, dışarı doğru uzanıyor. */}
-                  {merkez && oklar && ['x', 'y', 'z'].map((ad) => {
-                    const o = oklar[ad]
-                    if (!o) return null
-                    const x2 = o.uc.x * W
-                    const y2 = o.uc.y * H
-                    /* Ok halkanın kenarından başlıyor: ortadaki tutma alanı halkanın. */
-                    const uz = Math.max(1, Math.hypot(x2 - merkez.x * W, y2 - merkez.y * H))
-                    const x1 = merkez.x * W + ((x2 - merkez.x * W) / uz) * (HALKA + 3)
-                    const y1 = merkez.y * H + ((y2 - merkez.y * H) / uz) * (HALKA + 3)
+                  ))}
+
+                  {/* Eksen çizgileri — ince ve sık kesikli, fotoğrafın kenarını kapatmasın. */}
+                  {['x', 'y', 'z'].map((ad) => (
+                    <line
+                      key={ad}
+                      x1={tutamakPx('o').x}
+                      y1={tutamakPx('o').y}
+                      x2={tutamakPx(ad).x}
+                      y2={tutamakPx(ad).y}
+                      stroke={EKSEN[ad].renk}
+                      strokeWidth="1.25"
+                      strokeDasharray="3 2"
+                    />
+                  ))}
+
+                  {/* Tutamaklar */}
+                  {TUTAMAKLAR.map((ad) => {
+                    const p = tutamakPx(ad)
+                    const renk = ad === 'o' ? '#ffffff' : EKSEN[ad].renk
                     return (
-                      <g key={ad} style={{ cursor: 'grab' }} onPointerDown={okuTut(ad)}>
-                        <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={EKSEN_RENGI[ad]} strokeWidth="3" strokeLinecap="round" />
-                        <circle cx={x2} cy={y2} r="9" fill={EKSEN_RENGI[ad]} />
-                        <text x={x2} y={y2 + 4} textAnchor="middle" fontSize="10" fontWeight="700" fill="#fff">
-                          {ad.toUpperCase()}
-                        </text>
-                        {/* Tutma alanı: ince çizgiyi parmakla yakalamak zor. */}
-                        <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth="24" />
+                      <g key={ad} style={{ cursor: 'grab' }} onPointerDown={tutamakTut(ad)}>
+                        {secili === ad && (
+                          <circle cx={p.x} cy={p.y} r="11" fill="none" stroke={renk} strokeWidth="1.5" opacity="0.65" />
+                        )}
+                        <circle cx={p.x} cy={p.y} r="5" fill={renk} stroke="#0b0f14" strokeWidth="1.5" />
+                        {ad !== 'o' && (
+                          <text x={p.x + 11} y={p.y - 9} fontSize="11" fontWeight="700" fill={renk}>
+                            {EKSEN[ad].ad}
+                          </text>
+                        )}
+                        {/* Tutma alanı: 5 pikseli parmakla yakalamak zor. */}
+                        <circle cx={p.x} cy={p.y} r="18" fill="transparent" />
                       </g>
                     )
                   })}
                 </svg>
               )}
 
-              {durum === 'basarisiz' && (
-                <div className="absolute inset-0 grid place-items-center bg-black/70 p-6 text-center">
-                  <div>
-                    <p className="m-0 mb-1 text-[16px] font-semibold">Fotoğraftan ölçü çıkaramadım</p>
-                    <p className="m-0 mb-4 max-w-sm text-[14px] text-neutral-400">
-                      Duvarın tabanı ya da köşeleri görünmüyor olabilir. Eksenleri elle
-                      işaretlerseniz yerleştirme yine gerçek ölçüde olur.
-                    </p>
-                    <div className="flex flex-wrap justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setElleKipi(true)}
-                        className="rounded-full bg-sky-600 px-5 py-2.5 text-[14px] font-semibold hover:bg-sky-500"
-                      >
-                        Eksenleri elle işaretle
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => dosyaRef.current?.click()}
-                        className="rounded-full border border-white/25 px-5 py-2.5 text-[14px] font-semibold hover:border-white/50"
-                      >
-                        Başka fotoğraf
-                      </button>
-                    </div>
-                  </div>
+              {/* Büyüteç — yalnızca sürüklerken, noktanın üstünde. */}
+              {imlec && (
+                <div
+                  className="pointer-events-none absolute h-28 w-28 overflow-hidden rounded-full border-2 border-sky-400 shadow-lg"
+                  style={{
+                    left: `calc(${imlec.x * 100}% - 56px)`,
+                    /* Üst kenara yakın noktada büyüteç kadrajın dışına taşıyordu:
+                       orada aşağıya geçiyor. */
+                    top: imlec.y < 0.22 ? `calc(${imlec.y * 100}% + 28px)` : `calc(${imlec.y * 100}% - 140px)`,
+                    backgroundImage: `url(${url})`,
+                    backgroundRepeat: 'no-repeat',
+                    backgroundSize: `${W * 4}px ${H * 4}px`,
+                    backgroundPosition: `${-imlec.x * W * 4 + 56}px ${-imlec.y * H * 4 + 56}px`,
+                  }}
+                >
+                  <div className="absolute left-1/2 top-0 h-full w-px bg-sky-400/70" />
+                  <div className="absolute left-0 top-1/2 h-px w-full bg-sky-400/70" />
                 </div>
               )}
             </div>
@@ -500,25 +535,72 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
         </div>
 
         {/* Yan panel */}
-        {url && durum === 'hazir' && (
-          <aside className="shrink-0 border-t border-white/10 p-4 lg:w-72 lg:border-l lg:border-t-0">
-            <h3 className="m-0 mb-1 text-[14px] font-semibold">Konum</h3>
-            <p className="m-0 mb-3 text-[12.5px] text-neutral-400">
-              Okları sürükleyin ya da metreyi yazın.
+        {url && (
+          <aside className="shrink-0 overflow-y-auto border-t border-white/10 p-4 lg:w-80 lg:border-l lg:border-t-0">
+            <h3 className="m-0 mb-1 text-[14px] font-semibold">Okları yerleştirin</h3>
+            <ol className="m-0 mb-3 list-none p-0 text-[12.5px] text-neutral-400">
+              <li className="mb-1 flex items-start gap-2">
+                <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-white" />
+                Beyaz noktayı duvarın köşesine (zemin hizası).
+              </li>
+              {['x', 'y', 'z'].map((ad) => (
+                <li key={ad} className="mb-1 flex items-start gap-2">
+                  <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: EKSEN[ad].renk }} />
+                  {EKSEN[ad].etiket}
+                </li>
+              ))}
+            </ol>
+            <p className="m-0 mb-4 text-[12px] text-neutral-500">
+              Seçili noktayı klavye oklarıyla bir piksel oynatabilirsiniz.
             </p>
+
+            {/* Ölçek */}
+            <div className="mb-4 rounded-lg border border-white/10 p-3">
+              <div className="mb-1.5 text-[13px] font-semibold">Gerçek uzunluk (isteğe bağlı)</div>
+              <div className="mb-2 flex gap-1">
+                {['x', 'y'].map((ad) => (
+                  <button
+                    key={ad}
+                    type="button"
+                    onClick={() => setOlcuEkseni(ad)}
+                    className={`flex-1 rounded-md border px-2 py-1.5 text-[12.5px] font-semibold ${
+                      olcuEkseni === ad ? 'border-sky-500 bg-sky-500/15 text-sky-300' : 'border-white/15 text-neutral-400'
+                    }`}
+                  >
+                    {EKSEN[ad].ad} oku
+                  </button>
+                ))}
+              </div>
+              <label className="flex items-center gap-2">
+                <input
+                  value={olcuM}
+                  onChange={(e) => setOlcuM(e.target.value)}
+                  placeholder="yazılmazsa yaklaşık"
+                  inputMode="decimal"
+                  className="min-w-0 flex-1 rounded border border-white/20 bg-transparent px-2 py-1.5 text-right text-[14px] placeholder:text-[11.5px] placeholder:text-neutral-600"
+                />
+                <span className="text-[12px] text-neutral-500">m</span>
+              </label>
+              <p className="m-0 mt-1.5 text-[11.5px] text-neutral-500">
+                O okun gösterdiği kenarın gerçek uzunluğu. Yazılırsa bütün ölçek ondan hesaplanır.
+              </p>
+            </div>
+
+            {/* Konum */}
+            <h3 className="m-0 mb-2 text-[14px] font-semibold">Tasarımın yeri</h3>
             {[
-              { ad: 'x', etiket: 'X — sağa', adim: 0.1 },
-              { ad: 'y', etiket: 'Y — yukarı', adim: 0.1 },
-              { ad: 'z', etiket: 'Z — kameraya doğru', adim: 0.05 },
+              { ad: 'x', etiket: 'X — köşeden sağa' },
+              { ad: 'y', etiket: 'Y — zeminden yukarı' },
+              { ad: 'z', etiket: 'Z — duvardan öne' },
             ].map((e) => (
               <label key={e.ad} className="mb-2.5 flex items-center gap-2">
-                <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: EKSEN_RENGI[e.ad] }} />
+                <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: EKSEN[e.ad].renk }} />
                 <span className="flex-1 text-[13px] text-neutral-300">{e.etiket}</span>
                 <input
                   value={yaz(yer[e.ad])}
                   onChange={(ev) => {
                     const v = oku(ev.target.value)
-                    if (Number.isFinite(v)) setYer((o) => ({ ...o, [e.ad]: kisitla(e.ad, v) }))
+                    if (Number.isFinite(v)) setYer((o) => ({ ...o, [e.ad]: sinirli(v, -40, 40) }))
                   }}
                   inputMode="decimal"
                   className="w-16 rounded border border-white/20 bg-transparent px-1.5 py-1.5 text-right text-[14px]"
@@ -533,7 +615,7 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
                 value={yaz(donus, 0)}
                 onChange={(ev) => {
                   const v = oku(ev.target.value)
-                  if (Number.isFinite(v)) setDonus(v)
+                  if (Number.isFinite(v)) setDonus(sinirli(v, -90, 90))
                 }}
                 inputMode="decimal"
                 className="w-16 rounded border border-white/20 bg-transparent px-1.5 py-1.5 text-right text-[14px]"
@@ -541,267 +623,68 @@ export default function MekanDene({ enM, boyM, icerikUrl, onKapat, onUygula }) {
               <span className="text-[12px] text-neutral-500">°</span>
             </label>
 
+            {/*
+              OKLARIN ÖLÇTÜĞÜ UZUNLUK GÖRÜNÜYOR.
+
+              Ölçek yazılmadığında kamera yüksekliği varsayımından
+              geliyor; oklar kötü yerleştirilirse sonuç sessizce
+              saçmalıyor ve tasarım fotoğrafta birkaç piksele düşüyordu
+              (ölçüldü: kötü işaretlemede 1 m ≈ 1,7 piksel). Üç okun
+              metresi burada yazıyor: sayı tanıdık değilse işaretleme
+              yanlış demektir.
+            */}
+            {coz?.ok && (
+              <div className="mb-3 rounded-lg border border-white/10 p-3 text-[12.5px]">
+                <div className="mb-1 text-neutral-400">Okların ölçtüğü uzunluk</div>
+                {['x', 'y', 'z'].map((ad) => (
+                  <div key={ad} className="flex items-center gap-2">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: EKSEN[ad].renk }} />
+                    <span className="flex-1 text-neutral-300">{EKSEN[ad].ad}</span>
+                    <b className={sacmaOlcek ? 'text-amber-400' : 'text-neutral-200'}>
+                      {yaz(coz.kenarM?.[ad], 2)} m
+                    </b>
+                  </div>
+                ))}
+                {sacmaOlcek && (
+                  <p className="m-0 mt-1.5 text-[11.5px] text-amber-400">
+                    Bu ölçüler gerçekçi değil. Okları duvarın gerçek kenarlarına
+                    koyun ya da bir kenarın metresini yazın.
+                  </p>
+                )}
+              </div>
+            )}
+
             <div className="mb-4 rounded-lg bg-white/5 p-3 text-[12.5px] text-neutral-400">
               Tasarım: <b className="text-neutral-200">{yaz(enM)} × {yaz(boyM)} m</b>
+              {kanatListesi.length > 1 && <> · {kanatListesi.length} kanat</>}
               <br />
-              {coz?.varsayilanOdak
-                ? 'Kameranın açısı fotoğraftan çıkmadı; tipik telefon kamerası varsayıldı.'
-                : 'Kamera açısı fotoğraftaki çizgilerden hesaplandı.'}
-              {coz && !coz.tabanBulundu && (
-                <>
-                  <br />
-                  Zemin–duvar çizgisi bulunamadı; uzaklık tahmini.
-                </>
-              )}
+              {coz?.ok && !coz.bayat
+                ? yaklasik
+                  ? 'Ölçü yaklaşık: bir kenarın metresini yazarsanız kesinleşir.'
+                  : 'Ölçek yazdığınız uzunluktan hesaplandı.'
+                : 'Oklar birbirine çok yakın — uçları biraz daha açın.'}
             </div>
 
             <button
               type="button"
               onClick={uygula}
-              className="mb-2 w-full rounded-full bg-sky-600 px-5 py-3 text-[15px] font-semibold hover:bg-sky-500"
+              disabled={!coz?.ok}
+              className="mb-2 w-full rounded-full bg-sky-600 px-5 py-3 text-[15px] font-semibold hover:bg-sky-500 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-neutral-500"
             >
               Bu mekânı kullan
             </button>
             <button
               type="button"
-              onClick={() => setElleKipi(true)}
+              onClick={() => dosyaRef.current?.click()}
               className="w-full rounded-full border border-white/20 px-5 py-2.5 text-[13.5px] font-semibold hover:border-white/50"
             >
-              Eksenleri elle düzelt
+              Başka fotoğraf
             </button>
           </aside>
         )}
       </div>
 
       <input ref={dosyaRef} type="file" accept="image/*" onChange={dosyaSecildi} className="hidden" />
-
-      {elleKipi && url && (
-        <ElleEksen
-          url={url}
-          onKapat={() => setElleKipi(false)}
-          onBitti={(takim) => {
-            const t = { ...takim, duvar: { ...takim.duvar } }
-            t.duvar.kose = duvarDortgeni(t)
-            setCoz(t)
-            setYer({ x: 0, y: Math.max(boyM / 2 + 0.2, t.duvar.boyM / 2), z: 0 })
-            setDurum('hazir')
-            setElleKipi(false)
-          }}
-        />
-      )}
-    </div>
-  )
-}
-
-/* ───────────────────────── elle eksen işaretleme ───────────────────────── */
-
-const ADIMLAR = [
-  { ad: 'o', etiket: 'Başlangıç', renk: '#e2e8f0', yardim: 'Zeminde bir köşe seçin — duvarın dibi, bir masanın ayağı.' },
-  { ad: 'x', etiket: 'X — sağa', renk: EKSEN_RENGI.x, yardim: 'Başlangıçtan SAĞA uzanan bir çizgi üzerinde bir nokta.' },
-  { ad: 'y', etiket: 'Y — yukarı', renk: EKSEN_RENGI.y, yardim: 'Başlangıçtan YUKARI uzanan bir çizgi üzerinde bir nokta.' },
-  { ad: 'z', etiket: 'Z — kameraya doğru', renk: EKSEN_RENGI.z, yardim: 'Başlangıçtan KAMERAYA DOĞRU uzanan bir çizgi üzerinde bir nokta.' },
-]
-
-/**
- * ELLE İŞARETLEME — 0, X, Y, Z + her eksenin uzunluğu.
- *
- * Tıklama hatası doğrudan ölçüye giriyor; bu yüzden büyüteç, yakınlaştırma
- * ve konmuş noktayı sürükleyerek düzeltme var. Kılavuz çizgileri 1 px ve
- * kesikli: fotoğrafın altındaki kenarı kapatmıyorlar.
- */
-function ElleEksen({ url, onKapat, onBitti }) {
-  const [nokta, setNokta] = useState({})
-  const [adim, setAdim] = useState(0)
-  const [uzunluk, setUzunluk] = useState({ xM: '1', yM: '1', zM: '1' })
-  const [yakin, setYakin] = useState(1)
-  const [imlec, setImlec] = useState(null)
-  const [tutulan, setTutulan] = useState(null)
-  const [hata, setHata] = useState('')
-  const [olcu, setOlcu] = useState({ w: 0, h: 0 })
-  const kutuRef = useRef(null)
-  const imgRef = useRef(null)
-
-  useEffect(() => {
-    const el = kutuRef.current
-    if (!el) return undefined
-    const olc = () => {
-      const r = el.getBoundingClientRect()
-      setOlcu({ w: r.width, h: r.height })
-    }
-    olc()
-    const izle = new ResizeObserver(olc)
-    izle.observe(el)
-    return () => izle.disconnect()
-  }, [url, yakin])
-
-  const oranla = (e) => {
-    const r = kutuRef.current.getBoundingClientRect()
-    return {
-      x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
-      y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)),
-    }
-  }
-
-  const tikla = (e) => {
-    const p = oranla(e)
-    if (tutulan) { setTutulan(null); return }
-    const ad = ADIMLAR[adim]?.ad
-    if (!ad) return
-    setNokta((o) => ({ ...o, [ad]: p }))
-    setAdim((a) => Math.min(ADIMLAR.length, a + 1))
-  }
-
-  const hareket = (e) => {
-    const p = oranla(e)
-    setImlec(p)
-    if (tutulan) setNokta((o) => ({ ...o, [tutulan]: p }))
-  }
-
-  const tamam = () => {
-    const goruntu = { w: imgRef.current?.naturalWidth || 1000, h: imgRef.current?.naturalHeight || 750 }
-    const s = elleEksenTakimi({ ...nokta, ...uzunluk, goruntu })
-    if (!s.ok) {
-      setHata(
-        s.sebep === 'uzunluk'
-          ? 'Üç eksenin de uzunluğunu metre olarak yazın.'
-          : 'Bu işaretlemeden eksen çıkmadı. Noktaları biraz daha ayrık seçin.',
-      )
-      return
-    }
-    onBitti(s)
-  }
-
-  const W = olcu.w
-  const H = olcu.h
-  const px = (p) => ({ x: p.x * W, y: p.y * H })
-  const hepsi = ADIMLAR.every((a) => nokta[a.ad])
-
-  return (
-    <div className="fixed inset-0 z-[130] flex flex-col bg-[#0b0f14]">
-      <div className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 py-2.5">
-        <button type="button" onClick={onKapat} aria-label="Kapat" className="rounded-lg px-2 py-1 text-[22px] leading-none text-neutral-400 hover:bg-white/10">×</button>
-        <b className="text-[15px] font-semibold text-neutral-100">Eksenleri işaretle</b>
-        <div className="ml-auto flex items-center gap-1.5">
-          <button type="button" onClick={() => setYakin((z) => Math.max(1, z - 0.5))} className="h-8 w-8 rounded-lg border border-white/20 text-neutral-200">−</button>
-          <span className="w-10 text-center text-[12px] text-neutral-400">{yakin}×</span>
-          <button type="button" onClick={() => setYakin((z) => Math.min(4, z + 0.5))} className="h-8 w-8 rounded-lg border border-white/20 text-neutral-200">+</button>
-        </div>
-      </div>
-
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className="relative min-h-0 flex-1 overflow-auto p-3">
-          <div
-            ref={kutuRef}
-            className="relative mx-auto w-max cursor-crosshair"
-            onClick={tikla}
-            onPointerMove={hareket}
-            onPointerLeave={() => { setImlec(null); setTutulan(null) }}
-          >
-            <img
-              ref={imgRef}
-              src={url}
-              alt=""
-              draggable="false"
-              className="block max-w-none select-none"
-              style={{ height: `calc(78vh * ${yakin})` }}
-            />
-            {W > 0 && (
-              <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${W} ${H}`}>
-                {/* Kılavuz: imlecin yatay ve dikeyi — 1 px, kesikli. */}
-                {imlec && (
-                  <>
-                    <line x1="0" y1={imlec.y * H} x2={W} y2={imlec.y * H} stroke="#38bdf8" strokeWidth="1" strokeDasharray="3 4" opacity=".7" />
-                    <line x1={imlec.x * W} y1="0" x2={imlec.x * W} y2={H} stroke="#38bdf8" strokeWidth="1" strokeDasharray="3 4" opacity=".7" />
-                  </>
-                )}
-                {/* Eksen çizgileri */}
-                {nokta.o && ['x', 'y', 'z'].map((ad) =>
-                  nokta[ad] ? (
-                    <line
-                      key={ad}
-                      x1={px(nokta.o).x} y1={px(nokta.o).y}
-                      x2={px(nokta[ad]).x} y2={px(nokta[ad]).y}
-                      stroke={EKSEN_RENGI[ad]} strokeWidth="1" strokeDasharray="4 3"
-                    />
-                  ) : null,
-                )}
-                {/* Noktalar */}
-                {ADIMLAR.map((a) =>
-                  nokta[a.ad] ? (
-                    <g key={a.ad} className="pointer-events-auto" style={{ cursor: 'move' }}
-                      onPointerDown={(e) => { e.stopPropagation(); setTutulan(a.ad) }}
-                    >
-                      <circle cx={px(nokta[a.ad]).x} cy={px(nokta[a.ad]).y} r="6" fill={a.renk} stroke="#0b0f14" strokeWidth="1.5" />
-                      <circle cx={px(nokta[a.ad]).x} cy={px(nokta[a.ad]).y} r="16" fill="transparent" />
-                      <text x={px(nokta[a.ad]).x + 10} y={px(nokta[a.ad]).y - 8} fontSize="11" fontWeight="700" fill={a.renk}>
-                        {a.ad === 'o' ? '0' : a.ad.toUpperCase()}
-                      </text>
-                    </g>
-                  ) : null,
-                )}
-              </svg>
-            )}
-            {/* Büyüteç */}
-            {imlec && (
-              <div
-                className="pointer-events-none absolute h-28 w-28 overflow-hidden rounded-full border-2 border-sky-400 shadow-lg"
-                style={{
-                  left: `calc(${imlec.x * 100}% - 56px)`,
-                  top: `calc(${imlec.y * 100}% - 140px)`,
-                  backgroundImage: `url(${url})`,
-                  backgroundRepeat: 'no-repeat',
-                  backgroundSize: `${W * 4}px ${H * 4}px`,
-                  backgroundPosition: `${-imlec.x * W * 4 + 56}px ${-imlec.y * H * 4 + 56}px`,
-                }}
-              >
-                <div className="absolute left-1/2 top-0 h-full w-px bg-sky-400/70" />
-                <div className="absolute left-0 top-1/2 h-px w-full bg-sky-400/70" />
-              </div>
-            )}
-          </div>
-        </div>
-
-        <aside className="shrink-0 border-t border-white/10 p-4 text-neutral-100 lg:w-72 lg:border-l lg:border-t-0">
-          {ADIMLAR.map((a, i) => (
-            <div
-              key={a.ad}
-              className={`mb-2 rounded-lg border p-2.5 ${
-                i === adim ? 'border-sky-500 bg-sky-500/10' : 'border-white/10'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-sm" style={{ background: a.renk }} />
-                <b className="flex-1 text-[13px]">{a.etiket}</b>
-                {nokta[a.ad] && (
-                  <button type="button" onClick={() => { setNokta((o) => ({ ...o, [a.ad]: null })); setAdim(i) }} className="text-[12px] text-sky-400">yenile</button>
-                )}
-              </div>
-              {i === adim && <p className="m-0 mt-1 text-[12px] text-neutral-400">{a.yardim}</p>}
-              {a.ad !== 'o' && (
-                <label className="mt-1.5 flex items-center gap-2">
-                  <span className="flex-1 text-[12px] text-neutral-400">Gerçek uzunluk</span>
-                  <input
-                    value={uzunluk[`${a.ad}M`]}
-                    onChange={(e) => setUzunluk((o) => ({ ...o, [`${a.ad}M`]: e.target.value }))}
-                    inputMode="decimal"
-                    className="w-16 rounded border border-white/20 bg-transparent px-1.5 py-1 text-right text-[13px]"
-                  />
-                  <span className="text-[12px] text-neutral-500">m</span>
-                </label>
-              )}
-            </div>
-          ))}
-          {hata && <p className="m-0 mb-2 text-[12.5px] font-semibold text-red-400">{hata}</p>}
-          <button
-            type="button"
-            onClick={tamam}
-            disabled={!hepsi}
-            className="w-full rounded-full bg-sky-600 px-5 py-3 text-[15px] font-semibold disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-neutral-500"
-          >
-            Eksenleri kullan
-          </button>
-        </aside>
-      </div>
     </div>
   )
 }
