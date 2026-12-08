@@ -60,3 +60,17 @@ export const FOTO_YERLESIM_V1 = true
  * aynı adlı dalla da işaretli.
  */
 export const OTO_EKSEN_V1 = false
+
+/**
+ * "KENDİ MEKÂNINDA DENE" KAPALI.
+ *
+ * Fotoğraftan ölçü çıkarma yolundan vazgeçildi: müşteriden fotoğraf,
+ * ok yerleştirme ve metre bilgisi isteyen bir akış, satış görüşmesinin
+ * ortasında yapılabilecek bir şey değil. Yerine SANAL MEKÂN geliyor —
+ * ölçüsü bizim bildiğimiz sabit bir 3B oda, tasarım yüzeyine tıklayınca
+ * oturuyor; hiçbir ölçü sorulmuyor.
+ *
+ * Kod silinmedi: bu bayrak true yapılınca düğme ve bütün akış geri
+ * geliyor (bkz. MekanDene.jsx, MekanDeneOto.jsx, OTO_EKSEN_V1).
+ */
+export const MEKAN_DENE_ACIK = false

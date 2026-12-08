@@ -17,7 +17,7 @@ import { BrandMark, BrandStripe } from './BrandChrome.jsx'
 import ProductTypeBadge from './ProductTypeBadge.jsx'
 import ProfileMenu from './ProfileMenu.jsx'
 import DikeyUyari from './DikeyUyari.jsx'
-import { FOTO_YERLESIM_V1 } from './featureFlags.js'
+import { FOTO_YERLESIM_V1, MEKAN_DENE_ACIK } from './featureFlags.js'
 import ChatHelp from './ChatHelp.jsx'
 import Scene, { PANO_ID, SALON_ID, CEPHE_ID } from './Scene.jsx'
 import { salonOlcek } from './Salon.jsx'
@@ -15136,31 +15136,37 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                 >
                   <p className="text-[14px] text-neutral-400 dark:text-neutral-500 m-0 mb-3">{t('scene.hint')}</p>
                   {/*
-                    İKİ YENİ YOL — HAZIR MEKÂNLARIN ÜSTÜNDE.
+                    SANAL MEKÂN — HAZIR MEKÂNLARIN ÜSTÜNDE.
 
                     Aşağıdaki kartlar hazır sahneler: ekranın "bir" mekânda
-                    nasıl durduğunu gösteriyorlar. Buradaki iki düğme ise
-                    müşterinin KENDİ mekânı için: biri fotoğrafından ölçü
-                    çıkarıyor, öteki (yakında) sanal bir mekân kurduracak.
-                    Sıra bilinçli: müşteri önce kendi mekânını arıyor.
+                    nasıl durduğunu gösteriyorlar. Buradaki düğme ise
+                    müşterinin kendi senaryosu için: ölçüsü bizim bildiğimiz
+                    sabit bir 3B odada tasarımı yüzeye oturtacak.
+
+                    "Kendi mekânında dene" burada duruyordu; fotoğraftan ölçü
+                    çıkarma yolundan vazgeçildiği için kaldırıldı
+                    (bkz. featureFlags → MEKAN_DENE_ACIK). Bayrak true
+                    yapılınca iki düğme yine yan yana geliyor.
                   */}
                   {!kioskVar && (
-                    <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <button
-                        type="button"
-                        onClick={() => { setSanalNotu(false); setMekanDeneAcik(true) }}
-                        className="rounded-xl border-2 border-brand bg-brand-tint px-3 py-3 text-left transition-colors hover:bg-brand hover:text-white dark:bg-[#15253c] dark:hover:bg-brand"
-                      >
-                        <span className="block text-[15px] font-semibold leading-tight">{t('mekan.dene')}</span>
-                        <span className="mt-0.5 block text-[12px] leading-snug opacity-70">{t('mekan.deneAlt')}</span>
-                      </button>
+                    <div className={`mb-3 grid grid-cols-1 gap-2${MEKAN_DENE_ACIK ? ' sm:grid-cols-2' : ''}`}>
+                      {MEKAN_DENE_ACIK && (
+                        <button
+                          type="button"
+                          onClick={() => { setSanalNotu(false); setMekanDeneAcik(true) }}
+                          className="rounded-xl border-2 border-brand bg-brand-tint px-3 py-3 text-left transition-colors hover:bg-brand hover:text-white dark:bg-[#15253c] dark:hover:bg-brand"
+                        >
+                          <span className="block text-[15px] font-semibold leading-tight">{t('mekan.dene')}</span>
+                          <span className="mt-0.5 block text-[12px] leading-snug opacity-70">{t('mekan.deneAlt')}</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setSanalNotu((a) => !a)}
-                        className="rounded-xl border border-neutral-300 px-3 py-3 text-left transition-colors hover:border-brand dark:border-[#39414f]"
+                        className="rounded-xl border-2 border-brand bg-brand-tint px-3 py-3 text-left transition-colors hover:bg-brand hover:text-white dark:bg-[#15253c] dark:hover:bg-brand"
                       >
                         <span className="block text-[15px] font-semibold leading-tight">{t('mekan.sanal')}</span>
-                        <span className="mt-0.5 block text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">{t('mekan.sanalAlt')}</span>
+                        <span className="mt-0.5 block text-[12px] leading-snug opacity-70">{t('mekan.sanalAlt')}</span>
                       </button>
                     </div>
                   )}
