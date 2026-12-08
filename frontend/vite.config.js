@@ -57,7 +57,18 @@ self.addEventListener('activate', (event) => {
     },
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['logo-192.png', 'logo-512.png', 'masaustu-logo-isaret.png'],
+      /*
+       * İNSAN FİGÜRÜ DE ÖNBELLEĞE GİRİYOR.
+       *
+       * globPatterns yalnızca js/css/svg/ico alıyor; human.png hiçbir
+       * zaman ön-önbelleğe girmiyordu. Ağ bir an kesildiğinde uygulama
+       * kabuğu service worker'dan açılıyor ama bu görsel inemiyor ve
+       * çizimin yanında KIRIK GÖRSEL simgesi kalıyordu (ölçüldü: sunucu
+       * kapalıyken sayfa açıldı, 1,80 m ölçü çizgisi çizildi, figür
+       * yerine kırık simge çıktı). Figür her teknik çizimde ve PDF'te
+       * var; 113 KB'lık dosya ön-önbelleğe değer.
+       */
+      includeAssets: ['logo-192.png', 'logo-512.png', 'masaustu-logo-isaret.png', 'human.png'],
       manifest: {
         name: 'Masaüstü LED Ekran Konfigüratörü',
         short_name: 'LED Konfigüratör',

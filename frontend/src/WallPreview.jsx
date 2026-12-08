@@ -980,6 +980,15 @@ function HumanSilhouette({ height, showMeasure = true }) {
       <img
         src={varlik('human.png')}
         alt=""
+        /*
+         * İNEMEZSE SİMGE DEĞİL, HİÇ.
+         *
+         * Görsel gelmediğinde tarayıcı kırık görsel simgesi çiziyor; o
+         * simge teknik çizimin ve PDF'in içinde kalıyor. Ölçü çizgisi
+         * zaten 1,80 m'yi gösterdiği için figürün yokluğu okunabiliyor,
+         * kırık simge ise hata gibi duruyor.
+         */
+        onError={(e) => { e.currentTarget.style.display = 'none' }}
         style={{
           position: 'absolute',
           height: imgH,
