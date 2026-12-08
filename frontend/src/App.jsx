@@ -205,6 +205,8 @@ import ArView from './ArView.jsx'
 const Mekan3D = guvenliLazy(() => import('./Mekan3D.jsx'))
 /* Fotoğraf çözümlemesi ağır: ana pakete girmiyor, açılınca çekiliyor. */
 const MekanDene = guvenliLazy(() => import('./MekanDene.jsx'))
+/* Sanal mekân three.js'e dayanıyor; ana pakete girmiyor, açılınca çekiliyor. */
+const SanalMekan = guvenliLazy(() => import('./SanalMekan.jsx'))
 const DuvarIzgara = guvenliLazy(() => import('./DuvarIzgara.jsx'))
 
 /*
@@ -1808,7 +1810,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * beklediği için bir ref üzerinden kuyruğa alınıyor.
    */
   const [mekanDeneAcik, setMekanDeneAcik] = useState(false)
-  const [sanalNotu, setSanalNotu] = useState(false)
+  const [sanalMekanAcik, setSanalMekanAcik] = useState(false)
   const mekanDeneSonucRef = useRef(null)
   const mekanDeneKoseRef = useRef(null)
   const [wizardOpen, setWizardOpen] = useState(false)
@@ -12241,6 +12243,34 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     <div className="bg-[#f7f9fc] dark:bg-[#0b0f16] text-[#1c1c2b] dark:text-neutral-100 font-sans">
       {/* Dik telefonda uyarı; yan çevrilince kendiliğinden kalkıyor. */}
       <DikeyUyari />
+      {sanalMekanAcik && hasModel && (
+        <Suspense fallback={null}>
+          <SanalMekan
+            t={t}
+            enM={tasarimWm}
+            boyM={tasarimHm}
+            /*
+             * Ekran geometrisi 3D görünümdekiyle AYNI parçadan çiziliyor
+             * (Scene3D → CabinetGrid): iki yerde iki ayrı ekran tutmak,
+             * birinde yapılan düzeltmenin ötekine geçmemesi demekti.
+             */
+            urun={{
+              model: previewModel,
+              cols,
+              rows,
+              content,
+              contentUrl,
+              detailLevel: cols * rows > 200 ? 'low' : 'high',
+              screenType,
+              curveAmount,
+              lYon,
+              screens: cokluAktif ? ekranSeridi : null,
+              grupTipi: cokluAktif ? grup?.tip || null : null,
+            }}
+            onKapat={() => setSanalMekanAcik(false)}
+          />
+        </Suspense>
+      )}
       {mekanDeneAcik && (
         <Suspense fallback={null}>
           <MekanDene
@@ -15153,7 +15183,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                       {MEKAN_DENE_ACIK && (
                         <button
                           type="button"
-                          onClick={() => { setSanalNotu(false); setMekanDeneAcik(true) }}
+                          onClick={() => setMekanDeneAcik(true)}
                           className="rounded-xl border-2 border-brand bg-brand-tint px-3 py-3 text-left transition-colors hover:bg-brand hover:text-white dark:bg-[#15253c] dark:hover:bg-brand"
                         >
                           <span className="block text-[15px] font-semibold leading-tight">{t('mekan.dene')}</span>
@@ -15162,18 +15192,14 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                       )}
                       <button
                         type="button"
-                        onClick={() => setSanalNotu((a) => !a)}
-                        className="rounded-xl border-2 border-brand bg-brand-tint px-3 py-3 text-left transition-colors hover:bg-brand hover:text-white dark:bg-[#15253c] dark:hover:bg-brand"
+                        onClick={() => setSanalMekanAcik(true)}
+                        disabled={!hasModel}
+                        className="rounded-xl border-2 border-brand bg-brand-tint px-3 py-3 text-left transition-colors hover:bg-brand hover:text-white disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-brand-tint disabled:hover:text-inherit dark:bg-[#15253c] dark:hover:bg-brand"
                       >
                         <span className="block text-[15px] font-semibold leading-tight">{t('mekan.sanal')}</span>
                         <span className="mt-0.5 block text-[12px] leading-snug opacity-70">{t('mekan.sanalAlt')}</span>
                       </button>
                     </div>
-                  )}
-                  {sanalNotu && (
-                    <p className="mb-3 rounded-lg bg-neutral-100 px-3 py-2 text-[13px] text-neutral-600 dark:bg-[#1b2029] dark:text-neutral-300">
-                      {t('mekan.sanalYakinda')}
-                    </p>
                   )}
                   {/*
                     İki mekân: iç mekân (Salon.jsx) ve dış mekân (Cephe.jsx).
