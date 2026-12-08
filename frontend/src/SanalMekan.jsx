@@ -41,10 +41,10 @@ const TUS_YONU = {
   KeyD: 'sag', ArrowRight: 'sag',
 }
 
-/* ───────────────────────── odanın kendisi ───────────────────────── */
+/* ───────────────────────── iç mekân: boş oda ───────────────────────── */
 
-function Oda({ mekan }) {
-  const { en, derin, boy, renk, kolonlar, mobilya, isikSayisi } = mekan
+function IcMekan({ mekan }) {
+  const { en, derin, boy, renk, isikSayisi } = mekan
   const isiklar = useMemo(
     () => Array.from({ length: isikSayisi }, (_, i) => -derin / 2 + (derin * (i + 0.5)) / isikSayisi),
     [derin, isikSayisi],
@@ -52,7 +52,7 @@ function Oda({ mekan }) {
   return (
     <group>
       {/* Zemin */}
-      <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[en, derin]} />
         <meshStandardMaterial color={renk.zemin} roughness={0.9} metalness={0.04} />
       </mesh>
@@ -91,41 +91,109 @@ function Oda({ mekan }) {
           <meshStandardMaterial color={renk.superge} roughness={0.6} metalness={0.08} />
         </mesh>
       ))}
-      {/* Tavan ışık bantları — odayı oda yapan şey. */}
+      {/* Tavana gömülü ışık bantları — eşya değil, odayı oda gösteren şey. */}
       {isiklar.map((z, i) => (
         <mesh key={i} position={[0, boy - 0.03, z]} rotation={[Math.PI / 2, 0, 0]}>
           <planeGeometry args={[en * 0.55, 0.16]} />
           <meshStandardMaterial color="#ffffff" emissive="#fff6e6" emissiveIntensity={1.4} toneMapped={false} />
         </mesh>
       ))}
-      {/* Kolonlar */}
-      {kolonlar.map((k, i) => (
-        <mesh key={i} position={[k.x, boy / 2, k.z]} castShadow receiveShadow>
-          <boxGeometry args={[k.en, boy, k.derin]} />
-          <meshStandardMaterial color={renk.duvar} roughness={0.9} />
-        </mesh>
-      ))}
-      {/* Mobilya — yalnızca ölçek duygusu için; tasarım buraya konamıyor. */}
-      {mobilya === 'masa' && (
-        <group position={[0, 0, 0.6]}>
-          <mesh position={[0, 0.73, 0]} castShadow receiveShadow>
-            <boxGeometry args={[2.6, 0.06, 1.1]} />
-            <meshStandardMaterial color="#8d7b66" roughness={0.6} />
-          </mesh>
-          <mesh position={[0, 0.35, 0]}>
-            <boxGeometry args={[0.5, 0.7, 0.5]} />
-            <meshStandardMaterial color="#5c5651" roughness={0.7} metalness={0.2} />
-          </mesh>
-        </group>
-      )}
-      {mobilya === 'banko' && (
-        <mesh position={[0, 0.55, derin / 2 - 2.6]} castShadow receiveShadow>
-          <boxGeometry args={[4.2, 1.1, 0.8]} />
-          <meshStandardMaterial color="#3b4049" roughness={0.5} metalness={0.15} />
-        </mesh>
-      )}
     </group>
   )
+}
+
+/* ───────────────────────── dış mekân: mağaza vitrini ───────────────────────── */
+
+/*
+ * CEPHEDE DELİK YOK, PARÇALAR VAR.
+ *
+ * Vitrin ve kapı için cepheye gerçekten açıklık kesmek (CSG) ağır bir iş;
+ * onun yerine cephe vitrinin ve kapının ETRAFINDAKİ dikdörtgenlerden
+ * kuruluyor: solda, sağda, üstte, altta birer parça. Arada kalan boşluğa
+ * cam ve kapı oturuyor. Sonuç aynı, hesap yok.
+ */
+function DisMekan({ mekan }) {
+  const { en, derin, boy, renk, vitrin, kapi, tabela, kaldirimDerin } = mekan
+  const cepheZ = -derin / 2
+  const yolDerin = derin - kaldirimDerin
+  /* Cephenin yatay dilimleri: vitrinin solu, vitrin ile kapı arası, kapının sağı. */
+  const vSol = vitrin.x - vitrin.en / 2
+  const vSag = vitrin.x + vitrin.en / 2
+  const kSol = kapi.x - kapi.en / 2
+  const kSag = kapi.x + kapi.en / 2
+  const ustAlt = Math.max(vitrin.taban + vitrin.boy, kapi.boy)
+  const parca = (x0, x1, y0, y1, k) => (
+    x1 - x0 > 0.001 && y1 - y0 > 0.001 ? (
+      <mesh key={k} position={[(x0 + x1) / 2, (y0 + y1) / 2, cepheZ]} receiveShadow>
+        <planeGeometry args={[x1 - x0, y1 - y0]} />
+        <meshStandardMaterial color={renk.cephe} roughness={0.92} />
+      </mesh>
+    ) : null
+  )
+  return (
+    <group>
+      {/* Kaldırım */}
+      <mesh position={[0, 0, cepheZ + kaldirimDerin / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[en, kaldirimDerin]} />
+        <meshStandardMaterial color={renk.kaldirim} roughness={0.95} />
+      </mesh>
+      {/* Bordür — kaldırım ile yolun sınırı. */}
+      <mesh position={[0, 0.06, cepheZ + kaldirimDerin]} rotation={[0, 0, 0]}>
+        <boxGeometry args={[en, 0.12, 0.18]} />
+        <meshStandardMaterial color={renk.bordur} roughness={0.9} />
+      </mesh>
+      {/* Yol */}
+      <mesh position={[0, -0.01, cepheZ + kaldirimDerin + yolDerin / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[en, yolDerin]} />
+        <meshStandardMaterial color={renk.yol} roughness={0.98} />
+      </mesh>
+
+      {/* Cephe — açıklıkların etrafındaki parçalar. */}
+      {parca(-en / 2, vSol, 0, boy, 'sol')}
+      {parca(vSol, vSag, 0, vitrin.taban, 'vitrinAlt')}
+      {parca(vSol, vSag, vitrin.taban + vitrin.boy, ustAlt, 'vitrinUst')}
+      {parca(vSag, kSol, 0, ustAlt, 'ara')}
+      {parca(kSol, kSag, kapi.boy, ustAlt, 'kapiUst')}
+      {parca(kSag, en / 2, 0, ustAlt, 'sag')}
+      {parca(vSol, en / 2, ustAlt, boy, 'ust')}
+
+      {/* Vitrin camı — arkası karanlık dükkân içi. */}
+      <mesh position={[vitrin.x, vitrin.taban + vitrin.boy / 2, cepheZ - 0.005]}>
+        <planeGeometry args={[vitrin.en, vitrin.boy]} />
+        <meshStandardMaterial color={renk.cam} roughness={0.08} metalness={0.55} />
+      </mesh>
+      {/* Vitrin çerçevesi */}
+      {[
+        [vitrin.x, vitrin.taban + vitrin.boy, vitrin.en + 0.1, 0.06],
+        [vitrin.x, vitrin.taban, vitrin.en + 0.1, 0.06],
+        [vSol, vitrin.taban + vitrin.boy / 2, 0.06, vitrin.boy],
+        [vSag, vitrin.taban + vitrin.boy / 2, 0.06, vitrin.boy],
+      ].map(([x, y, w, h], i) => (
+        <mesh key={i} position={[x, y, cepheZ + 0.02]}>
+          <boxGeometry args={[w, h, 0.05]} />
+          <meshStandardMaterial color="#2a2f36" roughness={0.4} metalness={0.6} />
+        </mesh>
+      ))}
+      {/* Kapı */}
+      <mesh position={[kapi.x, kapi.boy / 2, cepheZ - 0.005]}>
+        <planeGeometry args={[kapi.en, kapi.boy]} />
+        <meshStandardMaterial color={renk.cam} roughness={0.1} metalness={0.5} />
+      </mesh>
+      <mesh position={[kapi.x + kapi.en / 2 - 0.15, 1.05, cepheZ + 0.04]}>
+        <boxGeometry args={[0.03, 0.5, 0.03]} />
+        <meshStandardMaterial color="#c9ccd3" roughness={0.3} metalness={0.8} />
+      </mesh>
+      {/* Tabela bandı — dükkânın adının yazdığı koyu şerit. */}
+      <mesh position={[0, tabela.taban + tabela.boy / 2, cepheZ + 0.004]}>
+        <planeGeometry args={[9.4, tabela.boy + 0.1]} />
+        <meshStandardMaterial color={renk.tabela} roughness={0.5} metalness={0.2} />
+      </mesh>
+    </group>
+  )
+}
+
+function Oda({ mekan }) {
+  return mekan.tip === 'dis' ? <DisMekan mekan={mekan} /> : <IcMekan mekan={mekan} />
 }
 
 /* ───────────────────────── yerleşim yüzeyleri ───────────────────────── */
@@ -135,7 +203,7 @@ function Yuzeyler({ mekan, aktifId, goster, onSec, suruklendiRef }) {
     <group>
       {mekan.yuzeyler.map((y) => {
         const aktif = y.id === aktifId
-        const merkez = yuzeydeNokta(y, 0, y.boy / 2, 0.012)
+        const merkez = yuzeydeNokta(y, 0, (y.taban || 0) + y.boy / 2, 0.012)
         return (
           <mesh
             key={y.id}
@@ -224,22 +292,11 @@ function Yurume({ mekan, aktif, tuslarRef, bakisRef, konumRef, onDurum }) {
       /* Kamera yaw = 0 iken −z yönüne bakıyor (three.js). */
       k.x += ((-Math.sin(yaw) * ileri + Math.cos(yaw) * yan) / n) * adim
       k.z += ((-Math.cos(yaw) * ileri - Math.sin(yaw) * yan) / n) * adim
-      /* Duvarlar: odanın dışına çıkılmıyor. */
+      /* Duvarlar / cephe: mekânın dışına çıkılmıyor. */
       const sx = mekan.en / 2 - DUVAR_PAYI
       const sz = mekan.derin / 2 - DUVAR_PAYI
       k.x = Math.min(sx, Math.max(-sx, k.x))
       k.z = Math.min(sz, Math.max(-sz, k.z))
-      /* Kolonlar: içinden geçilmiyor, en yakın kenara itiliyor. */
-      for (const c of mekan.kolonlar) {
-        const yx = c.en / 2 + DUVAR_PAYI
-        const yz = c.derin / 2 + DUVAR_PAYI
-        const dx = k.x - c.x
-        const dz = k.z - c.z
-        if (Math.abs(dx) < yx && Math.abs(dz) < yz) {
-          if (yx - Math.abs(dx) < yz - Math.abs(dz)) k.x = c.x + Math.sign(dx || 1) * yx
-          else k.z = c.z + Math.sign(dz || 1) * yz
-        }
-      }
     }
     camera.position.set(k.x, GOZ_YUKSEKLIGI, k.z)
     camera.rotation.set(pitch, yaw, 0, 'YXZ')
@@ -295,20 +352,40 @@ function Sahne({
   /* Dışarıdan bakışta kamera tasarımı karşıdan ve biraz yandan görüyor. */
   useEffect(() => {
     if (kip !== 'don') return
-    const uzak = Math.max(4.6, enM * 2.3, boyM * 3)
+    /* Dışarıda vitrinin yalnız camı değil, dükkânın cephesi de görünsün. */
+    const uzak = Math.max(mekan.tip === 'dis' ? 8.5 : 4.6, enM * 2.3, boyM * 3)
     camera.position.set(merkez[0] + uzak * 0.3, Math.max(1.6, merkez[1] + 0.25), merkez[2] + uzak)
     camera.lookAt(merkez[0], merkez[1], merkez[2])
     onMesafe(camera.position.distanceTo({ x: merkez[0], y: merkez[1], z: merkez[2] }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kip, mekan.id, yuzey.id])
+  }, [kip, mekan.id, mekan.tip, yuzey.id])
 
   return (
     <>
       <Suspense fallback={<ambientLight intensity={0.9} />}>
-        <Environment preset="warehouse" />
+        <Environment preset={mekan.tip === 'dis' ? 'city' : 'warehouse'} />
       </Suspense>
-      <ambientLight intensity={0.5} />
-      <directionalLight position={[2, mekan.boy + 2, 4]} intensity={0.9} castShadow />
+      {/*
+        DIŞARIDA GÜNEŞ VE GÖKYÜZÜ.
+
+        İç mekânın düz ışığı dışarıda cepheyi gölgesiz, karton gibi
+        gösteriyordu. Dışarıda yukarıdan mavi, aşağıdan kaldırım rengi
+        dolgu ışığı ve yandan gelen güneş var.
+      */}
+      {mekan.tip === 'dis' ? (
+        <>
+          <color attach="background" args={['#bcd6ea']} />
+          <fog attach="fog" args={['#bcd6ea', 18, 60]} />
+          <hemisphereLight args={['#dfeefa', '#9a958c', 0.75]} />
+          <directionalLight position={[-6, 10, 8]} intensity={1.35} castShadow />
+        </>
+      ) : (
+        <>
+          <color attach="background" args={['#0d1117']} />
+          <ambientLight intensity={0.5} />
+          <directionalLight position={[2, mekan.boy + 2, 4]} intensity={0.9} castShadow />
+        </>
+      )}
 
       <Oda mekan={mekan} />
       <Yuzeyler
@@ -325,15 +402,16 @@ function Sahne({
       </group>
 
       {/*
-        FİGÜR EKRANIN YANINDA, DUVARA YAKIN.
+        FİGÜR EKRANIN SOLUNDA, DUVARA YAKIN.
 
         Önce ekranın ÖNÜNE konuyordu: dışarıdan bakan kamera ile ekranın
         arasına giriyor ve tasarımın yarısını kapatıyordu. Ölçek duygusu
         için figürün ekranla AYNI derinlikte olması zaten daha doğru —
-        ikisi yan yana okunuyor.
+        ikisi yan yana okunuyor. Kamera sağdan baktığı için figür solda:
+        sağda dururken vitrinin önüne giriyordu.
       */}
       {kip === 'don' && (
-        <Insan konum={[merkez[0] + enM / 2 + 0.7, 0, merkez[2] + 0.45]} />
+        <Insan konum={yuzeydeNokta(yuzey, yer.u - enM / 2 - 0.7, 0, 0.45)} />
       )}
 
       {kip === 'don' ? (
@@ -343,6 +421,15 @@ function Sahne({
           minDistance={1.5}
           maxDistance={Math.max(mekan.en, mekan.derin) * 1.1}
           maxPolarAngle={Math.PI / 2 - 0.03}
+          /*
+            KAMERA YÜZEYİN ÖNÜNDE KALIYOR.
+
+            Döndürme sınırsızken kamera cephenin arkasına geçiyor; düzlemler
+            tek yüzlü olduğu için orada mekân kayboluyor, ekran boşlukta
+            asılı kalıyordu. Yatay dönüş yüzeyin normali çevresinde ±70°.
+          */
+          minAzimuthAngle={yuzey.aciY - 1.22}
+          maxAzimuthAngle={yuzey.aciY + 1.22}
         />
       ) : (
         <Yurume
@@ -457,8 +544,7 @@ export default function SanalMekan({ t, enM, boyM, urun, onKapat }) {
     tuslarRef.current[yon] = acik
   }
 
-  const yuzeyAdi = (y) =>
-    `${t(y.ad)}${y.kolonNo ? ` ${y.kolonNo}` : ''}`
+  const yuzeyAdi = (y) => t(y.ad)
 
   return (
     <div className="fixed inset-0 z-[120] flex flex-col bg-[#0d1117] text-neutral-100">
@@ -512,7 +598,6 @@ export default function SanalMekan({ t, enM, boyM, urun, onKapat }) {
             camera={{ fov: 58, near: 0.05, far: 200, position: [0, GOZ_YUKSEKLIGI, 4] }}
             style={{ cursor: kip === 'yuru' ? 'grab' : 'default' }}
           >
-            <color attach="background" args={['#0d1117']} />
             <Sahne
               mekan={mekan}
               yuzey={yuzey}
@@ -553,7 +638,7 @@ export default function SanalMekan({ t, enM, boyM, urun, onKapat }) {
         {/* Yan panel */}
         <aside className="shrink-0 overflow-y-auto border-t border-white/10 p-4 lg:w-72 lg:border-l lg:border-t-0">
           <h3 className="m-0 mb-2 text-[14px] font-semibold">{t('sanal.mekanSec')}</h3>
-          <div className="mb-4 grid grid-cols-2 gap-2">
+          <div className="mb-4 grid grid-cols-1 gap-2">
             {SANAL_MEKANLAR.map((m) => (
               <button
                 key={m.id}
@@ -567,7 +652,9 @@ export default function SanalMekan({ t, enM, boyM, urun, onKapat }) {
               >
                 {t(m.ad)}
                 <span className="mt-0.5 block text-[11px] font-normal text-neutral-500">
-                  {String(m.en).replace('.', ',')} × {String(m.derin).replace('.', ',')} m
+                  {m.tip === 'dis'
+                    ? t('sanal.disAlt')
+                    : `${t('sanal.icAlt')} · ${String(m.en).replace('.', ',')} × ${String(m.derin).replace('.', ',')} × ${String(m.boy).replace('.', ',')} m`}
                 </span>
               </button>
             ))}
@@ -597,9 +684,19 @@ export default function SanalMekan({ t, enM, boyM, urun, onKapat }) {
               {String(Number(enM.toFixed(2))).replace('.', ',')} × {String(Number(boyM.toFixed(2))).replace('.', ',')} m
             </b>
             <br />
-            {t('sanal.oda')}: <b className="text-neutral-200">
-              {String(mekan.en).replace('.', ',')} × {String(mekan.derin).replace('.', ',')} × {String(mekan.boy).replace('.', ',')} m
-            </b>
+            {mekan.tip === 'dis' ? (
+              <>
+                {t('sanal.yuzVitrin')}: <b className="text-neutral-200">
+                  {String(mekan.vitrin.en).replace('.', ',')} × {String(mekan.vitrin.boy).replace('.', ',')} m
+                </b>
+              </>
+            ) : (
+              <>
+                {t('sanal.oda')}: <b className="text-neutral-200">
+                  {String(mekan.en).replace('.', ',')} × {String(mekan.derin).replace('.', ',')} × {String(mekan.boy).replace('.', ',')} m
+                </b>
+              </>
+            )}
           </div>
         </aside>
       </div>
