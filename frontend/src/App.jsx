@@ -12281,6 +12281,21 @@ function App({ theme, onToggleTheme: temaDegistir }) {
               mesafe); sahne yakınlaştırması için kullanılan değer değil.
             */
             izlemeMesafesi={onerilenIzlemeM || izlemeMesafesi}
+            /*
+              İÇ KÖŞE L / U — tasarım ekranındaki İç mekân sahnesinde odanın
+              köşesini sarıyorlar; sanal mekânda da öyle. Dış köşe ('disa')
+              ve açılı birleşim köşeye girmiyor, tek duvara oturuyor.
+            */
+            kose={
+              cokluAktif
+                ? /* "L tipi" ve "U tipi" grubu açılı olarak kuruyor; şekil eklemlerden türüyor. */
+                  grup && ['l', 'u'].includes(yerlesimSekli(grup, grupTipi)) && (grup.lYon || 'ice') === 'ice'
+                  ? yerlesimSekli(grup, grupTipi)
+                  : null
+                : (screenType || 'flat') === 'lshape' && (lYon || 'ice') === 'ice'
+                  ? 'l'
+                  : null
+            }
             duvarEnAz={duvarEnAzEn}
             duvarBoyAz={duvarEnAzBoy}
             onDuvar={(w, h) => {

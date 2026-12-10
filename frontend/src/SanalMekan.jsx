@@ -6,12 +6,18 @@ import { CabinetGrid } from './Scene3D.jsx'
 
 /**
  * ═══════════════════════════════════════════════════════════════════════
- * SANAL MEKÂN — TEK DUVAR, GERÇEK ÖLÇÜ, KONUM X / Y / Z İLE.
+ * SANAL MEKÂN — İÇ MEKÂN GİBİ BİR ODA, GERÇEK ÖLÇÜ, KONUM X / Y / Z İLE.
  * ═══════════════════════════════════════════════════════════════════════
  *
- * Mekân bilerek sade: yalnızca bir duvar ve önündeki zemin. Oda tipleri,
- * sağ/sol/arka duvar seçimi, vitrin ve tabela denendi ve kaldırıldı —
- * müşterinin sorusu "bu ekran BENİM duvarımda nasıl durur".
+ * Tasarım ekranındaki "İç mekân" sahnesinin 3B hâli: arka duvar, iki yan
+ * duvar, tavan ve zemin. Arka duvarın eni ve tavanın yüksekliği kullanıcının
+ * girdiği duvar ölçüsü; derinlik izleme mesafesine göre kendiliğinden.
+ * Oda tipi, duvar seçimi, vitrin ve tabela denendi ve kaldırıldı.
+ *
+ * L VE U KÖŞEYE OTURUYOR. Tek düz duvarda L ekranın kanatları öne açılıyor,
+ * duvara değen yalnızca köşesi oluyordu. İç mekân sahnesinde olduğu gibi L
+ * odanın köşesini sarıyor (bir kanat arka duvarda, öteki yan duvarda), U da
+ * iki köşeyi.
  *
  * DUVAR ÖLÇÜSÜ TASARIM EKRANIYLA ORTAK. Sol paneldeki "Duvar" genişlik ve
  * yüksekliği ile buradaki kutular aynı sayı (bkz. App → width/height).
@@ -41,6 +47,9 @@ const YURUME_HIZI = 2.4 /* m/sn */
  */
 const ZEMIN_RENGI = '#b9b4ab'
 const DUVAR_RENGI = '#4b4f56'
+/* Yan duvarlar bir ton açık: köşe gözle seçilsin. Tavan açık gri. */
+const YAN_DUVAR_RENGI = '#565a61'
+const TAVAN_RENGI = '#d6d8dc'
 const DUVAR_KALINLIK = 0.15
 const FOV = 50
 const RENK = { x: '#e5484d', y: '#30a46c', z: '#3b82f6' }
@@ -73,8 +82,11 @@ const sinirla = (v, a, b) => Math.min(b, Math.max(a, v))
 function sigdir(k, kap, duvarEn, duvarBoy) {
   const w = kap?.w || 0
   const h = kap?.h || 0
+  /* Köşeye oturan L/U yatayda kayamıyor: yeri köşe. */
+  const koseX =
+    kap?.kose === 'sol' ? 0 : kap?.kose === 'sag' ? duvarEn - w : kap?.kose === 'iki' ? (duvarEn - w) / 2 : null
   return {
-    x: duvarEn > w ? sinirla(k.x, 0, duvarEn - w) : (duvarEn - w) / 2,
+    x: koseX != null ? koseX : duvarEn > w ? sinirla(k.x, 0, duvarEn - w) : (duvarEn - w) / 2,
     y: duvarBoy > h ? sinirla(k.y, 0, duvarBoy - h) : 0,
     z: sinirla(k.z || 0, 0, 10),
   }
@@ -127,13 +139,43 @@ function cerceve(w, h) {
   return cerceveOnbellek.get(k)
 }
 
-function Duvar({ en, boy, onTikla, suruklendiRef }) {
+function Duvar({ en, boy, derin, onTikla, suruklendiRef }) {
+  /* Tavana gömülü ışık bantları: eşya değil, odayı oda gösteren şey. */
+  const isikSayisi = Math.max(2, Math.min(6, Math.round(derin / 2.5)))
   return (
     <group>
-      <mesh position={[0, 0, 12]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[Math.max(40, en + 20), 26]} />
+      {/* Zemin — odanın içi. Önü açık: kamera dışarıdan da bakabiliyor. */}
+      <mesh position={[0, 0, derin / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[en, derin]} />
         <meshStandardMaterial color={ZEMIN_RENGI} roughness={0.92} />
       </mesh>
+      {/* Tavan — yüzü aşağı bakıyor; kamera yukarıdan bakınca kayboluyor. */}
+      <mesh position={[0, boy, derin / 2]} rotation={[Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[en, derin]} />
+        <meshStandardMaterial color={TAVAN_RENGI} roughness={0.95} />
+      </mesh>
+      {Array.from({ length: isikSayisi }, (_, i) => (
+        <mesh key={i} position={[0, boy - 0.01, (derin * (i + 0.5)) / isikSayisi]} rotation={[Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[en * 0.5, 0.14]} />
+          <meshStandardMaterial color="#ffffff" emissive="#fff6e6" emissiveIntensity={1.3} toneMapped={false} />
+        </mesh>
+      ))}
+      {/* Yan duvarlar — içe bakıyor; dışarıdan bakınca kayboluyorlar. */}
+      {[
+        { x: -en / 2, r: Math.PI / 2 },
+        { x: en / 2, r: -Math.PI / 2 },
+      ].map((d) => (
+        <group key={d.x}>
+          <mesh position={[d.x, boy / 2, derin / 2]} rotation={[0, d.r, 0]} receiveShadow>
+            <planeGeometry args={[derin, boy]} />
+            <meshStandardMaterial color={YAN_DUVAR_RENGI} roughness={0.95} />
+          </mesh>
+          <mesh position={[d.x + (d.x < 0 ? 0.006 : -0.006), 0.05, derin / 2]} rotation={[0, d.r, 0]}>
+            <planeGeometry args={[derin, 0.1]} />
+            <meshStandardMaterial color="#35383e" roughness={0.6} metalness={0.08} />
+          </mesh>
+        </group>
+      ))}
       {/*
         DUVAR KALINLIĞIYLA ÇİZİLİYOR.
         Düz bir yüzey yandan bakınca kayboluyor; 15 cm'lik gövde duvarın
@@ -167,16 +209,19 @@ function Duvar({ en, boy, onTikla, suruklendiRef }) {
 
 /* ───────────────────────── ekran: kutusu ölçülerek asılıyor ───────────────────────── */
 
-function Ekran({ urun, konum, onOlcu, onTut, imlecRef }) {
+function Ekran({ urun, konum, onOlcu, onTut, imlecRef, koseTipi, koseTaraf }) {
   const icRef = useRef(null)
   const disRef = useRef(null)
+  const donRef = useRef(null)
   const olcRef = useRef(true)
   const kutu = useMemo(() => new Box3(), [])
+  const parca = useMemo(() => new Box3(), [])
 
   const anahtar = JSON.stringify([
     urun?.model?.id, urun?.model?.widthMm, urun?.model?.heightMm, urun?.model?.depthMm,
     urun?.cols, urun?.rows, urun?.screenType, urun?.curveAmount, urun?.lYon, urun?.grupTipi,
     (urun?.screens || []).map((s) => [s.id, s.cols, s.rows, s.type, s.yon, s.wm, s.hm]),
+    koseTipi, koseTaraf,
   ])
   useEffect(() => { olcRef.current = true }, [anahtar])
 
@@ -185,13 +230,59 @@ function Ekran({ urun, konum, onOlcu, onTut, imlecRef }) {
    * CabinetGrid'in parçaları içerik dokusu gelene kadar askıda kalabiliyor;
    * ilk çizimde kutu boş çıkıyor. Dolana kadar her karede yeniden deneniyor.
    */
+  /*
+   * KÖŞEYE OTURTMA — DÖNÜŞ ARANIYOR, FORMÜL YOK.
+   *
+   * L'nin kanat açıları ekranın tipine göre üç ayrı yerden geliyor (tek
+   * ekranın katlanması, birleşimin eklemleri, yön seçimi) ve her birinin
+   * işaret düzeni farklı. Bunları tek tek çözmek yerine çizilen ekran
+   * döndürülüp ölçülüyor: -90° ile +90° arasında 5 derecede bir deneniyor ve
+   * her parçası arka duvara YA DA yan duvara (L'de seçilen taraf, U'da iki
+   * taraf) yapışık olan ilk açı seçiliyor. Böyle bir açı yoksa (ör. 120°'lik
+   * birleşim köşeye girmez) ekran döndürülmüyor, tek duvara oturuyor.
+   */
+  const koseyeOturt = (ic, don) => {
+    if (!koseTipi) return 0
+    const pay = 0.2
+    let enIyi = null
+    for (let derece = -90; derece <= 90; derece += 5) {
+      const aci = (derece * Math.PI) / 180
+      don.rotation.y = aci
+      ic.updateWorldMatrix(true, true)
+      kutu.setFromObject(ic)
+      if (kutu.isEmpty()) continue
+      let ihlal = 0
+      ic.traverse((o) => {
+        if (!o.isMesh || ihlal) return
+        parca.setFromObject(o)
+        if (parca.isEmpty()) return
+        const arka = parca.max.z <= kutu.min.z + pay
+        const sol = parca.max.x <= kutu.min.x + pay
+        const sag = parca.min.x >= kutu.max.x - pay
+        const yan = koseTipi === 'u' ? sol || sag : koseTaraf === 'sag' ? sag : sol
+        if (!arka && !yan) ihlal++
+      })
+      /* Yan kanat öne doğru uzanmalı: derinlik düz bir ekranınkinden büyük. */
+      const derinlik = kutu.max.z - kutu.min.z
+      if (!ihlal && derinlik > pay * 1.5) {
+        if (!enIyi || Math.abs(aci) < Math.abs(enIyi)) enIyi = aci
+      }
+    }
+    don.rotation.y = enIyi ?? 0
+    return enIyi
+  }
+
   useFrame(() => {
-    if (!olcRef.current || !icRef.current || !disRef.current) return
+    if (!olcRef.current || !icRef.current || !disRef.current || !donRef.current) return
     const ic = icRef.current
     ic.position.set(0, 0, 0)
+    donRef.current.rotation.y = 0
     ic.updateWorldMatrix(true, true)
     kutu.setFromObject(ic)
     if (kutu.isEmpty()) return
+    const oturdu = koseyeOturt(ic, donRef.current)
+    ic.updateWorldMatrix(true, true)
+    kutu.setFromObject(ic)
     const d = disRef.current.position
     const sonuc = {
       w: kutu.max.x - kutu.min.x,
@@ -200,6 +291,8 @@ function Ekran({ urun, konum, onOlcu, onTut, imlecRef }) {
       cx: (kutu.min.x + kutu.max.x) / 2 - d.x,
       cy: (kutu.min.y + kutu.max.y) / 2 - d.y,
       arka: kutu.min.z - d.z,
+      /* Köşeye oturduysa hangi köşe: yatay konum ona göre kilitleniyor. */
+      kose: oturdu == null || !koseTipi ? null : koseTipi === 'u' ? 'iki' : koseTaraf === 'sag' ? 'sag' : 'sol',
     }
     ic.position.set(-sonuc.cx, -sonuc.cy, -sonuc.arka + 0.004)
     olcRef.current = false
@@ -215,7 +308,9 @@ function Ekran({ urun, konum, onOlcu, onTut, imlecRef }) {
       onPointerOut={() => { if (imlecRef.current) imlecRef.current.style.cursor = '' }}
     >
       <group ref={icRef}>
-        <CabinetGrid {...urun} />
+        <group ref={donRef}>
+          <CabinetGrid {...urun} />
+        </group>
       </group>
     </group>
   )
@@ -276,7 +371,7 @@ function OlcuCizgileri({ konum, kap, duvarEn }) {
 
 /* ───────────────────────── yürüme ───────────────────────── */
 
-function Yurume({ duvarEn, tuslarRef, bakisRef, konumRef, baslangicX = 0, baslangicZ, hedef, onMesafe }) {
+function Yurume({ duvarEn, derin, tuslarRef, bakisRef, konumRef, baslangicX = 0, baslangicZ, hedef, onMesafe }) {
   const { camera } = useThree()
   const son = useRef(0)
 
@@ -299,9 +394,10 @@ function Yurume({ duvarEn, tuslarRef, bakisRef, konumRef, baslangicX = 0, baslan
       const n = Math.hypot(ileri, yan) || 1
       k.x += ((-Math.sin(yaw) * ileri + Math.cos(yaw) * yan) / n) * adim
       k.z += ((-Math.cos(yaw) * ileri - Math.sin(yaw) * yan) / n) * adim
-      const sx = duvarEn / 2 + 4
+      /* Odanın içinde: yan duvarlara ve arka duvara 40 cm'den fazla yaklaşılmıyor. */
+      const sx = Math.max(0.1, duvarEn / 2 - 0.4)
       k.x = Math.min(sx, Math.max(-sx, k.x))
-      k.z = Math.min(30, Math.max(0.5, k.z))
+      k.z = Math.min(derin - 0.3, Math.max(0.5, k.z))
     }
     camera.position.set(k.x, GOZ_YUKSEKLIGI, k.z)
     camera.rotation.set(pitch, yaw, 0, 'YXZ')
@@ -345,7 +441,7 @@ function tumDuvarUzakligi(en, boy, oran) {
 
 function Sahne({
   duvarEn, duvarBoy, urun, konum, kap, kip, bakis, izlemeM, insanGoster, olcuGoster, tuslarRef, bakisRef, konumRef,
-  onTikla, onOlcu, onMesafe, onKonum, suruklendiRef, ekranTutulduRef, kadrajSayac,
+  onTikla, onOlcu, onMesafe, onKonum, suruklendiRef, ekranTutulduRef, kadrajSayac, koseTipi, koseTaraf,
 }) {
   const { camera, size, gl } = useThree()
   const merkez = useMemo(() => merkezi(konum, kap, duvarEn), [konum, kap, duvarEn])
@@ -354,6 +450,13 @@ function Sahne({
   const h = kap?.h || 1
   const oran = size.width / Math.max(1, size.height)
   const uzak = tumDuvarUzakligi(duvarEn, duvarBoy, oran)
+  /*
+   * ODANIN DERİNLİĞİ KENDİLİĞİNDEN.
+   * Kullanıcı yalnızca arka duvarı ölçüyor; derinlik izleme mesafesinde
+   * durup yürüyebilecek kadar (+2,5 m) ve köşeye oturan L'nin yan kanadı
+   * sığacak kadar. En az 6 m: oda koridor gibi görünmesin.
+   */
+  const derin = Math.max(6, izlemeM + 2.5, (kap?.d || 0) + 2)
   const kontrolRef = useRef(null)
 
   /*
@@ -384,12 +487,33 @@ function Sahne({
     if (bakis === 'mesafe') {
       hx = merkez[0]
       hy = merkez[1]
-      camera.position.set(merkez[0], GOZ_YUKSEKLIGI, merkez[2] + Math.max(0.6, izlemeM))
+      const mesafe = Math.max(0.6, izlemeM)
+      camera.position.set(merkez[0], GOZ_YUKSEKLIGI, merkez[2] + mesafe)
+      /*
+       * TASARIMIN TAMAMI GÖRÜNÜYOR — MESAFE DEĞİŞMEDEN.
+       *
+       * Kamera dikeyde 50°'lik dar bir açıyla bakıyordu; insan gözü bunun
+       * iki katından fazlasını görür. Önerilen izleme mesafesi çoğu zaman
+       * ekranın köşegeni kadar olduğu için dar açıda ekran kadrajı
+       * dolduruyor, kenarları kesiliyordu: "her seferinde çok yakın".
+       * Kamerayı geri çekmek mesafeyi yalan söyletirdi; onun yerine görüş
+       * açısı, tasarım kadrajın en çok %60'ını kaplayacak kadar genişliyor
+       * (en fazla 100°). Ekranın göze en yakın noktası esas alınıyor: L ve
+       * U'nun kolları kameraya doğru uzanıyor.
+       */
+      const yakin = Math.max(0.3, mesafe - (kap?.d || 0))
+      const dolu = 0.6
+      const yariH = Math.atan(h / 2 / (dolu * yakin))
+      const yariW = Math.atan(Math.tan(Math.atan(w / 2 / (dolu * yakin))) / Math.max(0.3, oran))
+      const gerekli = (2 * Math.max(yariH, yariW) * 180) / Math.PI
+      camera.fov = Math.min(100, Math.max(FOV, gerekli))
     } else {
       hx = 0
       hy = duvarBoy / 2
+      camera.fov = FOV
       camera.position.set(uzak * 0.12, duvarBoy / 2, uzak)
     }
+    camera.updateProjectionMatrix()
     camera.lookAt(hx, hy, 0)
     if (kontrolRef.current) {
       kontrolRef.current.target.set(hx, hy, 0)
@@ -463,8 +587,16 @@ function Sahne({
       <ambientLight intensity={0.55} />
       <directionalLight position={[3, duvarBoy + 3, 6]} intensity={0.95} castShadow />
 
-      <Duvar en={duvarEn} boy={duvarBoy} onTikla={onTikla} suruklendiRef={suruklendiRef} />
-      <Ekran urun={urun} konum={merkez} onOlcu={onOlcu} onTut={ekranTut} imlecRef={imlecRef} />
+      <Duvar en={duvarEn} boy={duvarBoy} derin={derin} onTikla={onTikla} suruklendiRef={suruklendiRef} />
+      <Ekran
+        urun={urun}
+        konum={merkez}
+        onOlcu={onOlcu}
+        onTut={ekranTut}
+        imlecRef={imlecRef}
+        koseTipi={koseTipi}
+        koseTaraf={koseTaraf}
+      />
       {olcuGoster && kip === 'don' && <OlcuCizgileri konum={konum} kap={kap} duvarEn={duvarEn} />}
 
       {insanGoster && kip === 'don' && (
@@ -495,11 +627,12 @@ function Sahne({
       ) : (
         <Yurume
           duvarEn={duvarEn}
+          derin={derin}
           tuslarRef={tuslarRef}
           bakisRef={bakisRef}
           konumRef={konumRef}
           baslangicX={merkez[0]}
-          baslangicZ={merkez[2] + Math.max(0.6, izlemeM)}
+          baslangicZ={Math.min(derin - 0.3, merkez[2] + Math.max(0.6, izlemeM))}
           hedef={hedef}
           onMesafe={onMesafe}
         />
@@ -554,8 +687,12 @@ function KonumSemasi({ duvarEn, duvarBoy, kap, konum }) {
 /* ───────────────────────── pencere ───────────────────────── */
 
 export default function SanalMekan({
-  t, enM, boyM, urun, duvarEn, duvarBoy, duvarEnAz = 0.5, duvarBoyAz = 0.5, izlemeMesafesi, onDuvar, onKapat,
+  t, enM, boyM, urun, duvarEn, duvarBoy, duvarEnAz = 0.5, duvarBoyAz = 0.5, izlemeMesafesi, kose = null, onDuvar, onKapat,
 }) {
+  /* 'l' | 'u' | null — App bildiriyor (iç köşe L ya da U). */
+  const koseTipi = kose === 'l' || kose === 'u' ? kose : null
+  /* L hangi köşede: tasarım ekranındaki İç mekân gibi varsayılan sol köşe. */
+  const [koseTaraf, setKoseTaraf] = useState('sol')
   /* Tasarım ekranında yürürlükte olan izleme mesafesi; yoksa 4 m. */
   const izlemeM = Number(izlemeMesafesi) > 0 ? Number(izlemeMesafesi) : 4
   const en = Math.max(0.5, Number(duvarEn) || 0)
@@ -756,6 +893,8 @@ export default function SanalMekan({
               konumRef={konumRef}
               onTikla={tiklandi}
               onOlcu={setKap}
+              koseTipi={koseTipi}
+              koseTaraf={koseTaraf}
               onMesafe={setMesafe}
               onKonum={(k) => {
                 elleRef.current = true
@@ -881,13 +1020,49 @@ export default function SanalMekan({
                   onBlur={konumUygula}
                   onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
                   inputMode="decimal"
-                  disabled={!kap}
-                  className={kutuSinifi}
+                  disabled={!kap || (k.ad === 'x' && !!kap?.kose)}
+                  className={`${kutuSinifi} disabled:opacity-50`}
                 />
                 <span className="text-[12px] text-neutral-500">m</span>
               </label>
             ))}
           </div>
+          {koseTipi === 'l' && (
+            <div className="mb-3">
+              <div className="mb-1.5 text-[12.5px] text-neutral-400">{t('sanal.koseHangi')}</div>
+              <div className="flex gap-1.5">
+                {[
+                  { k: 'sol', e: t('sanal.koseSol') },
+                  { k: 'sag', e: t('sanal.koseSag') },
+                ].map((x) => (
+                  <button
+                    key={x.k}
+                    type="button"
+                    onClick={() => { setKoseTaraf(x.k); setKadrajSayac((n) => n + 1) }}
+                    className={`flex-1 rounded-md border px-2 py-1.5 text-[12.5px] font-semibold ${
+                      koseTaraf === x.k ? 'border-sky-500 bg-sky-500/15 text-sky-300' : 'border-white/15 text-neutral-400'
+                    }`}
+                  >
+                    {x.e}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {koseTipi && kap && !kap.kose && (
+            <p className="m-0 mb-3 rounded-lg bg-white/5 px-3 py-2 text-[12px] text-neutral-400">{t('sanal.koseYok')}</p>
+          )}
+          {/*
+            U İKİ KÖŞEYE ANCAK DUVAR ONUN ENİNDEYSE OTURUR.
+            Duvar ölçüsü kullanıcının: tasarım ekranında ne yazıyorsa o.
+            Kendiliğinden değiştiren bir düğme vardı, kaldırıldı; yalnızca
+            gereken sayı bilgi olarak yazıyor.
+          */}
+          {kap?.kose === 'iki' && Math.abs(kap.w - en) > 0.02 && (
+            <p className="m-0 mb-3 rounded-lg bg-white/5 px-3 py-2 text-[12px] text-neutral-400">
+              {t('sanal.uGenislik').replace('{m}', yaz(kap.w))}
+            </p>
+          )}
           <button
             type="button"
             onClick={() => {
