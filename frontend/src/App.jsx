@@ -12267,6 +12267,21 @@ function App({ theme, onToggleTheme: temaDegistir }) {
               screens: cokluAktif ? ekranSeridi : null,
               grupTipi: cokluAktif ? grup?.tip || null : null,
             }}
+            /*
+              DUVAR SOL PANELDEKİYLE ORTAK.
+              Sanal mekânda yazılan ölçü tasarım ekranındaki duvarı da
+              değiştiriyor; ikisi hiçbir zaman ayrı sayı göstermiyor.
+              Alt sınırlar da aynı: tasarımdan küçük duvar kabul edilmiyor.
+            */
+            duvarEn={width}
+            duvarBoy={height}
+            duvarEnAz={duvarEnAzEn}
+            duvarBoyAz={duvarEnAzBoy}
+            onDuvar={(w, h) => {
+              setDuvarUyari(null)
+              setWidth(w)
+              setHeight(h)
+            }}
             onKapat={() => setSanalMekanAcik(false)}
           />
         </Suspense>
