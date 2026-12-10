@@ -592,13 +592,15 @@ const dict = {
   'sanal.olcuGizle': { tr: 'Ölçüleri gizle', en: 'Hide dimensions', ar: 'إخفاء المقاسات' },
   'sanal.olcuGoster': { tr: 'Ölçüleri göster', en: 'Show dimensions', ar: 'إظهار المقاسات' },
   'sanal.tumDuvar': { tr: 'Duvarın tamamı', en: 'Whole wall', ar: 'الجدار كاملًا' },
+  'sanal.mesafedenBak': { tr: 'İzleme mesafesinden', en: 'From viewing distance', ar: 'من مسافة المشاهدة' },
+  'sanal.izlemeMesafesi': { tr: 'İzleme mesafesi', en: 'Viewing distance', ar: 'مسافة المشاهدة' },
   'sanal.don': { tr: 'Etrafında dön', en: 'Orbit', ar: 'الدوران حوله' },
   'sanal.yuru': { tr: 'İçinde yürü', en: 'Walk inside', ar: 'التجول بالداخل' },
   'sanal.mesafe': { tr: 'İzleme mesafesi', en: 'Viewing distance', ar: 'مسافة المشاهدة' },
   'sanal.ipucuDon': {
-    tr: 'Sürükleyerek döndürün · duvara tıklayarak tasarımı taşıyın',
-    en: 'Drag to orbit · click a wall to move the design',
-    ar: 'اسحب للدوران · انقر على الجدار لنقل التصميم',
+    tr: 'Ekranı tutup sürükleyin · boş yeri sürükleyerek döndürün',
+    en: 'Drag the screen to move it · drag empty space to orbit',
+    ar: 'اسحب الشاشة لتحريكها · اسحب المساحة الفارغة للدوران',
   },
   'sanal.ipucuYuru': {
     tr: 'W A S D ya da ok tuşlarıyla yürüyün · sürükleyerek bakının · duvara tıklayarak tasarımı taşıyın',

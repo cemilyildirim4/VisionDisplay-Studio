@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Box3, PlaneGeometry } from 'three'
+import { Box3, Plane, PlaneGeometry, Raycaster, Vector2, Vector3 } from 'three'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Html, Line, OrbitControls } from '@react-three/drei'
 import { CabinetGrid } from './Scene3D.jsx'
@@ -33,8 +33,14 @@ import { CabinetGrid } from './Scene3D.jsx'
 
 const GOZ_YUKSEKLIGI = 1.65
 const YURUME_HIZI = 2.4 /* m/sn */
-const ZEMIN_RENGI = '#bdb7ad'
-const DUVAR_RENGI = '#eceef2'
+/*
+ * DUVAR KOYU GRİ.
+ * Açık duvarın önünde siyah ekran fazla sert duruyor ve ekranın
+ * çerçevesi kayboluyordu; gerçek mağazalarda da LED duvarların arkası
+ * çoğunlukla koyu. Zemin bir ton açık: duvarın dibi okunsun.
+ */
+const ZEMIN_RENGI = '#b9b4ab'
+const DUVAR_RENGI = '#4b4f56'
 const DUVAR_KALINLIK = 0.15
 const FOV = 50
 const RENK = { x: '#e5484d', y: '#30a46c', z: '#3b82f6' }
@@ -46,6 +52,14 @@ const TUS_YONU = {
   KeyD: 'sag', ArrowRight: 'sag',
 }
 
+/*
+ * İZLEME MESAFESİ YERDEKİ UZAKLIK.
+ * Göz ile ekranın ortası arasındaki eğik çizgi ölçülüyordu; ekran göz
+ * hizasından aşağıda ya da yukarıdayken sayı tasarım ekranındakinden
+ * büyük çıkıyordu (1,25 yerine 1,45). İzleyen kişinin ekrana kaç metre
+ * uzakta durduğu sorulduğu için yükseklik farkı hesaba katılmıyor.
+ */
+const yatayUzaklik = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const yaz = (v, b = 2) => (Number.isFinite(v) ? String(Number(v.toFixed(b))).replace('.', ',') : '—')
 const oku = (s) => Number(String(s).replace(',', '.'))
 const sinirla = (v, a, b) => Math.min(b, Math.max(a, v))
@@ -71,6 +85,30 @@ function ortadaKonum(kap, duvarEn, duvarBoy, z = 0) {
   const w = kap?.w || 0
   const h = kap?.h || 0
   return sigdir({ x: (duvarEn - w) / 2, y: Math.max(0.3, 1.7 - h / 2), z }, kap, duvarEn, duvarBoy)
+}
+
+/*
+ * MIKNATIS — "ŞAK DİYE OTURSUN".
+ *
+ * Elle sürüklenen ekran duvarın sol/sağ kenarına, yere, tavana ya da tam
+ * ortaya 12 cm'den yakın gelince oraya yapışıyor. Yapışma olmadan ekranı
+ * duvarın köşesine tam dayamak neredeyse imkânsızdı: fare her seferinde
+ * birkaç santim şaşıyor, kutuda 0,03 m gibi anlamsız sayılar kalıyordu.
+ * Yapışmayan değer santime yuvarlanıyor.
+ */
+const MIKNATIS_M = 0.12
+function miknatis(k, kap, duvarEn, duvarBoy) {
+  const w = kap?.w || 0
+  const h = kap?.h || 0
+  const yapis = (v, hedefler) => {
+    for (const hdf of hedefler) if (Math.abs(v - hdf) < MIKNATIS_M) return hdf
+    return Math.round(v * 100) / 100
+  }
+  return {
+    ...k,
+    x: yapis(k.x, [0, duvarEn - w, (duvarEn - w) / 2]),
+    y: yapis(k.y, [0, duvarBoy - h, (duvarBoy - h) / 2]),
+  }
 }
 
 /** Konum → ekranın sahnedeki merkezi (duvarın ortası x = 0, ön yüzü z = 0). */
@@ -117,11 +155,11 @@ function Duvar({ en, boy, onTikla, suruklendiRef }) {
       </mesh>
       <lineSegments position={[0, boy / 2, 0.002]}>
         <edgesGeometry args={[cerceve(en, boy)]} />
-        <lineBasicMaterial color="#9aa3af" />
+        <lineBasicMaterial color="#7b818a" />
       </lineSegments>
       <mesh position={[0, 0.05, 0.006]}>
         <planeGeometry args={[en, 0.1]} />
-        <meshStandardMaterial color="#c9ccd3" roughness={0.6} metalness={0.08} />
+        <meshStandardMaterial color="#35383e" roughness={0.6} metalness={0.08} />
       </mesh>
     </group>
   )
@@ -129,7 +167,7 @@ function Duvar({ en, boy, onTikla, suruklendiRef }) {
 
 /* ───────────────────────── ekran: kutusu ölçülerek asılıyor ───────────────────────── */
 
-function Ekran({ urun, konum, onOlcu }) {
+function Ekran({ urun, konum, onOlcu, onTut, imlecRef }) {
   const icRef = useRef(null)
   const disRef = useRef(null)
   const olcRef = useRef(true)
@@ -169,7 +207,13 @@ function Ekran({ urun, konum, onOlcu }) {
   })
 
   return (
-    <group ref={disRef} position={konum}>
+    <group
+      ref={disRef}
+      position={konum}
+      onPointerDown={onTut}
+      onPointerOver={(e) => { e.stopPropagation(); if (imlecRef.current) imlecRef.current.style.cursor = 'grab' }}
+      onPointerOut={() => { if (imlecRef.current) imlecRef.current.style.cursor = '' }}
+    >
       <group ref={icRef}>
         <CabinetGrid {...urun} />
       </group>
@@ -232,14 +276,17 @@ function OlcuCizgileri({ konum, kap, duvarEn }) {
 
 /* ───────────────────────── yürüme ───────────────────────── */
 
-function Yurume({ duvarEn, tuslarRef, bakisRef, konumRef, baslangicZ, hedef, onMesafe }) {
+function Yurume({ duvarEn, tuslarRef, bakisRef, konumRef, baslangicX = 0, baslangicZ, hedef, onMesafe }) {
   const { camera } = useThree()
   const son = useRef(0)
 
   useEffect(() => {
-    konumRef.current = { x: 0, z: baslangicZ }
-    bakisRef.current = { yaw: 0, pitch: 0 }
-  }, [konumRef, bakisRef, baslangicZ])
+    konumRef.current = { x: baslangicX, z: baslangicZ }
+    /* Göz hizasından ekranın ortasına bakış. */
+    const egim = Math.atan2(hedef.y - GOZ_YUKSEKLIGI, baslangicZ - hedef.z)
+    bakisRef.current = { yaw: 0, pitch: Math.max(-0.6, Math.min(0.6, egim)) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [konumRef, bakisRef, baslangicX, baslangicZ])
 
   useFrame((durum, dt) => {
     const adim = Math.min(dt, 0.06) * YURUME_HIZI
@@ -260,7 +307,7 @@ function Yurume({ duvarEn, tuslarRef, bakisRef, konumRef, baslangicZ, hedef, onM
     camera.rotation.set(pitch, yaw, 0, 'YXZ')
     if (durum.clock.elapsedTime - son.current > 0.2) {
       son.current = durum.clock.elapsedTime
-      onMesafe(camera.position.distanceTo(hedef))
+      onMesafe(yatayUzaklik(camera.position, hedef))
     }
   })
   return null
@@ -297,10 +344,10 @@ function tumDuvarUzakligi(en, boy, oran) {
 }
 
 function Sahne({
-  duvarEn, duvarBoy, urun, konum, kap, kip, insanGoster, olcuGoster, tuslarRef, bakisRef, konumRef,
-  onTikla, onOlcu, onMesafe, suruklendiRef, kadrajSayac,
+  duvarEn, duvarBoy, urun, konum, kap, kip, bakis, izlemeM, insanGoster, olcuGoster, tuslarRef, bakisRef, konumRef,
+  onTikla, onOlcu, onMesafe, onKonum, suruklendiRef, ekranTutulduRef, kadrajSayac,
 }) {
-  const { camera, size } = useThree()
+  const { camera, size, gl } = useThree()
   const merkez = useMemo(() => merkezi(konum, kap, duvarEn), [konum, kap, duvarEn])
   const hedef = useMemo(() => ({ x: merkez[0], y: merkez[1], z: merkez[2] }), [merkez])
   const w = kap?.w || 1
@@ -310,25 +357,101 @@ function Sahne({
   const kontrolRef = useRef(null)
 
   /*
-   * DUVARIN TAMAMI GÖRÜNÜYOR.
+   * İKİ BAKIŞ.
    *
-   * Kamera önce ekrana odaklanıyordu: büyük bir duvarda yalnızca ekranın
-   * çevresi görünüyor, duvarın nerede bittiği, ekranın duvarın neresinde
-   * durduğu anlaşılmıyordu. Artık duvarın tamamını kadraja alan uzaklıktan,
-   * hafif sağdan bakıyor. Duvar ölçüsü ya da pencere boyu değişince ve
-   * "Duvarın tamamı" denince yeniden kuruluyor.
+   * İZLEME MESAFESİNDEN (varsayılan): kamera ekranın tam karşısında, göz
+   * hizasında (1,65 m), tasarım ekranında yürürlükte olan izleme mesafesi
+   * kadar geride. Müşterinin ekranı gerçekte göreceği görüntü bu: ekran o
+   * mesafeden ne kadar yer kaplıyor, duvarın ne kadarı görünüyor.
+   *
+   * DUVARIN TAMAMI: duvarın bütününü kadraja alan uzaklık; ekranın duvarın
+   * neresinde durduğunu görmek için.
+   *
+   * Kamera yalnızca bu seçimler, duvar ölçüsü ya da kadraj sayacı değişince
+   * kuruluyor — ekran sürüklenirken kamera yerinde duruyor, yoksa ekran
+   * elden kaçardı. Ekranın yeri kesinleşince (ilk ölçüm, kutuya yazılan
+   * konum, "ortala") pencere sayacı artırıyor.
+   *
+   * ÖNCE KONUM, SONRA KAMERA. Kamera ekranın ölçüsü gelir gelmez kuruluyordu;
+   * ekranın yeri ise bir sonraki çizimde duvara sığdırılıyordu. 1 m'lik
+   * duvarda ekran göz hizasından aşağı çekilince kamera hâlâ eski yere,
+   * duvarın üstündeki boşluğa bakıyor ve sahne bomboş görünüyordu.
    */
   useEffect(() => {
     if (kip !== 'don') return
-    camera.position.set(uzak * 0.12, duvarBoy / 2, uzak)
-    camera.lookAt(0, duvarBoy / 2, 0)
+    let hx
+    let hy
+    if (bakis === 'mesafe') {
+      hx = merkez[0]
+      hy = merkez[1]
+      camera.position.set(merkez[0], GOZ_YUKSEKLIGI, merkez[2] + Math.max(0.6, izlemeM))
+    } else {
+      hx = 0
+      hy = duvarBoy / 2
+      camera.position.set(uzak * 0.12, duvarBoy / 2, uzak)
+    }
+    camera.lookAt(hx, hy, 0)
     if (kontrolRef.current) {
-      kontrolRef.current.target.set(0, duvarBoy / 2, 0)
+      kontrolRef.current.target.set(hx, hy, 0)
       kontrolRef.current.update()
     }
-    onMesafe(camera.position.distanceTo(hedef))
+    onMesafe(yatayUzaklik(camera.position, hedef))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kip, duvarEn, duvarBoy, oran, kadrajSayac])
+  }, [kip, bakis, izlemeM, duvarEn, duvarBoy, oran, kadrajSayac])
+
+  /*
+   * ELLE SÜRÜKLEME — EKRAN DUVARIN DÜZLEMİNDE KAYIYOR.
+   *
+   * Fare ekranda piksel, ekran duvarda metre. Her harekette fareden bir
+   * ışın atılıp ekranın durduğu düzlemle (z = Z) kesiştiriliyor; kesişme
+   * noktası ekranın yeni yeri. Tutulan nokta ekranın ortası olmadığı için
+   * aradaki fark başta bir kez ölçülüp korunuyor — ekran parmağın altında
+   * kalıyor, ortası parmağa zıplamıyor.
+   */
+  const isin = useMemo(() => new Raycaster(), [])
+  const duzlem = useMemo(() => new Plane(new Vector3(0, 0, 1), 0), [])
+  const ndc = useMemo(() => new Vector2(), [])
+  const nokta = useMemo(() => new Vector3(), [])
+  const duzlemde = (olay) => {
+    const r = gl.domElement.getBoundingClientRect()
+    ndc.set(((olay.clientX - r.left) / r.width) * 2 - 1, -((olay.clientY - r.top) / r.height) * 2 + 1)
+    isin.setFromCamera(ndc, camera)
+    return isin.ray.intersectPlane(duzlem, nokta) ? nokta : null
+  }
+  const ekranTut = (e) => {
+    if (!kap) return
+    e.stopPropagation()
+    duzlem.constant = -konum.z
+    const p = duzlemde(e.nativeEvent)
+    if (!p) return
+    const bilgi = { dx: p.x - merkez[0], dy: p.y - merkez[1], kap, en: duvarEn, boy: duvarBoy, z: konum.z }
+    ekranTutulduRef.current = true
+    if (kontrolRef.current) kontrolRef.current.enabled = false
+    gl.domElement.style.cursor = 'grabbing'
+    const tasi = (olay) => {
+      const q = duzlemde(olay)
+      if (!q) return
+      const cx = q.x - bilgi.dx
+      const cy = q.y - bilgi.dy
+      const ham = { x: cx - bilgi.kap.w / 2 + bilgi.en / 2, y: cy - bilgi.kap.h / 2, z: bilgi.z }
+      onKonum(sigdir(miknatis(ham, bilgi.kap, bilgi.en, bilgi.boy), bilgi.kap, bilgi.en, bilgi.boy))
+    }
+    const birak = () => {
+      window.removeEventListener('pointermove', tasi)
+      window.removeEventListener('pointerup', birak)
+      if (kontrolRef.current) kontrolRef.current.enabled = true
+      gl.domElement.style.cursor = ''
+      /* Bırakmanın ardından gelen tıklama duvara "buraya koy" sayılmasın. */
+      suruklendiRef.current = true
+      setTimeout(() => {
+        ekranTutulduRef.current = false
+        suruklendiRef.current = false
+      }, 0)
+    }
+    window.addEventListener('pointermove', tasi)
+    window.addEventListener('pointerup', birak)
+  }
+  const imlecRef = useMemo(() => ({ current: gl.domElement }), [gl])
 
   return (
     <>
@@ -341,7 +464,7 @@ function Sahne({
       <directionalLight position={[3, duvarBoy + 3, 6]} intensity={0.95} castShadow />
 
       <Duvar en={duvarEn} boy={duvarBoy} onTikla={onTikla} suruklendiRef={suruklendiRef} />
-      <Ekran urun={urun} konum={merkez} onOlcu={onOlcu} />
+      <Ekran urun={urun} konum={merkez} onOlcu={onOlcu} onTut={ekranTut} imlecRef={imlecRef} />
       {olcuGoster && kip === 'don' && <OlcuCizgileri konum={konum} kap={kap} duvarEn={duvarEn} />}
 
       {insanGoster && kip === 'don' && (
@@ -358,7 +481,9 @@ function Sahne({
       {kip === 'don' ? (
         <OrbitControls
           ref={kontrolRef}
-          target={[0, duvarBoy / 2, 0]}
+          /* Sönümleme kapalı: kurulan bakış birebir kalsın (açıkken kamera
+             birkaç santim kayıyordu). */
+          enableDamping={false}
           enablePan={false}
           minDistance={1.2}
           maxDistance={Math.max(14, uzak * 1.8, w * 4, h * 4)}
@@ -373,7 +498,8 @@ function Sahne({
           tuslarRef={tuslarRef}
           bakisRef={bakisRef}
           konumRef={konumRef}
-          baslangicZ={Math.max(4, Math.min(uzak, 25))}
+          baslangicX={merkez[0]}
+          baslangicZ={merkez[2] + Math.max(0.6, izlemeM)}
           hedef={hedef}
           onMesafe={onMesafe}
         />
@@ -402,9 +528,9 @@ function KonumSemasi({ duvarEn, duvarBoy, kap, konum }) {
   const ey = oy + dh - konum.y * olc - h
   return (
     <svg viewBox={`0 0 ${W} ${dh + 22}`} className="mb-2 w-full" aria-hidden="true">
-      <rect x={ox} y={oy} width={dw} height={dh} fill="#e9ecf1" stroke="#9aa3af" />
+      <rect x={ox} y={oy} width={dw} height={dh} fill="#4b4f56" stroke="#7b818a" />
       <line x1={ox - 6} y1={oy + dh} x2={ox + dw + 6} y2={oy + dh} stroke="#9aa3af" strokeWidth="2" />
-      {kap && <rect x={ex} y={ey} width={Math.max(2, w)} height={Math.max(2, h)} fill="#0b0f14" />}
+      {kap && <rect x={ex} y={ey} width={Math.max(2, w)} height={Math.max(2, h)} fill="#0b0f14" stroke="#e2e8f0" strokeWidth="0.75" />}
       {kap && konum.x > 0.01 && (
         <>
           <line x1={ox} y1={ey + h / 2} x2={ex} y2={ey + h / 2} stroke={RENK.x} strokeWidth="1.5" strokeDasharray="3 2" />
@@ -428,8 +554,10 @@ function KonumSemasi({ duvarEn, duvarBoy, kap, konum }) {
 /* ───────────────────────── pencere ───────────────────────── */
 
 export default function SanalMekan({
-  t, enM, boyM, urun, duvarEn, duvarBoy, duvarEnAz = 0.5, duvarBoyAz = 0.5, onDuvar, onKapat,
+  t, enM, boyM, urun, duvarEn, duvarBoy, duvarEnAz = 0.5, duvarBoyAz = 0.5, izlemeMesafesi, onDuvar, onKapat,
 }) {
+  /* Tasarım ekranında yürürlükte olan izleme mesafesi; yoksa 4 m. */
+  const izlemeM = Number(izlemeMesafesi) > 0 ? Number(izlemeMesafesi) : 4
   const en = Math.max(0.5, Number(duvarEn) || 0)
   const boy = Math.max(0.5, Number(duvarBoy) || 0)
   const [kap, setKap] = useState(null)
@@ -439,6 +567,8 @@ export default function SanalMekan({
   const [insanGoster, setInsanGoster] = useState(true)
   const [olcuGoster, setOlcuGoster] = useState(true)
   const [kadrajSayac, setKadrajSayac] = useState(0)
+  /* mesafe: izleme mesafesinden, karşıdan · duvar: duvarın tamamı */
+  const [bakisKipi, setBakisKipi] = useState('mesafe')
   const [enYazi, setEnYazi] = useState(yaz(en))
   const [boyYazi, setBoyYazi] = useState(yaz(boy))
   const [kYazi, setKYazi] = useState({ x: '', y: '', z: '' })
@@ -450,6 +580,8 @@ export default function SanalMekan({
   const basRef = useRef(null)
   /* Kullanıcı konumu kendisi verdiyse ölçü değişince orada kalıyor. */
   const elleRef = useRef(false)
+  /* Ekran elle tutulurken yürüme kipinde bakınma dönmesin. */
+  const ekranTutulduRef = useRef(false)
 
   useEffect(() => { setEnYazi(yaz(en)) }, [en])
   useEffect(() => { setBoyYazi(yaz(boy)) }, [boy])
@@ -463,8 +595,12 @@ export default function SanalMekan({
    */
   useEffect(() => {
     if (!kap) return
-    if (elleRef.current) setKonum((o) => sigdir(o, kap, en, boy))
-    else setKonum((o) => ortadaKonum(kap, en, boy, o.z))
+    if (elleRef.current) {
+      setKonum((o) => sigdir(o, kap, en, boy))
+    } else {
+      setKonum((o) => ortadaKonum(kap, en, boy, o.z))
+      setKadrajSayac((n) => n + 1)
+    }
   }, [kap, en, boy])
 
   useEffect(() => {
@@ -523,6 +659,8 @@ export default function SanalMekan({
     )
     elleRef.current = true
     setKonum(yeni)
+    /* Yazılan yere bakılsın: izleme mesafesinden bakışta kamera ekranın karşısına geçiyor. */
+    setKadrajSayac((n) => n + 1)
     /* Sınıra çekildiyse kutuda da sınır değeri görünsün. */
     setKYazi({ x: yaz(yeni.x), y: yaz(yeni.y), z: yaz(yeni.z) })
   }
@@ -535,7 +673,7 @@ export default function SanalMekan({
     const b = basRef.current
     if (!b) return
     if (!suruklendiRef.current && Math.hypot(e.clientX - b.x, e.clientY - b.y) > 6) suruklendiRef.current = true
-    if (kip !== 'yuru' || !suruklendiRef.current) return
+    if (kip !== 'yuru' || !suruklendiRef.current || ekranTutulduRef.current) return
     const bakis = bakisRef.current
     bakis.yaw -= (e.clientX - b.x) * 0.0045
     bakis.pitch = Math.min(1.2, Math.max(-1.2, bakis.pitch - (e.clientY - b.y) * 0.0045))
@@ -584,7 +722,7 @@ export default function SanalMekan({
           ))}
         </div>
         <span className="rounded-full bg-white/10 px-3 py-1.5 text-[13px] tabular-nums">
-          {t('sanal.mesafe')}: <b>{mesafe > 0 ? yaz(mesafe, 1) : '—'} m</b>
+          {t('sanal.mesafe')}: <b>{mesafe > 0 ? yaz(mesafe) : '—'} m</b>
         </span>
       </div>
 
@@ -609,6 +747,8 @@ export default function SanalMekan({
               konum={konum}
               kap={kap}
               kip={kip}
+              bakis={bakisKipi}
+              izlemeM={izlemeM}
               insanGoster={insanGoster}
               olcuGoster={olcuGoster}
               tuslarRef={tuslarRef}
@@ -617,7 +757,12 @@ export default function SanalMekan({
               onTikla={tiklandi}
               onOlcu={setKap}
               onMesafe={setMesafe}
+              onKonum={(k) => {
+                elleRef.current = true
+                setKonum(k)
+              }}
               suruklendiRef={suruklendiRef}
+              ekranTutulduRef={ekranTutulduRef}
               kadrajSayac={kadrajSayac}
             />
           </Canvas>
@@ -650,13 +795,26 @@ export default function SanalMekan({
                 >
                   {olcuGoster ? t('sanal.olcuGizle') : t('sanal.olcuGoster')}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setKadrajSayac((n) => n + 1)}
-                  className="rounded-full bg-black/60 px-3 py-1.5 text-[12.5px] font-semibold text-neutral-200 shadow hover:bg-black/75"
-                >
-                  {t('sanal.tumDuvar')}
-                </button>
+                {/* Bakış: seçili olana yeniden basmak kamerayı o görünüme geri getiriyor. */}
+                {[
+                  { k: 'mesafe', e: t('sanal.mesafedenBak') },
+                  { k: 'duvar', e: t('sanal.tumDuvar') },
+                ].map((x) => (
+                  <button
+                    key={x.k}
+                    type="button"
+                    onClick={() => {
+                      setBakisKipi(x.k)
+                      setKadrajSayac((n) => n + 1)
+                    }}
+                    aria-pressed={bakisKipi === x.k}
+                    className={`rounded-full px-3 py-1.5 text-[12.5px] font-semibold shadow transition-colors ${
+                      bakisKipi === x.k ? 'bg-sky-600 text-white hover:bg-sky-500' : 'bg-black/60 text-neutral-200 hover:bg-black/75'
+                    }`}
+                  >
+                    {x.e}
+                  </button>
+                ))}
               </>
             )}
           </div>
@@ -734,7 +892,10 @@ export default function SanalMekan({
             type="button"
             onClick={() => {
               elleRef.current = false
-              if (kap) setKonum((o) => ortadaKonum(kap, en, boy, o.z))
+              if (kap) {
+                setKonum((o) => ortadaKonum(kap, en, boy, o.z))
+                setKadrajSayac((n) => n + 1)
+              }
             }}
             className="mb-4 w-full rounded-full border border-white/20 px-4 py-2 text-[13px] font-semibold hover:border-white/50"
           >
@@ -744,6 +905,8 @@ export default function SanalMekan({
           {/* Ekranın ölçüsü */}
           <div className="rounded-lg bg-white/5 p-3 text-[12.5px] leading-relaxed text-neutral-400">
             {t('sanal.tasarim')}: <b className="text-neutral-200">{yaz(enM)} × {yaz(boyM)} m</b>
+            <br />
+            {t('sanal.izlemeMesafesi')}: <b className="text-neutral-200">{yaz(izlemeM)} m</b>
             {kap && (Math.abs(kap.w - enM) > 0.02 || Math.abs(kap.h - boyM) > 0.02) && (
               <>
                 <br />

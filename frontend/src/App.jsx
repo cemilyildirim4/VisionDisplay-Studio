@@ -12275,6 +12275,12 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             */
             duvarEn={width}
             duvarBoy={height}
+            /*
+              Kamera bu mesafeden bakıyor: müşterinin göreceği görüntü. Sayı
+              tasarım ekranının altındaki "İzleme mesafesi" ile AYNI (önerilen
+              mesafe); sahne yakınlaştırması için kullanılan değer değil.
+            */
+            izlemeMesafesi={onerilenIzlemeM || izlemeMesafesi}
             duvarEnAz={duvarEnAzEn}
             duvarBoyAz={duvarEnAzBoy}
             onDuvar={(w, h) => {
