@@ -139,39 +139,61 @@ function cerceve(w, h) {
   return cerceveOnbellek.get(k)
 }
 
-function Duvar({ en, boy, derin, onTikla, suruklendiRef }) {
-  /* Tavana gömülü ışık bantları: eşya değil, odayı oda gösteren şey. */
-  const isikSayisi = Math.max(2, Math.min(6, Math.round(derin / 2.5)))
+/*
+ * MEKÂN: SABİT ARKA DUVAR + İSTEĞE BAĞLI YAN DUVARLAR VE TAVAN.
+ *
+ * Hep var olan tek şey arka duvar ve zemin. Yan duvarlar ve tavan
+ * kullanıcının: panelden açılıp kapanıyor, yan duvarın derinliği
+ * yazılıyor. L ve U seçilince gereken yan duvar kendiliğinden açılıyor
+ * (bkz. SanalMekan → otomatik yan duvar); kullanıcı yine kapatabiliyor.
+ *
+ * Her şeyin hep çizildiği tam oda denendi: yan duvarlar çoğu zaman
+ * gereksizdi, sahne kapalı ve boğuk görünüyordu.
+ */
+function Duvar({ en, boy, zeminDerin, sol, sag, tavan, onTikla, suruklendiRef }) {
+  const yanlar = [
+    { ad: 'sol', x: -en / 2, r: Math.PI / 2, ayar: sol },
+    { ad: 'sag', x: en / 2, r: -Math.PI / 2, ayar: sag },
+  ].filter((d) => d.ayar?.acik && d.ayar.derin > 0)
+  /* Tavan açık yan duvarların en derini kadar; yan duvar yoksa 3 m. */
+  const tavanDerin = Math.max(3, sol?.acik ? sol.derin : 0, sag?.acik ? sag.derin : 0)
+  const isikSayisi = Math.max(1, Math.min(5, Math.round(tavanDerin / 2)))
+  /* Yan duvar yokken zemin duvarın iki yanından da taşıyor: duvar boşlukta durmasın. */
+  const zeminEn = en + 8
   return (
     <group>
-      {/* Zemin — odanın içi. Önü açık: kamera dışarıdan da bakabiliyor. */}
-      <mesh position={[0, 0, derin / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[en, derin]} />
+      <mesh position={[0, 0, zeminDerin / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[zeminEn, zeminDerin]} />
         <meshStandardMaterial color={ZEMIN_RENGI} roughness={0.92} />
       </mesh>
-      {/* Tavan — yüzü aşağı bakıyor; kamera yukarıdan bakınca kayboluyor. */}
-      <mesh position={[0, boy, derin / 2]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[en, derin]} />
-        <meshStandardMaterial color={TAVAN_RENGI} roughness={0.95} />
-      </mesh>
-      {Array.from({ length: isikSayisi }, (_, i) => (
-        <mesh key={i} position={[0, boy - 0.01, (derin * (i + 0.5)) / isikSayisi]} rotation={[Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[en * 0.5, 0.14]} />
-          <meshStandardMaterial color="#ffffff" emissive="#fff6e6" emissiveIntensity={1.3} toneMapped={false} />
-        </mesh>
-      ))}
-      {/* Yan duvarlar — içe bakıyor; dışarıdan bakınca kayboluyorlar. */}
-      {[
-        { x: -en / 2, r: Math.PI / 2 },
-        { x: en / 2, r: -Math.PI / 2 },
-      ].map((d) => (
-        <group key={d.x}>
-          <mesh position={[d.x, boy / 2, derin / 2]} rotation={[0, d.r, 0]} receiveShadow>
-            <planeGeometry args={[derin, boy]} />
+      {tavan && (
+        <>
+          {/* Tavan — yüzü aşağı bakıyor; kamera yukarıdan bakınca kayboluyor. */}
+          <mesh position={[0, boy, tavanDerin / 2]} rotation={[Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[en, tavanDerin]} />
+            <meshStandardMaterial color={TAVAN_RENGI} roughness={0.95} />
+          </mesh>
+          {Array.from({ length: isikSayisi }, (_, i) => (
+            <mesh key={i} position={[0, boy - 0.01, (tavanDerin * (i + 0.5)) / isikSayisi]} rotation={[Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[en * 0.5, 0.14]} />
+              <meshStandardMaterial color="#ffffff" emissive="#fff6e6" emissiveIntensity={1.3} toneMapped={false} />
+            </mesh>
+          ))}
+        </>
+      )}
+      {/* Yan duvarlar — kalınlıklı; arka duvarın ucundan öne doğru. */}
+      {yanlar.map((d) => (
+        <group key={d.ad}>
+          <mesh
+            position={[d.x + (d.ad === 'sol' ? -DUVAR_KALINLIK / 2 : DUVAR_KALINLIK / 2), boy / 2, d.ayar.derin / 2]}
+            castShadow
+            receiveShadow
+          >
+            <boxGeometry args={[DUVAR_KALINLIK, boy, d.ayar.derin]} />
             <meshStandardMaterial color={YAN_DUVAR_RENGI} roughness={0.95} />
           </mesh>
-          <mesh position={[d.x + (d.x < 0 ? 0.006 : -0.006), 0.05, derin / 2]} rotation={[0, d.r, 0]}>
-            <planeGeometry args={[derin, 0.1]} />
+          <mesh position={[d.x + (d.ad === 'sol' ? 0.006 : -0.006), 0.05, d.ayar.derin / 2]} rotation={[0, d.r, 0]}>
+            <planeGeometry args={[d.ayar.derin, 0.1]} />
             <meshStandardMaterial color="#35383e" roughness={0.6} metalness={0.08} />
           </mesh>
         </group>
@@ -371,7 +393,7 @@ function OlcuCizgileri({ konum, kap, duvarEn }) {
 
 /* ───────────────────────── yürüme ───────────────────────── */
 
-function Yurume({ duvarEn, derin, tuslarRef, bakisRef, konumRef, baslangicX = 0, baslangicZ, hedef, onMesafe }) {
+function Yurume({ duvarEn, derin, sol, sag, tuslarRef, bakisRef, konumRef, baslangicX = 0, baslangicZ, hedef, onMesafe }) {
   const { camera } = useThree()
   const son = useRef(0)
 
@@ -394,9 +416,13 @@ function Yurume({ duvarEn, derin, tuslarRef, bakisRef, konumRef, baslangicX = 0,
       const n = Math.hypot(ileri, yan) || 1
       k.x += ((-Math.sin(yaw) * ileri + Math.cos(yaw) * yan) / n) * adim
       k.z += ((-Math.cos(yaw) * ileri - Math.sin(yaw) * yan) / n) * adim
-      /* Odanın içinde: yan duvarlara ve arka duvara 40 cm'den fazla yaklaşılmıyor. */
-      const sx = Math.max(0.1, duvarEn / 2 - 0.4)
-      k.x = Math.min(sx, Math.max(-sx, k.x))
+      /*
+       * Zeminin üstünde kalınıyor; açık yan duvarın derinliği boyunca o
+       * duvardan 40 cm'den fazla yaklaşılmıyor, duvarın içinden geçilmiyor.
+       */
+      const solSinir = sol?.acik && k.z < sol.derin + 0.3 ? -duvarEn / 2 + 0.4 : -duvarEn / 2 - 3.5
+      const sagSinir = sag?.acik && k.z < sag.derin + 0.3 ? duvarEn / 2 - 0.4 : duvarEn / 2 + 3.5
+      k.x = Math.min(sagSinir, Math.max(solSinir, k.x))
       k.z = Math.min(derin - 0.3, Math.max(0.5, k.z))
     }
     camera.position.set(k.x, GOZ_YUKSEKLIGI, k.z)
@@ -442,6 +468,7 @@ function tumDuvarUzakligi(en, boy, oran) {
 function Sahne({
   duvarEn, duvarBoy, urun, konum, kap, kip, bakis, izlemeM, insanGoster, olcuGoster, tuslarRef, bakisRef, konumRef,
   onTikla, onOlcu, onMesafe, onKonum, suruklendiRef, ekranTutulduRef, kadrajSayac, koseTipi, koseTaraf,
+  sol, sag, tavan,
 }) {
   const { camera, size, gl } = useThree()
   const merkez = useMemo(() => merkezi(konum, kap, duvarEn), [konum, kap, duvarEn])
@@ -456,7 +483,7 @@ function Sahne({
    * durup yürüyebilecek kadar (+2,5 m) ve köşeye oturan L'nin yan kanadı
    * sığacak kadar. En az 6 m: oda koridor gibi görünmesin.
    */
-  const derin = Math.max(6, izlemeM + 2.5, (kap?.d || 0) + 2)
+  const derin = Math.max(6, izlemeM + 2.5, (kap?.d || 0) + 2, sol?.acik ? sol.derin + 1 : 0, sag?.acik ? sag.derin + 1 : 0)
   const kontrolRef = useRef(null)
 
   /*
@@ -587,7 +614,16 @@ function Sahne({
       <ambientLight intensity={0.55} />
       <directionalLight position={[3, duvarBoy + 3, 6]} intensity={0.95} castShadow />
 
-      <Duvar en={duvarEn} boy={duvarBoy} derin={derin} onTikla={onTikla} suruklendiRef={suruklendiRef} />
+      <Duvar
+        en={duvarEn}
+        boy={duvarBoy}
+        zeminDerin={derin}
+        sol={sol}
+        sag={sag}
+        tavan={tavan}
+        onTikla={onTikla}
+        suruklendiRef={suruklendiRef}
+      />
       <Ekran
         urun={urun}
         konum={merkez}
@@ -628,6 +664,8 @@ function Sahne({
         <Yurume
           duvarEn={duvarEn}
           derin={derin}
+          sol={sol}
+          sag={sag}
           tuslarRef={tuslarRef}
           bakisRef={bakisRef}
           konumRef={konumRef}
@@ -693,6 +731,17 @@ export default function SanalMekan({
   const koseTipi = kose === 'l' || kose === 'u' ? kose : null
   /* L hangi köşede: tasarım ekranındaki İç mekân gibi varsayılan sol köşe. */
   const [koseTaraf, setKoseTaraf] = useState('sol')
+  /*
+   * YAN DUVARLAR VE TAVAN — KULLANICININ.
+   * Varsayılan: yalnızca arka duvar. Yan duvar derinliği metre olarak
+   * yazılıyor; yazı kutusu ayrı tutuluyor ki "2," yazarken duvar zıplamasın.
+   */
+  const [sol, setSol] = useState({ acik: false, derin: 2 })
+  const [sag, setSag] = useState({ acik: false, derin: 2 })
+  const [tavan, setTavan] = useState(false)
+  const [derinYazi, setDerinYazi] = useState({ sol: '2', sag: '2' })
+  /* Hangi yan duvarı program açtı: yalnızca onları kendisi kapatabilir. */
+  const otoAcikRef = useRef({ sol: false, sag: false })
   /* Tasarım ekranında yürürlükte olan izleme mesafesi; yoksa 4 m. */
   const izlemeM = Number(izlemeMesafesi) > 0 ? Number(izlemeMesafesi) : 4
   const en = Math.max(0.5, Number(duvarEn) || 0)
@@ -816,6 +865,44 @@ export default function SanalMekan({
     bakis.pitch = Math.min(1.2, Math.max(-1.2, bakis.pitch - (e.clientY - b.y) * 0.0045))
     basRef.current = { x: e.clientX, y: e.clientY }
   }
+  /*
+   * GEREKTİĞİNDE OTOMATİK YAN DUVAR.
+   *
+   * L köşeye oturunca o köşenin yan duvarı, U'da ikisi kendiliğinden
+   * açılıyor; derinliği kanadın sığacağı kadar. Kullanıcı düğmeyle
+   * kapatabiliyor — kapattığı duvarı program, şekil değişmedikçe yeniden
+   * açmıyor. Şekil düzleşince yalnızca PROGRAMIN açtığı duvarlar kapanıyor;
+   * kullanıcının kendi açtıkları yerinde kalıyor.
+   */
+  const gerekenKose = kap?.kose || null
+  const kanatDerin = kap?.d || 0
+  useEffect(() => {
+    const ister = { sol: gerekenKose === 'sol' || gerekenKose === 'iki', sag: gerekenKose === 'sag' || gerekenKose === 'iki' }
+    const otoDerin = Math.round(Math.max(2, kanatDerin + 0.6) * 100) / 100
+    for (const [taraf, ata] of [['sol', setSol], ['sag', setSag]]) {
+      if (ister[taraf]) {
+        otoAcikRef.current[taraf] = true
+        ata((o) => ({ acik: true, derin: Math.max(o.derin, otoDerin) }))
+        setDerinYazi((o) => ({ ...o, [taraf]: yaz(Math.max(oku(o[taraf]) || 0, otoDerin)) }))
+      } else if (otoAcikRef.current[taraf]) {
+        otoAcikRef.current[taraf] = false
+        ata((o) => ({ ...o, acik: false }))
+      }
+    }
+  }, [gerekenKose, kanatDerin])
+
+  const yanDegistir = (taraf) => {
+    /* Kullanıcının kararı: artık bu duvar programın değil. */
+    otoAcikRef.current[taraf] = false
+    ;(taraf === 'sol' ? setSol : setSag)((o) => ({ ...o, acik: !o.acik }))
+  }
+  const derinUygula = (taraf) => {
+    const v = oku(derinYazi[taraf])
+    const yeni = Number.isFinite(v) && v > 0 ? Math.min(20, Math.max(0.3, v)) : (taraf === 'sol' ? sol : sag).derin
+    setDerinYazi((o) => ({ ...o, [taraf]: yaz(yeni) }))
+    ;(taraf === 'sol' ? setSol : setSag)((o) => ({ ...o, derin: yeni }))
+  }
+
   const yukari = () => {
     basRef.current = null
     setTimeout(() => { suruklendiRef.current = false }, 0)
@@ -895,6 +982,9 @@ export default function SanalMekan({
               onOlcu={setKap}
               koseTipi={koseTipi}
               koseTaraf={koseTaraf}
+              sol={sol}
+              sag={sag}
+              tavan={tavan}
               onMesafe={setMesafe}
               onKonum={(k) => {
                 elleRef.current = true
@@ -994,7 +1084,41 @@ export default function SanalMekan({
               </label>
             ))}
           </div>
-          <p className="m-0 mb-4 text-[11.5px] text-neutral-500">{t('sanal.duvarNot')}</p>
+          <p className="m-0 mb-3 text-[11.5px] text-neutral-500">{t('sanal.duvarNot')}</p>
+
+          {/* Yan duvarlar ve tavan */}
+          <div className="mb-1 rounded-lg border border-white/10 p-3">
+            {[
+              { ad: 'sol', etiket: t('sanal.solYan'), d: sol },
+              { ad: 'sag', etiket: t('sanal.sagYan'), d: sag },
+            ].map((y) => (
+              <div key={y.ad} className="mb-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="flex-1 text-[13px] text-neutral-300">{y.etiket}</span>
+                  <AcKapa acik={y.d.acik} onClick={() => yanDegistir(y.ad)} t={t} />
+                </div>
+                {y.d.acik && (
+                  <label className="mt-1.5 flex items-center gap-2 pl-3">
+                    <span className="flex-1 text-[12px] text-neutral-400">{t('sanal.derinlik')}</span>
+                    <input
+                      value={derinYazi[y.ad]}
+                      onChange={(e) => setDerinYazi((o) => ({ ...o, [y.ad]: e.target.value }))}
+                      onBlur={() => derinUygula(y.ad)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                      inputMode="decimal"
+                      className={kutuSinifi}
+                    />
+                    <span className="text-[12px] text-neutral-500">m</span>
+                  </label>
+                )}
+              </div>
+            ))}
+            <div className="flex items-center gap-2">
+              <span className="flex-1 text-[13px] text-neutral-300">{t('sanal.tavan')}</span>
+              <AcKapa acik={tavan} onClick={() => setTavan((a) => !a)} t={t} />
+            </div>
+          </div>
+          <p className="m-0 mb-4 text-[11.5px] text-neutral-500">{t('sanal.otoNot')}</p>
 
           {/* Ekranın konumu */}
           <h3 className="m-0 mb-1 text-[14px] font-semibold">{t('sanal.konum')}</h3>
@@ -1097,6 +1221,22 @@ export default function SanalMekan({
         </aside>
       </div>
     </div>
+  )
+}
+
+/* Açık / kapalı düğmesi — yan duvarlar ve tavan için. */
+function AcKapa({ acik, onClick, t }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={acik}
+      className={`min-w-[72px] rounded-full px-3 py-1 text-[12px] font-semibold transition-colors ${
+        acik ? 'bg-sky-600 text-white hover:bg-sky-500' : 'border border-white/20 text-neutral-400 hover:border-white/50'
+      }`}
+    >
+      {acik ? t('sanal.acik') : t('sanal.kapali')}
+    </button>
   )
 }
 
