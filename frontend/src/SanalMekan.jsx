@@ -1,31 +1,34 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Box3, PlaneGeometry } from 'three'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Environment, OrbitControls } from '@react-three/drei'
+import { Environment, Html, Line, OrbitControls } from '@react-three/drei'
 import { CabinetGrid } from './Scene3D.jsx'
 
 /**
  * ═══════════════════════════════════════════════════════════════════════
- * SANAL MEKÂN — TEK DUVAR, GERÇEK ÖLÇÜ.
+ * SANAL MEKÂN — TEK DUVAR, GERÇEK ÖLÇÜ, KONUM X / Y / Z İLE.
  * ═══════════════════════════════════════════════════════════════════════
  *
  * Mekân bilerek sade: yalnızca bir duvar ve önündeki zemin. Oda tipleri,
  * sağ/sol/arka duvar seçimi, vitrin ve tabela denendi ve kaldırıldı —
- * müşterinin sorusu "bu ekran BENİM duvarımda nasıl durur", o duvarın
- * hangi odada olduğu değil.
+ * müşterinin sorusu "bu ekran BENİM duvarımda nasıl durur".
  *
  * DUVAR ÖLÇÜSÜ TASARIM EKRANIYLA ORTAK. Sol paneldeki "Duvar" genişlik ve
- * yüksekliği ile buradaki kutular aynı sayı: biri değişince öteki de
- * değişiyor (bkz. App → width/height). İki ayrı duvar tutmak, birinde
- * 6 m yazıp ötekinde 4 m görmek demekti.
+ * yüksekliği ile buradaki kutular aynı sayı (bkz. App → width/height).
  *
- * HER TİP EKRAN ŞAK DİYE OTURUYOR. Ekran geometrisi 3D görünümdekiyle aynı
- * parçadan (Scene3D → CabinetGrid) geliyor: düz, kavisli, L, U, açılı ve
- * çoklu ekran. Bu parça ekranı kendi merkezine göre çiziyor; kavisli ya da
- * L bir ekranın bir kısmı merkezin ARKASINDA kalıyor. Merkezden asmak o
- * kısmı duvarın içine gömüyordu. Bunun yerine çizilen ekranın kutusu
- * ölçülüyor ve en arkadaki noktası duvarın yüzüne değecek şekilde
- * kaydırılıyor — biçimi ne olursa olsun.
+ * KONUM MONTAJCININ ÖLÇTÜĞÜ GİBİ:
+ *   X — duvarın SOL kenarından ekranın sol kenarına (m)
+ *   Y — yerden ekranın ALT kenarına (m)
+ *   Z — duvardan öne (m); 0 = duvara monte, büyüdükçe ayaklı / asılı
+ * Merkezden ölçmek hesap için kolay ama sahada kimse öyle ölçmüyor:
+ * montajcı metreyi duvarın köşesine ve yere dayıyor. Kutulardaki sayı,
+ * sahadaki metrenin göstereceği sayı.
+ *
+ * HER TİP EKRAN ŞAK DİYE OTURUYOR. Ekran 3D görünümdekiyle aynı parçadan
+ * (Scene3D → CabinetGrid) geliyor. O parça ekranı kendi merkezine göre
+ * çiziyor; kavisli ya da L bir ekranın bir kısmı merkezin ARKASINDA
+ * kalıyor. Çizilen ekranın kutusu ölçülüyor ve en arka noktası duvarın
+ * yüzüne (Z = 0) değecek şekilde kaydırılıyor — biçimi ne olursa olsun.
  */
 
 const GOZ_YUKSEKLIGI = 1.65
@@ -33,6 +36,8 @@ const YURUME_HIZI = 2.4 /* m/sn */
 const ZEMIN_RENGI = '#bdb7ad'
 const DUVAR_RENGI = '#eceef2'
 const DUVAR_KALINLIK = 0.15
+const FOV = 50
+const RENK = { x: '#e5484d', y: '#30a46c', z: '#3b82f6' }
 
 const TUS_YONU = {
   KeyW: 'ileri', ArrowUp: 'ileri',
@@ -43,24 +48,36 @@ const TUS_YONU = {
 
 const yaz = (v, b = 2) => (Number.isFinite(v) ? String(Number(v.toFixed(b))).replace('.', ',') : '—')
 const oku = (s) => Number(String(s).replace(',', '.'))
+const sinirla = (v, a, b) => Math.min(b, Math.max(a, v))
 
-/** Ekranı duvardan taşırmayan merkez konumu. */
-function sigdir(u, v, kap, duvarEn, duvarBoy) {
+/*
+ * KONUM: { x, y, z } — yukarıdaki montajcı tanımıyla, metre.
+ * Sahnede ekranın MERKEZİ lazım; dönüşüm buradaki iki işlevde.
+ */
+
+/** Ekranı duvardan taşırmayan konum. */
+function sigdir(k, kap, duvarEn, duvarBoy) {
   const w = kap?.w || 0
   const h = kap?.h || 0
-  const payU = (duvarEn - w) / 2
-  const altV = h / 2
-  const ustV = duvarBoy - h / 2
   return {
-    u: payU > 0 ? Math.min(payU, Math.max(-payU, u)) : 0,
-    v: ustV >= altV ? Math.min(ustV, Math.max(altV, v)) : h / 2,
+    x: duvarEn > w ? sinirla(k.x, 0, duvarEn - w) : (duvarEn - w) / 2,
+    y: duvarBoy > h ? sinirla(k.y, 0, duvarBoy - h) : 0,
+    z: sinirla(k.z || 0, 0, 10),
   }
 }
 
-/** Göz hizasına yakın, duvarın ortasında. */
-function ilkYer(kap, duvarEn, duvarBoy) {
+/** Yatayda ortada, ekranın ortası göz hizasının biraz üstünde. */
+function ortadaKonum(kap, duvarEn, duvarBoy, z = 0) {
+  const w = kap?.w || 0
   const h = kap?.h || 0
-  return sigdir(0, Math.max(h / 2 + 0.3, 1.7), kap, duvarEn, duvarBoy)
+  return sigdir({ x: (duvarEn - w) / 2, y: Math.max(0.3, 1.7 - h / 2), z }, kap, duvarEn, duvarBoy)
+}
+
+/** Konum → ekranın sahnedeki merkezi (duvarın ortası x = 0, ön yüzü z = 0). */
+function merkezi(k, kap, duvarEn) {
+  const w = kap?.w || 0
+  const h = kap?.h || 0
+  return [k.x + w / 2 - duvarEn / 2, k.y + h / 2, k.z]
 }
 
 /* ───────────────────────── duvar ve zemin ───────────────────────── */
@@ -75,16 +92,14 @@ function cerceve(w, h) {
 function Duvar({ en, boy, onTikla, suruklendiRef }) {
   return (
     <group>
-      {/* Zemin — duvarın önünden geniş bir alan. */}
       <mesh position={[0, 0, 12]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[Math.max(40, en + 20), 26]} />
         <meshStandardMaterial color={ZEMIN_RENGI} roughness={0.92} />
       </mesh>
       {/*
         DUVAR KALINLIĞIYLA ÇİZİLİYOR.
-
-        Düz bir yüzey yandan bakınca kayboluyor ve kenarı okunmuyordu;
-        15 cm'lik gövde duvarın nerede bittiğini gösteriyor. Ön yüzü z = 0.
+        Düz bir yüzey yandan bakınca kayboluyor; 15 cm'lik gövde duvarın
+        nerede bittiğini gösteriyor. Ön yüzü z = 0.
       */}
       <mesh
         position={[0, boy / 2, -DUVAR_KALINLIK / 2]}
@@ -93,7 +108,6 @@ function Duvar({ en, boy, onTikla, suruklendiRef }) {
         onClick={(e) => {
           e.stopPropagation()
           if (suruklendiRef.current) return
-          /* Yalnızca ön yüze tıklama sayılıyor. */
           if (e.point.z < -0.01) return
           onTikla(e.point.x, e.point.y)
         }}
@@ -101,12 +115,10 @@ function Duvar({ en, boy, onTikla, suruklendiRef }) {
         <boxGeometry args={[en, boy, DUVAR_KALINLIK]} />
         <meshStandardMaterial color={DUVAR_RENGI} roughness={0.95} />
       </mesh>
-      {/* Ön yüzün sınırı — açık zeminde duvarın kenarı seçilsin. */}
       <lineSegments position={[0, boy / 2, 0.002]}>
         <edgesGeometry args={[cerceve(en, boy)]} />
         <lineBasicMaterial color="#9aa3af" />
       </lineSegments>
-      {/* Süpürgelik */}
       <mesh position={[0, 0.05, 0.006]}>
         <planeGeometry args={[en, 0.1]} />
         <meshStandardMaterial color="#c9ccd3" roughness={0.6} metalness={0.08} />
@@ -123,7 +135,6 @@ function Ekran({ urun, konum, onOlcu }) {
   const olcRef = useRef(true)
   const kutu = useMemo(() => new Box3(), [])
 
-  /* Ürün değişince (biçim, kabin sayısı, model) yeniden ölçülüyor. */
   const anahtar = JSON.stringify([
     urun?.model?.id, urun?.model?.widthMm, urun?.model?.heightMm, urun?.model?.depthMm,
     urun?.cols, urun?.rows, urun?.screenType, urun?.curveAmount, urun?.lYon, urun?.grupTipi,
@@ -133,10 +144,8 @@ function Ekran({ urun, konum, onOlcu }) {
 
   /*
    * ÖLÇÜM BİR KARE SONRA.
-   *
-   * CabinetGrid'in parçaları içerik dokusu gelene kadar askıda kalabiliyor
-   * (Suspense); ilk çizimde kutu boş çıkıyor. Boş olduğu sürece her karede
-   * yeniden deneniyor, dolunca bir kez yazılıp bırakılıyor.
+   * CabinetGrid'in parçaları içerik dokusu gelene kadar askıda kalabiliyor;
+   * ilk çizimde kutu boş çıkıyor. Dolana kadar her karede yeniden deneniyor.
    */
   useFrame(() => {
     if (!olcRef.current || !icRef.current || !disRef.current) return
@@ -146,17 +155,14 @@ function Ekran({ urun, konum, onOlcu }) {
     kutu.setFromObject(ic)
     if (kutu.isEmpty()) return
     const d = disRef.current.position
-    const min = kutu.min
-    const max = kutu.max
     const sonuc = {
-      w: max.x - min.x,
-      h: max.y - min.y,
-      d: max.z - min.z,
-      cx: (min.x + max.x) / 2 - d.x,
-      cy: (min.y + max.y) / 2 - d.y,
-      arka: min.z - d.z,
+      w: kutu.max.x - kutu.min.x,
+      h: kutu.max.y - kutu.min.y,
+      d: kutu.max.z - kutu.min.z,
+      cx: (kutu.min.x + kutu.max.x) / 2 - d.x,
+      cy: (kutu.min.y + kutu.max.y) / 2 - d.y,
+      arka: kutu.min.z - d.z,
     }
-    /* Ekranın ortası konuma, en arka noktası duvarın yüzüne. */
     ic.position.set(-sonuc.cx, -sonuc.cy, -sonuc.arka + 0.004)
     olcRef.current = false
     onOlcu(sonuc)
@@ -167,6 +173,59 @@ function Ekran({ urun, konum, onOlcu }) {
       <group ref={icRef}>
         <CabinetGrid {...urun} />
       </group>
+    </group>
+  )
+}
+
+/* ───────────────────────── X / Y ölçü çizgileri ───────────────────────── */
+
+/*
+ * ÖLÇÜ SAHNEDE DE GÖRÜNÜYOR.
+ * Kutuya yazılan X'in ve Y'nin duvarda neye karşılık geldiği çizgiyle
+ * gösteriliyor: kırmızı duvarın sol kenarından, yeşil yerden.
+ */
+function OlcuCizgileri({ konum, kap, duvarEn }) {
+  if (!kap) return null
+  const sol = -duvarEn / 2
+  const ekranSol = konum.x + sol
+  const yerY = 0.02
+  const z = 0.012
+  const yatayY = konum.y + kap.h / 2
+  const etiket = (renk, metin) => (
+    <div
+      style={{
+        background: renk, color: '#fff', font: '700 12px system-ui', padding: '2px 7px',
+        borderRadius: 999, whiteSpace: 'nowrap', pointerEvents: 'none',
+      }}
+    >
+      {metin}
+    </div>
+  )
+  return (
+    <group>
+      {konum.x > 0.01 && (
+        <>
+          <Line points={[[sol, yatayY, z], [ekranSol, yatayY, z]]} color={RENK.x} lineWidth={2} dashed dashSize={0.08} gapSize={0.05} />
+          <Html position={[(sol + ekranSol) / 2, yatayY + 0.12, z]} center zIndexRange={[10, 0]}>
+            {etiket(RENK.x, `X ${yaz(konum.x)} m`)}
+          </Html>
+        </>
+      )}
+      {konum.y > 0.01 && (
+        <>
+          <Line
+            points={[[ekranSol + kap.w / 2, yerY, z], [ekranSol + kap.w / 2, konum.y, z]]}
+            color={RENK.y}
+            lineWidth={2}
+            dashed
+            dashSize={0.08}
+            gapSize={0.05}
+          />
+          <Html position={[ekranSol + kap.w / 2 + 0.05, konum.y / 2, z]} zIndexRange={[10, 0]}>
+            {etiket(RENK.y, `Y ${yaz(konum.y)} m`)}
+          </Html>
+        </>
+      )}
     </group>
   )
 }
@@ -193,10 +252,9 @@ function Yurume({ duvarEn, tuslarRef, bakisRef, konumRef, baslangicZ, hedef, onM
       const n = Math.hypot(ileri, yan) || 1
       k.x += ((-Math.sin(yaw) * ileri + Math.cos(yaw) * yan) / n) * adim
       k.z += ((-Math.cos(yaw) * ileri - Math.sin(yaw) * yan) / n) * adim
-      /* Duvarın içine girilmiyor; yanlara ve geriye makul bir alan. */
       const sx = duvarEn / 2 + 4
       k.x = Math.min(sx, Math.max(-sx, k.x))
-      k.z = Math.min(24, Math.max(0.5, k.z))
+      k.z = Math.min(30, Math.max(0.5, k.z))
     }
     camera.position.set(k.x, GOZ_YUKSEKLIGI, k.z)
     camera.rotation.set(pitch, yaw, 0, 'YXZ')
@@ -229,30 +287,53 @@ function Insan({ konum }) {
 
 /* ───────────────────────── sahne ───────────────────────── */
 
+/** Duvarın tamamını kadraja alan uzaklık (dikey ve yatay görüş açısına göre). */
+function tumDuvarUzakligi(en, boy, oran) {
+  const yariDikey = (FOV * Math.PI) / 360
+  const tanV = Math.tan(yariDikey)
+  const tanH = tanV * Math.max(0.3, oran)
+  /* %12 pay: duvarın kenarları kadrajın kenarına yapışmasın. */
+  return Math.max(boy / 2 / tanV, en / 2 / tanH) * 1.12 + DUVAR_KALINLIK
+}
+
 function Sahne({
-  duvarEn, duvarBoy, urun, yer, kap, kip, insanGoster, tuslarRef, bakisRef, konumRef,
-  onTikla, onOlcu, onMesafe, suruklendiRef,
+  duvarEn, duvarBoy, urun, konum, kap, kip, insanGoster, olcuGoster, tuslarRef, bakisRef, konumRef,
+  onTikla, onOlcu, onMesafe, suruklendiRef, kadrajSayac,
 }) {
-  const { camera } = useThree()
-  const konum = useMemo(() => [yer.u, yer.v, 0], [yer])
-  const hedef = useMemo(() => ({ x: yer.u, y: yer.v, z: 0 }), [yer])
+  const { camera, size } = useThree()
+  const merkez = useMemo(() => merkezi(konum, kap, duvarEn), [konum, kap, duvarEn])
+  const hedef = useMemo(() => ({ x: merkez[0], y: merkez[1], z: merkez[2] }), [merkez])
   const w = kap?.w || 1
   const h = kap?.h || 1
+  const oran = size.width / Math.max(1, size.height)
+  const uzak = tumDuvarUzakligi(duvarEn, duvarBoy, oran)
+  const kontrolRef = useRef(null)
 
-  /* Dışarıdan bakış: ekranı karşıdan ve biraz sağdan, bütünüyle gören uzaklık. */
-  const kameraKur = useCallback(() => {
-    const uzak = Math.max(4.5, w * 1.5, h * 2.4)
-    camera.position.set(yer.u + uzak * 0.28, Math.max(1.6, yer.v + 0.2), uzak)
-    camera.lookAt(yer.u, yer.v, 0)
+  /*
+   * DUVARIN TAMAMI GÖRÜNÜYOR.
+   *
+   * Kamera önce ekrana odaklanıyordu: büyük bir duvarda yalnızca ekranın
+   * çevresi görünüyor, duvarın nerede bittiği, ekranın duvarın neresinde
+   * durduğu anlaşılmıyordu. Artık duvarın tamamını kadraja alan uzaklıktan,
+   * hafif sağdan bakıyor. Duvar ölçüsü ya da pencere boyu değişince ve
+   * "Duvarın tamamı" denince yeniden kuruluyor.
+   */
+  useEffect(() => {
+    if (kip !== 'don') return
+    camera.position.set(uzak * 0.12, duvarBoy / 2, uzak)
+    camera.lookAt(0, duvarBoy / 2, 0)
+    if (kontrolRef.current) {
+      kontrolRef.current.target.set(0, duvarBoy / 2, 0)
+      kontrolRef.current.update()
+    }
     onMesafe(camera.position.distanceTo(hedef))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [camera, w, h])
-  useEffect(() => { if (kip === 'don') kameraKur() }, [kip, kameraKur])
+  }, [kip, duvarEn, duvarBoy, oran, kadrajSayac])
 
   return (
     <>
       <color attach="background" args={['#cdd1d7']} />
-      <fog attach="fog" args={['#cdd1d7', 22, 60]} />
+      <fog attach="fog" args={['#cdd1d7', uzak + 15, uzak + 60]} />
       <Suspense fallback={null}>
         <Environment preset="warehouse" />
       </Suspense>
@@ -260,18 +341,27 @@ function Sahne({
       <directionalLight position={[3, duvarBoy + 3, 6]} intensity={0.95} castShadow />
 
       <Duvar en={duvarEn} boy={duvarBoy} onTikla={onTikla} suruklendiRef={suruklendiRef} />
-      <Ekran urun={urun} konum={konum} onOlcu={onOlcu} />
+      <Ekran urun={urun} konum={merkez} onOlcu={onOlcu} />
+      {olcuGoster && kip === 'don' && <OlcuCizgileri konum={konum} kap={kap} duvarEn={duvarEn} />}
 
       {insanGoster && kip === 'don' && (
-        <Insan konum={[yer.u - w / 2 - 0.7, 0, 0.45]} />
+        <Insan
+          konum={[
+            /* Solda duvarın dışına düşecekse sağa geçiyor. */
+            merkez[0] - w / 2 - 0.7 < -duvarEn / 2 + 0.3 ? merkez[0] + w / 2 + 0.7 : merkez[0] - w / 2 - 0.7,
+            0,
+            konum.z + 0.45,
+          ]}
+        />
       )}
 
       {kip === 'don' ? (
         <OrbitControls
-          target={[yer.u, yer.v, 0]}
+          ref={kontrolRef}
+          target={[0, duvarBoy / 2, 0]}
           enablePan={false}
           minDistance={1.2}
-          maxDistance={Math.max(14, w * 4)}
+          maxDistance={Math.max(14, uzak * 1.8, w * 4, h * 4)}
           maxPolarAngle={Math.PI / 2 - 0.03}
           /* Kamera duvarın önünde kalıyor: arkasında görülecek bir şey yok. */
           minAzimuthAngle={-1.22}
@@ -283,12 +373,55 @@ function Sahne({
           tuslarRef={tuslarRef}
           bakisRef={bakisRef}
           konumRef={konumRef}
-          baslangicZ={Math.max(4, w * 1.6, h * 2.2)}
+          baslangicZ={Math.max(4, Math.min(uzak, 25))}
           hedef={hedef}
           onMesafe={onMesafe}
         />
       )}
     </>
+  )
+}
+
+/* ───────────────────────── panel: konum şeması ───────────────────────── */
+
+/*
+ * KONUM ŞEMASI — kutulara yazılan sayının ne demek olduğu.
+ * Duvar önden, ekran üstünde; X kırmızı, Y yeşil. Z yandan görünüşte.
+ */
+function KonumSemasi({ duvarEn, duvarBoy, kap, konum }) {
+  const W = 236
+  const H = Math.max(70, Math.min(140, (W * duvarBoy) / Math.max(0.1, duvarEn)))
+  const olc = Math.min(W / duvarEn, H / duvarBoy)
+  const dw = duvarEn * olc
+  const dh = duvarBoy * olc
+  const ox = (W - dw) / 2
+  const oy = 6
+  const w = (kap?.w || 0) * olc
+  const h = (kap?.h || 0) * olc
+  const ex = ox + konum.x * olc
+  const ey = oy + dh - konum.y * olc - h
+  return (
+    <svg viewBox={`0 0 ${W} ${dh + 22}`} className="mb-2 w-full" aria-hidden="true">
+      <rect x={ox} y={oy} width={dw} height={dh} fill="#e9ecf1" stroke="#9aa3af" />
+      <line x1={ox - 6} y1={oy + dh} x2={ox + dw + 6} y2={oy + dh} stroke="#9aa3af" strokeWidth="2" />
+      {kap && <rect x={ex} y={ey} width={Math.max(2, w)} height={Math.max(2, h)} fill="#0b0f14" />}
+      {kap && konum.x > 0.01 && (
+        <>
+          <line x1={ox} y1={ey + h / 2} x2={ex} y2={ey + h / 2} stroke={RENK.x} strokeWidth="1.5" strokeDasharray="3 2" />
+          <text x={(ox + ex) / 2} y={ey + h / 2 - 4} textAnchor="middle" fontSize="10" fontWeight="700" fill={RENK.x}>X</text>
+        </>
+      )}
+      {kap && konum.y > 0.01 && (
+        <>
+          <line x1={ex + w / 2} y1={oy + dh} x2={ex + w / 2} y2={ey + h} stroke={RENK.y} strokeWidth="1.5" strokeDasharray="3 2" />
+          <text x={ex + w / 2 + 4} y={(oy + dh + ey + h) / 2 + 3} fontSize="10" fontWeight="700" fill={RENK.y}>Y</text>
+        </>
+      )}
+      <text x={ox} y={oy + dh + 16} fontSize="9.5" fill="#8b949e">{yaz(duvarEn)} m</text>
+      <text x={ox + dw} y={oy + dh + 16} textAnchor="end" fontSize="9.5" fill={RENK.z} fontWeight="700">
+        Z {yaz(konum.z)} m
+      </text>
+    </svg>
   )
 }
 
@@ -300,38 +433,38 @@ export default function SanalMekan({
   const en = Math.max(0.5, Number(duvarEn) || 0)
   const boy = Math.max(0.5, Number(duvarBoy) || 0)
   const [kap, setKap] = useState(null)
-  const [yer, setYer] = useState({ u: 0, v: Math.max(boyM / 2 + 0.3, 1.7) })
+  const [konum, setKonum] = useState({ x: Math.max(0, (en - enM) / 2), y: Math.max(0.3, 1.7 - boyM / 2), z: 0 })
   const [kip, setKip] = useState('don')
   const [mesafe, setMesafe] = useState(0)
   const [insanGoster, setInsanGoster] = useState(true)
+  const [olcuGoster, setOlcuGoster] = useState(true)
+  const [kadrajSayac, setKadrajSayac] = useState(0)
   const [enYazi, setEnYazi] = useState(yaz(en))
   const [boyYazi, setBoyYazi] = useState(yaz(boy))
+  const [kYazi, setKYazi] = useState({ x: '', y: '', z: '' })
 
   const tuslarRef = useRef({ ileri: false, geri: false, sol: false, sag: false })
   const bakisRef = useRef({ yaw: 0, pitch: 0 })
   const konumRef = useRef({ x: 0, z: 5 })
   const suruklendiRef = useRef(false)
   const basRef = useRef(null)
-  /* Kullanıcı ekranı duvarda bir yere koyduysa ölçü değişince orada kalıyor. */
+  /* Kullanıcı konumu kendisi verdiyse ölçü değişince orada kalıyor. */
   const elleRef = useRef(false)
 
-  /* Dışarıdan (sol panelden) gelen ölçü kutulara da yazılsın. */
   useEffect(() => { setEnYazi(yaz(en)) }, [en])
   useEffect(() => { setBoyYazi(yaz(boy)) }, [boy])
+  useEffect(() => { setKYazi({ x: yaz(konum.x), y: yaz(konum.y), z: yaz(konum.z) }) }, [konum])
 
   /*
    * DUVAR YA DA EKRAN DEĞİŞİNCE EKRANIN YERİ.
-   *
-   * Kullanıcı henüz bir yere koymadıysa ekran her seferinde duvarın
-   * ortasına, göz hizasına geliyor. Önce yalnızca sığdırılıyordu: 1 m'lik
-   * duvarda dibe oturan ekran, duvar 5 × 3 m yapılınca yine yerden 20 cm
-   * yukarıda kalıyordu. Kullanıcı duvara tıkladıysa seçtiği yer korunuyor,
-   * yalnızca duvardan taşmayacak kadar çekiliyor.
+   * Kullanıcı henüz bir yer vermediyse ekran duvarın ortasına, göz
+   * hizasına geliyor; verdiyse yeri korunuyor, yalnızca duvardan
+   * taşmayacak kadar çekiliyor.
    */
   useEffect(() => {
     if (!kap) return
-    if (elleRef.current) setYer((o) => sigdir(o.u, o.v, kap, en, boy))
-    else setYer(ilkYer(kap, en, boy))
+    if (elleRef.current) setKonum((o) => sigdir(o, kap, en, boy))
+    else setKonum((o) => ortadaKonum(kap, en, boy, o.z))
   }, [kap, en, boy])
 
   useEffect(() => {
@@ -357,18 +490,18 @@ export default function SanalMekan({
     tuslarRef.current = { ileri: false, geri: false, sol: false, sag: false }
   }, [kip])
 
-  const tiklandi = useCallback((x, y) => {
+  /* Duvara tıklanan nokta ekranın ORTASI oluyor; kutulara X/Y olarak yazılıyor. */
+  const tiklandi = useCallback((px, py) => {
+    if (!kap) return
     elleRef.current = true
-    setYer(sigdir(x, y, kap, en, boy))
+    setKonum((o) => sigdir({ x: px + en / 2 - kap.w / 2, y: py - kap.h / 2, z: o.z }, kap, en, boy))
   }, [kap, en, boy])
 
   /*
-   * DUVAR ÖLÇÜSÜ YAZILIRKEN DEĞİL, BİTİNCE UYGULANIYOR.
-   *
-   * Her tuşta uygulanınca "4" yazmak isteyen kullanıcı önce boş kutu,
-   * sonra "4," görüyor ve duvar her harfte zıplıyordu. Enter ya da kutudan
-   * çıkınca tek seferde uygulanıyor. Tasarımdan küçük duvar kabul edilmiyor
-   * (sol paneldeki kuralın aynısı).
+   * SAYILAR YAZILIRKEN DEĞİL, BİTİNCE UYGULANIYOR.
+   * Her tuşta uygulanınca "1,5" yazmak isteyen kullanıcı önce "1", sonra
+   * "1," görüyor ve ekran her harfte zıplıyordu. Enter ya da kutudan
+   * çıkınca tek seferde uygulanıyor.
    */
   const duvarUygula = () => {
     const w = oku(enYazi)
@@ -379,8 +512,21 @@ export default function SanalMekan({
     setBoyYazi(yaz(yeniBoy))
     if (yeniEn !== en || yeniBoy !== boy) onDuvar?.(yeniEn, yeniBoy)
   }
+  const konumUygula = () => {
+    const sayi = (s, onceki) => {
+      const v = oku(s)
+      return Number.isFinite(v) ? v : onceki
+    }
+    const yeni = sigdir(
+      { x: sayi(kYazi.x, konum.x), y: sayi(kYazi.y, konum.y), z: sayi(kYazi.z, konum.z) },
+      kap, en, boy,
+    )
+    elleRef.current = true
+    setKonum(yeni)
+    /* Sınıra çekildiyse kutuda da sınır değeri görünsün. */
+    setKYazi({ x: yaz(yeni.x), y: yaz(yeni.y), z: yaz(yeni.z) })
+  }
 
-  /* Bakınma: yürürken sürükleyerek. Sürüklendiyse tıklama sayılmıyor. */
   const asagi = (e) => {
     basRef.current = { x: e.clientX, y: e.clientY }
     suruklendiRef.current = false
@@ -405,7 +551,8 @@ export default function SanalMekan({
   }
 
   const sigmiyor = kap && (kap.w > en + 0.005 || kap.h > boy + 0.005)
-  const altKenar = kap ? yer.v - kap.h / 2 : null
+
+  const kutuSinifi = 'w-20 rounded border border-white/20 bg-transparent px-2 py-1.5 text-right text-[14px] tabular-nums'
 
   return (
     <div className="fixed inset-0 z-[120] flex flex-col bg-[#0d1117] text-neutral-100">
@@ -452,17 +599,18 @@ export default function SanalMekan({
           <Canvas
             shadows
             dpr={[1, 1.8]}
-            camera={{ fov: 50, near: 0.05, far: 200, position: [0, GOZ_YUKSEKLIGI, 6] }}
+            camera={{ fov: FOV, near: 0.05, far: 300, position: [0, GOZ_YUKSEKLIGI, 6] }}
             style={{ cursor: kip === 'yuru' ? 'grab' : 'default' }}
           >
             <Sahne
               duvarEn={en}
               duvarBoy={boy}
               urun={urun}
-              yer={yer}
+              konum={konum}
               kap={kap}
               kip={kip}
               insanGoster={insanGoster}
+              olcuGoster={olcuGoster}
               tuslarRef={tuslarRef}
               bakisRef={bakisRef}
               konumRef={konumRef}
@@ -470,11 +618,47 @@ export default function SanalMekan({
               onOlcu={setKap}
               onMesafe={setMesafe}
               suruklendiRef={suruklendiRef}
+              kadrajSayac={kadrajSayac}
             />
           </Canvas>
 
           <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-black/55 px-3.5 py-1.5 text-[12.5px] text-neutral-200">
             {kip === 'yuru' ? t('sanal.ipucuYuru') : t('sanal.ipucuDon')}
+          </div>
+
+          {/* Sahnenin üstündeki hızlı düğmeler. */}
+          <div className="absolute left-3 top-3 flex flex-col gap-1.5">
+            <button
+              type="button"
+              onClick={() => setInsanGoster((a) => !a)}
+              aria-pressed={insanGoster}
+              className={`rounded-full px-3 py-1.5 text-[12.5px] font-semibold shadow transition-colors ${
+                insanGoster ? 'bg-sky-600 text-white hover:bg-sky-500' : 'bg-black/60 text-neutral-200 hover:bg-black/75'
+              }`}
+            >
+              {insanGoster ? t('sanal.insanGizle') : t('sanal.insanGoster')}
+            </button>
+            {kip === 'don' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setOlcuGoster((a) => !a)}
+                  aria-pressed={olcuGoster}
+                  className={`rounded-full px-3 py-1.5 text-[12.5px] font-semibold shadow transition-colors ${
+                    olcuGoster ? 'bg-sky-600 text-white hover:bg-sky-500' : 'bg-black/60 text-neutral-200 hover:bg-black/75'
+                  }`}
+                >
+                  {olcuGoster ? t('sanal.olcuGizle') : t('sanal.olcuGoster')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setKadrajSayac((n) => n + 1)}
+                  className="rounded-full bg-black/60 px-3 py-1.5 text-[12.5px] font-semibold text-neutral-200 shadow hover:bg-black/75"
+                >
+                  {t('sanal.tumDuvar')}
+                </button>
+              </>
+            )}
           </div>
 
           {kip === 'yuru' && (
@@ -491,7 +675,8 @@ export default function SanalMekan({
           )}
         </div>
 
-        <aside className="shrink-0 overflow-y-auto border-t border-white/10 p-4 lg:w-72 lg:border-l lg:border-t-0">
+        <aside className="shrink-0 overflow-y-auto border-t border-white/10 p-4 lg:w-80 lg:border-l lg:border-t-0">
+          {/* Duvar */}
           <h3 className="m-0 mb-2 text-[14px] font-semibold">{t('sanal.duvar')}</h3>
           <div className="mb-1 rounded-lg border border-white/10 p-3">
             {[
@@ -506,7 +691,7 @@ export default function SanalMekan({
                   onBlur={duvarUygula}
                   onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
                   inputMode="decimal"
-                  className="w-20 rounded border border-white/20 bg-transparent px-2 py-1.5 text-right text-[14px] tabular-nums"
+                  className={kutuSinifi}
                 />
                 <span className="text-[12px] text-neutral-500">m</span>
               </label>
@@ -514,8 +699,50 @@ export default function SanalMekan({
           </div>
           <p className="m-0 mb-4 text-[11.5px] text-neutral-500">{t('sanal.duvarNot')}</p>
 
-          <h3 className="m-0 mb-2 text-[14px] font-semibold">{t('sanal.ekran')}</h3>
-          <div className="mb-3 rounded-lg bg-white/5 p-3 text-[12.5px] leading-relaxed text-neutral-400">
+          {/* Ekranın konumu */}
+          <h3 className="m-0 mb-1 text-[14px] font-semibold">{t('sanal.konum')}</h3>
+          <p className="m-0 mb-2 text-[12px] text-neutral-400">{t('sanal.konumNot')}</p>
+          <div className="mb-2 rounded-lg border border-white/10 p-3">
+            <KonumSemasi duvarEn={en} duvarBoy={boy} kap={kap} konum={konum} />
+            {[
+              { ad: 'x', etiket: t('sanal.konumX') },
+              { ad: 'y', etiket: t('sanal.konumY') },
+              { ad: 'z', etiket: t('sanal.konumZ') },
+            ].map((k) => (
+              <label key={k.ad} className="mb-2 flex items-center gap-2 last:mb-0">
+                <span
+                  className="grid h-5 w-5 shrink-0 place-items-center rounded text-[11px] font-bold text-white"
+                  style={{ background: RENK[k.ad] }}
+                >
+                  {k.ad.toUpperCase()}
+                </span>
+                <span className="flex-1 text-[12.5px] leading-tight text-neutral-300">{k.etiket}</span>
+                <input
+                  value={kYazi[k.ad]}
+                  onChange={(e) => setKYazi((o) => ({ ...o, [k.ad]: e.target.value }))}
+                  onBlur={konumUygula}
+                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                  inputMode="decimal"
+                  disabled={!kap}
+                  className={kutuSinifi}
+                />
+                <span className="text-[12px] text-neutral-500">m</span>
+              </label>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              elleRef.current = false
+              if (kap) setKonum((o) => ortadaKonum(kap, en, boy, o.z))
+            }}
+            className="mb-4 w-full rounded-full border border-white/20 px-4 py-2 text-[13px] font-semibold hover:border-white/50"
+          >
+            {t('sanal.ortala')}
+          </button>
+
+          {/* Ekranın ölçüsü */}
+          <div className="rounded-lg bg-white/5 p-3 text-[12.5px] leading-relaxed text-neutral-400">
             {t('sanal.tasarim')}: <b className="text-neutral-200">{yaz(enM)} × {yaz(boyM)} m</b>
             {kap && (Math.abs(kap.w - enM) > 0.02 || Math.abs(kap.h - boyM) > 0.02) && (
               <>
@@ -523,38 +750,12 @@ export default function SanalMekan({
                 {t('sanal.duvardaKaplar')}: <b className="text-neutral-200">{yaz(kap.w)} × {yaz(kap.h)} m</b>
               </>
             )}
-            {altKenar != null && (
-              <>
-                <br />
-                {t('sanal.yerden')}: <b className="text-neutral-200">{yaz(altKenar)} m</b>
-              </>
-            )}
           </div>
           {sigmiyor && (
-            <p className="m-0 mb-3 rounded-lg bg-amber-500/15 px-3 py-2 text-[12px] text-amber-300">
+            <p className="m-0 mt-3 rounded-lg bg-amber-500/15 px-3 py-2 text-[12px] text-amber-300">
               {t('sanal.sigmiyor')}
             </p>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              elleRef.current = false
-              if (kap) setYer(ilkYer(kap, en, boy))
-            }}
-            className="mb-4 w-full rounded-full border border-white/20 px-4 py-2 text-[13px] font-semibold hover:border-white/50"
-          >
-            {t('sanal.ortala')}
-          </button>
-
-          <label className="flex cursor-pointer items-center justify-between border-t border-white/10 pt-3 text-[13px] text-neutral-300">
-            {t('sanal.insan')}
-            <input
-              type="checkbox"
-              checked={insanGoster}
-              onChange={(e) => setInsanGoster(e.target.checked)}
-              className="h-4 w-4 accent-sky-500"
-            />
-          </label>
         </aside>
       </div>
     </div>
