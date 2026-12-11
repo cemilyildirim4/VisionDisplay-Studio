@@ -45,11 +45,13 @@ const YURUME_HIZI = 2.4 /* m/sn */
  * çerçevesi kayboluyordu; gerçek mağazalarda da LED duvarların arkası
  * çoğunlukla koyu. Zemin bir ton açık: duvarın dibi okunsun.
  */
-const ZEMIN_RENGI = '#b9b4ab'
+/* Zemin, yan duvarlar ve tavan tasarım ekranındaki İç mekân sahnesinin
+   renkleri (bkz. Salon.jsx): ahşap zemin, açık duvar ve tavan. */
+const ZEMIN_RENGI = '#b6a893'
 const DUVAR_RENGI = '#4b4f56'
 /* Yan duvarlar bir ton açık: köşe gözle seçilsin. Tavan açık gri. */
-const YAN_DUVAR_RENGI = '#565a61'
-const TAVAN_RENGI = '#d6d8dc'
+const YAN_DUVAR_RENGI = '#e9ecf2'
+const TAVAN_RENGI = '#eef0f4'
 const DUVAR_KALINLIK = 0.15
 const FOV = 50
 const RENK = { x: '#e5484d', y: '#30a46c', z: '#3b82f6' }
@@ -62,6 +64,17 @@ const RENK = { x: '#e5484d', y: '#30a46c', z: '#3b82f6' }
  * tasarım olmalı. Kod silinmedi, bu ayar true yapılınca hepsi geri geliyor.
  */
 const ORTAM_ACIK = false
+
+/*
+ * ODA — İÇ MEKÂN GİBİ.
+ *
+ * Yalnızca duvar ve tasarım kalınca sahne boşlukta asılı gibi duruyordu.
+ * Tasarım ekranındaki İç mekân sahnesi gibi bir oda: önde ekranın asıldığı
+ * duvar, sağda ve solda yan duvarlar, tavan ve zemin — hep var, ayar yok.
+ * İçinde yürüme, insan figürü ve yan duvar düğmeleri ORTAM_ACIK'a bağlı,
+ * kapalı kalıyor.
+ */
+const ODA_ACIK = true
 
 const TUS_YONU = {
   KeyW: 'ileri', ArrowUp: 'ileri',
@@ -163,21 +176,24 @@ function Duvar({ en, boy, zeminDerin, sol, sag, tavan, onTikla, suruklendiRef })
   const yanlar = [
     { ad: 'sol', x: -en / 2, r: Math.PI / 2, ayar: sol },
     { ad: 'sag', x: en / 2, r: -Math.PI / 2, ayar: sag },
-  ].filter((d) => ORTAM_ACIK && d.ayar?.acik && d.ayar.derin > 0)
+  ]
+    /* Oda açıkken iki yan duvar da hep var, odanın derinliği boyunca. */
+    .map((d) => (ODA_ACIK ? { ...d, ayar: { acik: true, derin: zeminDerin } } : d))
+    .filter((d) => (ODA_ACIK || ORTAM_ACIK) && d.ayar?.acik && d.ayar.derin > 0)
   /* Tavan açık yan duvarların en derini kadar; yan duvar yoksa 3 m. */
-  const tavanDerin = Math.max(3, sol?.acik ? sol.derin : 0, sag?.acik ? sag.derin : 0)
+  const tavanDerin = ODA_ACIK ? zeminDerin : Math.max(3, sol?.acik ? sol.derin : 0, sag?.acik ? sag.derin : 0)
   const isikSayisi = Math.max(1, Math.min(5, Math.round(tavanDerin / 2)))
   /* Yan duvar yokken zemin duvarın iki yanından da taşıyor: duvar boşlukta durmasın. */
-  const zeminEn = en + 8
+  const zeminEn = ODA_ACIK ? en : en + 8
   return (
     <group>
-      {ORTAM_ACIK && (
+      {(ODA_ACIK || ORTAM_ACIK) && (
         <mesh position={[0, 0, zeminDerin / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
           <planeGeometry args={[zeminEn, zeminDerin]} />
           <meshStandardMaterial color={ZEMIN_RENGI} roughness={0.92} />
         </mesh>
       )}
-      {ORTAM_ACIK && tavan && (
+      {(ODA_ACIK || (ORTAM_ACIK && tavan)) && (
         <>
           {/* Tavan — yüzü aşağı bakıyor; kamera yukarıdan bakınca kayboluyor. */}
           <mesh position={[0, boy, tavanDerin / 2]} rotation={[Math.PI / 2, 0, 0]}>
