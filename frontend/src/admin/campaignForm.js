@@ -1,15 +1,32 @@
 /**
  * Kampanya yönetim formu — doğrulama ve API gövdesi.
  * Katalogda alış maliyeti yok; verilen değer liste fiyatı üzerinden hesaplanır.
+ * Hediye/indirim ürünleri Kampanya Ürünleri kataloğundandır; teknik donanım ayrıdır.
  */
 
-export const PRODUCT_KINDS = [
+export const REWARD_PRODUCT_KIND = 'campaign_product'
+
+export const SIM_CATALOG_KINDS = [
   { kind: 'cabin', label: 'Kabin / Modül', endpoint: '/api/cabinets' },
   { kind: 'mini_pc', label: 'Mini PC', endpoint: '/api/hardware/mini-pcs' },
-  { kind: 'power_supply', label: 'Güç Kaynağı', endpoint: '/api/hardware/power-supplies' },
-  { kind: 'patch_cable', label: 'Patch Kablosu', endpoint: '/api/hardware/patch-cables' },
-  { kind: 'receiving_card', label: 'Alıcı Kart', endpoint: '/api/hardware/receiving-cards' },
-  { kind: 'processor', label: 'İşlemci', endpoint: '/api/hardware/processors' },
+]
+
+export const REWARD_CATALOG_KIND = {
+  kind: REWARD_PRODUCT_KIND,
+  label: 'Kampanya ürünü',
+  endpoint: '/api/campaign-products?includeArchived=true',
+}
+
+/** @deprecated Teknik türler hediye seçiminde kullanılmaz; simülasyon LED/Mini PC için SIM_CATALOG_KINDS. */
+export const PRODUCT_KINDS = SIM_CATALOG_KINDS
+
+export const TECHNICAL_PRODUCT_KINDS = [
+  'cabin',
+  'mini_pc',
+  'power_supply',
+  'patch_cable',
+  'receiving_card',
+  'processor',
 ]
 
 export const REWARD_GIFT = 'Gift'
@@ -23,7 +40,7 @@ const nextKey = () => `k${Date.now().toString(36)}-${++seq}`
 export function blankReward() {
   return {
     key: nextKey(),
-    productKind: 'mini_pc',
+    productKind: REWARD_PRODUCT_KIND,
     productId: '',
     rewardType: REWARD_GIFT,
     discountType: DISCOUNT_PERCENT,
@@ -87,14 +104,18 @@ export function toApiDate(value) {
 export function normalizeProduct(kind, item) {
   if (!item) return null
   const name = item.name || item.modelCode || item.model || `#${item.id}`
+  const price = Number(item.listPrice ?? item.price) || 0
   return {
     id: item.id,
     kind,
     name,
-    price: Number(item.price) || 0,
+    price,
     imageUrl: item.imageUrl || item.imageURL || '',
     isActive: item.isActive !== false,
+    isArchived: !!item.isArchived,
     model: item.model || item.modelCode || '',
+    category: item.category || '',
+    description: item.description || '',
     featured: !!item.featured,
   }
 }
@@ -157,7 +178,7 @@ export function campaignFromApi(api) {
     rewards: (tier.rewards || tier.Rewards || []).map((reward, ri) => ({
       key: `reward-${reward.id || ri}`,
       id: reward.id,
-      productKind: reward.productKind || 'mini_pc',
+      productKind: reward.productKind || REWARD_PRODUCT_KIND,
       productId: reward.productId ?? '',
       rewardType: reward.rewardType === REWARD_DISCOUNT ? REWARD_DISCOUNT : REWARD_GIFT,
       discountType: reward.discountType || DISCOUNT_PERCENT,
@@ -260,6 +281,14 @@ export function validateCampaign(form, catalog = {}) {
         errors.push(`${rlabel}: ürün seçilmeden ödül kaydedilemez.`)
         return
       }
+      if (TECHNICAL_PRODUCT_KINDS.includes(reward.productKind)) {
+        errors.push(`${rlabel}: ödül Kampanya Ürünleri kataloğundan seçilmelidir.`)
+        return
+      }
+      if (reward.productKind !== REWARD_PRODUCT_KIND) {
+        errors.push(`${rlabel}: geçersiz ürün türü.`)
+        return
+      }
       const product = findProduct(catalog, reward.productKind, reward.productId)
       if (!product) {
         errors.push(`${rlabel}: seçilen ürün katalogda bulunamadı.`)
@@ -293,5 +322,52 @@ export function validateCampaign(form, catalog = {}) {
     seen.add(base)
   }
 
+  return errors
+}
+
+export function blankCampaignProduct() {
+  return {
+    name: '',
+    description: '',
+    category: '',
+    model: '',
+    imageUrl: '',
+    listPrice: '',
+    isActive: true,
+  }
+}
+
+export function campaignProductFromApi(item) {
+  return {
+    id: item.id,
+    name: item.name || '',
+    description: item.description || '',
+    category: item.category || '',
+    model: item.model || '',
+    imageUrl: item.imageUrl || item.imageURL || '',
+    listPrice: item.listPrice ?? '',
+    isActive: item.isActive !== false,
+    isArchived: !!item.isArchived,
+  }
+}
+
+export function toCampaignProductPayload(form) {
+  return {
+    name: (form.name || '').trim(),
+    description: (form.description || '').trim() || null,
+    category: (form.category || '').trim() || null,
+    model: (form.model || '').trim() || null,
+    imageUrl: (form.imageUrl || '').trim() || null,
+    listPrice: roundMoney(form.listPrice),
+    isActive: form.isActive !== false,
+  }
+}
+
+export function validateCampaignProduct(form) {
+  const errors = []
+  if (!(form.name || '').trim()) errors.push('Ürün adı boş olamaz.')
+  const price = Number(form.listPrice)
+  if (form.listPrice === '' || !Number.isFinite(price)) errors.push('Liste fiyatı sayı olmalıdır.')
+  else if (price < 0) errors.push('Liste fiyatı negatif olamaz.')
   return errors
 }

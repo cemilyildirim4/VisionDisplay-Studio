@@ -22,6 +22,11 @@ public static class CampaignCalculator
         return RoundMoney(hardwareSubtotal + laborCost);
     }
 
+    public static string? MiniPcSelectionError(bool hasMiniPc, int? miniPcId) =>
+        hasMiniPc && miniPcId is not > 0
+            ? "Mini PC dahil edilecekse katalogdan bir Mini PC modeli seçin."
+            : null;
+
     public static bool IsLive(Campaign campaign, DateTime utcNow)
     {
         if (campaign.IsArchived || !campaign.IsActive) return false;

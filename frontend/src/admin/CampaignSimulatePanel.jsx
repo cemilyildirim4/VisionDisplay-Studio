@@ -9,6 +9,7 @@ import {
   pickDefaultCabin,
   rewardSummary,
   simulatePayload,
+  simulateReadyError,
   statusLabel,
   suggestedItem,
   totalPanels,
@@ -66,8 +67,13 @@ export default function CampaignSimulatePanel({ catalog = {}, oturumDustu }) {
   )
 
   const run = async (rewardId = rewardOptionId) => {
-    if (!selectedCabinId) {
-      setError('Kabin veya modül modeli seçin.')
+    const ready = simulateReadyError({
+      cabinId: selectedCabinId,
+      hasMiniPc,
+      miniPcId,
+    })
+    if (ready) {
+      setError(ready)
       return
     }
     setBusy(true)
@@ -107,16 +113,16 @@ export default function CampaignSimulatePanel({ catalog = {}, oturumDustu }) {
   return (
     <section className="mb-5 rounded-xl border border-brand/25 bg-white dark:bg-[#161a21] overflow-hidden">
       <div className="px-5 py-4 border-b border-neutral-100 dark:border-[#242b36]">
-        <h2 className="text-sm font-semibold m-0">Kampanya Simüle Et</h2>
+        <h2 className="text-sm font-semibold m-0">Kampanya Simülasyonu</h2>
         <p className="text-xs text-neutral-500 dark:text-neutral-400 m-0 mt-1">
-          Ana sayfadaki teklif akışını tekrarlamadan mevcut hesap motorunu dener. Gerçek teklif, müşteri, PDF veya
-          kullanım kotası yazılmaz.
+          LED kabin/modül ve isteğe bağlı Mini PC mevcut ürün kataloğundan seçilir. PSU, alıcı kart, patch ve işlemci
+          modele göre otomatik eşleşir. Gerçek teklif, müşteri, PDF veya kullanım kotası yazılmaz.
         </p>
       </div>
 
       <div className="px-5 py-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <label className="block sm:col-span-2">
-          <span className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">LED modeli</span>
+          <span className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">LED panel modeli</span>
           <select
             className={inputCls}
             value={selectedCabinId}
@@ -167,18 +173,19 @@ export default function CampaignSimulatePanel({ catalog = {}, oturumDustu }) {
           />
           Mini PC dahil et
         </label>
-        {hasMiniPc && miniPcs.length > 0 && (
-          <label className="block">
-            <span className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">Mini PC (isteğe bağlı)</span>
+        {hasMiniPc && (
+          <label className="block sm:col-span-2">
+            <span className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">Mini PC modeli</span>
             <select
               className={inputCls}
               value={miniPcId}
               onChange={(e) => setMiniPcId(Number(e.target.value) || '')}
             >
-              <option value="">Otomatik seç</option>
+              <option value="">Seçin</option>
               {miniPcs.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
+                  {p.price ? ` · ${money(p.price)}` : ''}
                 </option>
               ))}
             </select>
@@ -286,6 +293,8 @@ export default function CampaignSimulatePanel({ catalog = {}, oturumDustu }) {
                   {rewardChoices.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.productName} · {c.rewardType === 'Gift' ? 'Hediye' : 'İndirim'}
+                      {c.listPrice != null ? ` · katalog ${c.listPrice}` : ''}
+                      {c.rewardType === 'Gift' ? ' · müşteri 0' : ''}
                     </option>
                   ))}
                 </select>
@@ -327,6 +336,30 @@ export default function CampaignSimulatePanel({ catalog = {}, oturumDustu }) {
                   </p>
                 )}
                 {rewardSummary(item) && <p className="m-0 mt-1 text-xs">{rewardSummary(item)}</p>}
+                {item.qualified && item.productName && (
+                  <div className="mt-2 flex items-center gap-3 rounded-lg border border-white/40 dark:border-white/10 bg-white/50 dark:bg-black/20 p-2">
+                    {item.productImageUrl ? (
+                      <img
+                        src={item.productImageUrl}
+                        alt=""
+                        className="h-12 w-12 rounded-md object-cover bg-neutral-100 dark:bg-[#1b2029]"
+                      />
+                    ) : (
+                      <div className="h-12 w-12 rounded-md bg-neutral-100 dark:bg-[#1b2029] text-[10px] text-neutral-400 flex items-center justify-center">
+                        Görsel yok
+                      </div>
+                    )}
+                    <div className="min-w-0 text-xs">
+                      <div className="font-semibold truncate">{item.productName}</div>
+                      <div className="text-neutral-600 dark:text-neutral-300">
+                        Katalog: {money(item.listPrice, item.currency)}
+                      </div>
+                      <div className="text-neutral-600 dark:text-neutral-300">
+                        Müşteri: {money(item.customerAmount, item.currency)}
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {item.upsellMessage && item.qualified && (
                   <p className="m-0 mt-1.5 text-xs leading-relaxed">{item.upsellMessage}</p>
                 )}

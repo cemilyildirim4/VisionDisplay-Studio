@@ -1,16 +1,21 @@
 import {
   blankCampaign,
+  blankReward,
   blankTier,
   campaignFromApi,
   campaignGiveawaySummary,
   campaignStatus,
   rewardGiveaway,
   toApiPayload,
+  toCampaignProductPayload,
   validateCampaign,
+  validateCampaignProduct,
   REWARD_DISCOUNT,
   REWARD_GIFT,
   DISCOUNT_PERCENT,
   DISCOUNT_FIXED,
+  REWARD_PRODUCT_KIND,
+  TECHNICAL_PRODUCT_KINDS,
 } from './campaignForm.js'
 
 let hata = 0
@@ -20,11 +25,17 @@ const kontrol = (ad, kosul, ek = '') => {
 }
 
 const catalog = {
+  campaign_product: [
+    { id: 11, kind: 'campaign_product', name: '50 inç ekran', price: 400, imageUrl: '/50.png', isActive: true, model: '50"' },
+  ],
   mini_pc: [{ id: 11, kind: 'mini_pc', name: 'TBBox', price: 400, imageUrl: '', isActive: true }],
   cabin: [{ id: 2, kind: 'cabin', name: 'P2.5', price: 1000, imageUrl: '/p.png', isActive: true }],
 }
 
 console.log('Kampanya formu doğrulama')
+
+kontrol('yeni ödül kampanya ürünü', blankReward().productKind === REWARD_PRODUCT_KIND)
+kontrol('teknik türler hediye varsayılanı değil', !TECHNICAL_PRODUCT_KINDS.includes(blankReward().productKind))
 
 {
   const form = blankCampaign()
@@ -58,6 +69,26 @@ console.log('Kampanya formu doğrulama')
   form.tiers[0].basePrice = 1000
   const errors = validateCampaign(form, catalog)
   kontrol('ürünsüz ödül reddedilir', errors.some((e) => /ürün seçilmeden/i.test(e)))
+}
+
+{
+  const form = blankCampaign()
+  form.name = 'Yaz'
+  form.tiers[0].basePrice = 1000
+  form.tiers[0].rewards[0].productKind = 'mini_pc'
+  form.tiers[0].rewards[0].productId = 11
+  const errors = validateCampaign(form, catalog)
+  kontrol('teknik Mini PC hediye olarak reddedilir', errors.some((e) => /Kampanya Ürünleri/.test(e)))
+}
+
+{
+  const form = blankCampaign()
+  form.name = 'Yaz'
+  form.tiers[0].basePrice = 1000
+  form.tiers[0].rewards[0].productKind = 'power_supply'
+  form.tiers[0].rewards[0].productId = 1
+  const errors = validateCampaign(form, catalog)
+  kontrol('PSU hediye olarak reddedilir', errors.some((e) => /Kampanya Ürünleri/.test(e)))
 }
 
 {
@@ -129,11 +160,11 @@ console.log('Kampanya formu doğrulama')
 {
   const form = blankCampaign()
   form.tiers[0].name = 'Bronz'
-  form.tiers[0].rewards[0].productKind = 'mini_pc'
+  form.tiers[0].rewards[0].productKind = REWARD_PRODUCT_KIND
   form.tiers[0].rewards[0].productId = 11
   form.tiers[0].rewards[0].rewardType = REWARD_GIFT
   const rows = campaignGiveawaySummary(form, catalog)
-  kontrol('yönetici verilen değer özeti', rows[0].giveaway === 400)
+  kontrol('yönetici verilen değer özeti', rows[0].giveaway === 400 && rows[0].productName === '50 inç ekran')
 }
 
 {
@@ -160,12 +191,38 @@ console.log('Kampanya formu doğrulama')
         name: 'Bronz',
         basePrice: 1000,
         sortOrder: 0,
-        rewards: [{ id: 101, productKind: 'mini_pc', productId: 11, rewardType: 'Gift', isActive: true }],
+        rewards: [{ id: 101, productKind: 'campaign_product', productId: 11, rewardType: 'Gift', isActive: true }],
       },
     ],
   })
   kontrol('API kaydı forma map edilir', mapped.name === 'Kademeli' && mapped.tiers[0].rewards[0].productId === 11)
+  kontrol('ödül türü kampanya ürünü', mapped.tiers[0].rewards[0].productKind === REWARD_PRODUCT_KIND)
   kontrol('kullanım sayısı korunur', mapped.usageCount === 2)
+}
+
+{
+  const payload = toApiPayload({
+    name: '  Yaz  ',
+    currency: 'USD',
+    isActive: true,
+    version: 1,
+    totalUsageLimit: '',
+    perCustomerUsageLimit: '',
+    tiers: [{
+      name: 'Bronz',
+      basePrice: 50000,
+      sortOrder: 0,
+      rewards: [{ productKind: REWARD_PRODUCT_KIND, productId: '11', rewardType: REWARD_GIFT, isActive: true }],
+    }],
+  })
+  kontrol('API gövdesi campaign_product', payload.tiers[0].rewards[0].productKind === REWARD_PRODUCT_KIND)
+}
+
+{
+  kontrol('kampanya ürünü adı zorunlu', validateCampaignProduct({ name: '', listPrice: 10 }).some((e) => /Ürün adı/.test(e)))
+  kontrol('negatif katalog fiyatı reddedilir', validateCampaignProduct({ name: '55 inç', listPrice: -1 }).some((e) => /negatif/.test(e)))
+  const body = toCampaignProductPayload({ name: ' 55 inç ', description: '', category: 'Ekran', model: '55', imageUrl: '', listPrice: 1200, isActive: true })
+  kontrol('kampanya ürünü gövdesi', body.name === '55 inç' && body.listPrice === 1200 && body.category === 'Ekran')
 }
 
 if (hata) {

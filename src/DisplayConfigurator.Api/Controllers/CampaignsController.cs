@@ -149,6 +149,9 @@ public class CampaignsController : ControllerBase
     {
         if (!ModelState.IsValid)
             return ValidationProblemFactory.Create(ControllerContext);
+        var miniPcError = CampaignCalculator.MiniPcSelectionError(input.HasMiniPc, input.MiniPcId);
+        if (miniPcError is not null)
+            return BadRequest(new { message = miniPcError });
         try
         {
             var preview = await _configurations.PreviewAsync(new CreateConfigurationDto
@@ -254,6 +257,8 @@ public class CampaignsController : ControllerBase
                 var kind = (reward.ProductKind ?? "").Trim().ToLowerInvariant();
                 if (!CampaignProductKinds.All.Contains(kind))
                     return "Geçersiz ürün türü.";
+                if (kind != CampaignProductKinds.CampaignProduct)
+                    return "Ödül ürünü Kampanya Ürünleri kataloğundan seçilmelidir.";
                 if (reward.ProductId <= 0)
                     return "Geçersiz ürün kimliği.";
 

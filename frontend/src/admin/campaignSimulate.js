@@ -44,6 +44,12 @@ export function simulatePayload({ cabinId, cols, rows, hasMiniPc, miniPcId, rewa
   }
 }
 
+export function simulateReadyError({ cabinId, hasMiniPc, miniPcId }) {
+  if (!cabinId) return 'LED panel modeli seçin.'
+  if (hasMiniPc && !Number(miniPcId)) return 'Mini PC dahil edilecekse katalogdan bir Mini PC modeli seçin.'
+  return null
+}
+
 export function statusLabel(status) {
   return (
     {

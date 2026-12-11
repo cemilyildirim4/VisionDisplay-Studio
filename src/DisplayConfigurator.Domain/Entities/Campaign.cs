@@ -100,9 +100,31 @@ public static class CampaignProductKinds
     public const string PatchCable = "patch_cable";
     public const string ReceivingCard = "receiving_card";
     public const string Processor = "processor";
+    public const string CampaignProduct = "campaign_product";
 
     public static readonly string[] All =
     [
+        Cabin, MiniPc, PowerSupply, PatchCable, ReceivingCard, Processor, CampaignProduct,
+    ];
+
+    public static readonly string[] Technical =
+    [
         Cabin, MiniPc, PowerSupply, PatchCable, ReceivingCard, Processor,
     ];
+}
+
+/// <summary>Kampanya hediyesi / indirim SKU. Konfigürasyon donanımı değildir.</summary>
+public class CampaignProduct
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string? Category { get; set; }
+    public string? Model { get; set; }
+    public string? ImageUrl { get; set; }
+    public decimal ListPrice { get; set; }
+    public bool IsActive { get; set; } = true;
+    public bool IsArchived { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }

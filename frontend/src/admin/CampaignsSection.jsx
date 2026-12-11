@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { API_URL, apiFetch } from '../apiClient.js'
 import {
-  PRODUCT_KINDS,
+  REWARD_PRODUCT_KIND,
+  REWARD_CATALOG_KIND,
+  SIM_CATALOG_KINDS,
   REWARD_DISCOUNT,
   REWARD_GIFT,
   DISCOUNT_PERCENT,
@@ -19,6 +21,14 @@ import {
   validateCampaign,
 } from './campaignForm.js'
 import CampaignSimulatePanel from './CampaignSimulatePanel.jsx'
+import CampaignProductsPanel from './CampaignProductsPanel.jsx'
+
+const SUBNAV = [
+  { key: 'list', label: 'Kampanya Listesi' },
+  { key: 'create', label: 'Kampanya Oluştur' },
+  { key: 'products', label: 'Kampanya Ürünleri' },
+  { key: 'simulate', label: 'Kampanya Simülasyonu' },
+]
 
 const inputCls =
   'w-full max-w-full border border-neutral-300 dark:border-[#39414f] dark:bg-[#121821] dark:text-neutral-100 rounded-lg px-2.5 py-2 min-h-[44px] text-sm text-neutral-800 focus:outline-none focus:border-brand'
@@ -113,10 +123,12 @@ export default function CampaignsSection({ oturumDustu, askConfirm }) {
   const [form, setForm] = useState(null)
   const [readOnly, setReadOnly] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [view, setView] = useState('list')
 
   const loadCatalog = useCallback(async () => {
+    const kinds = [...SIM_CATALOG_KINDS, REWARD_CATALOG_KIND]
     const entries = await Promise.all(
-      PRODUCT_KINDS.map(async (meta) => {
+      kinds.map(async (meta) => {
         const res = await apiFetch(`${API_URL}${meta.endpoint}`, { auth: true })
         if (res.status === 401) {
           oturumDustu()
@@ -188,6 +200,7 @@ export default function CampaignsSection({ oturumDustu, askConfirm }) {
   const openNew = () => {
     setReadOnly(false)
     setForm(blankCampaign())
+    setView('create')
     setMessage(null)
   }
 
@@ -206,6 +219,7 @@ export default function CampaignsSection({ oturumDustu, askConfirm }) {
       const data = await res.json()
       setReadOnly(viewOnly || !!data.isArchived)
       setForm(campaignFromApi(data))
+      setView('create')
     } catch (e) {
       setMessage({ type: 'err', text: e.message })
     }
@@ -235,6 +249,7 @@ export default function CampaignsSection({ oturumDustu, askConfirm }) {
       if (res.status === 409) throw new Error(readError(err, 'Kampanya başka bir işlem tarafından güncellendi.'))
       if (!res.ok) throw new Error(readError(err, 'Kampanya kaydedilemedi.'))
       setForm(null)
+      setView('list')
       setMessage({ type: 'ok', text: form.id ? 'Kampanya güncellendi.' : 'Kampanya oluşturuldu.' })
       await load()
     } catch (e) {
@@ -303,11 +318,46 @@ export default function CampaignsSection({ oturumDustu, askConfirm }) {
 
   const giveaway = form ? campaignGiveawaySummary(form, catalog) : []
   const disabled = readOnly || saving
+  const campaignProducts = (catalog[REWARD_PRODUCT_KIND] || []).filter((p) => !p.isArchived)
+
+  const go = (key) => {
+    if (key === 'create') {
+      openNew()
+      return
+    }
+    if (key !== 'create') setForm(null)
+    setView(key)
+    setMessage(null)
+  }
 
   return (
     <div>
-      {!form && <Banner message={message} />}
-      <CampaignSimulatePanel catalog={catalog} oturumDustu={oturumDustu} />
+      <div className="flex flex-wrap gap-1 mb-4">
+        {SUBNAV.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => go(item.key)}
+            className={`rounded-full px-3 py-2 min-h-[44px] text-[12px] font-semibold border ${
+              view === item.key
+                ? 'btn-selected border'
+                : 'border-neutral-300 dark:border-[#39414f] text-neutral-600 dark:text-neutral-300'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {!form && view !== 'products' && <Banner message={message} />}
+      {view === 'simulate' && <CampaignSimulatePanel catalog={catalog} oturumDustu={oturumDustu} />}
+      {view === 'products' && (
+        <CampaignProductsPanel
+          oturumDustu={oturumDustu}
+          askConfirm={askConfirm}
+          onCatalogChanged={load}
+        />
+      )}
+      {view === 'list' && (
 
       <div className="bg-white dark:bg-[#161a21] border border-neutral-200 dark:border-[#2c333f] rounded-xl overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-4 border-b border-neutral-100 dark:border-[#242b36]">
@@ -410,11 +460,16 @@ export default function CampaignsSection({ oturumDustu, askConfirm }) {
           </table>
         </div>
       </div>
+      )}
 
-      {form && (
+      {form && view === 'create' && (
         <div
           className="fixed inset-0 z-[90] bg-[#001334]/45 flex items-start justify-center p-0 sm:p-4 overflow-y-auto"
-          onClick={() => !saving && setForm(null)}
+          onClick={() => {
+            if (saving) return
+            setForm(null)
+            setView('list')
+          }}
         >
           <div
             className="bg-white dark:bg-[#161a21] rounded-none sm:rounded-2xl w-full sm:max-w-3xl sm:my-8 p-4 md:p-6 shadow-2xl border border-neutral-200 dark:border-[#2c333f]"
@@ -429,7 +484,15 @@ export default function CampaignsSection({ oturumDustu, askConfirm }) {
                   {readOnly ? 'Salt okunur görünüm.' : 'Kademeler birleştirilmez; teklifte en yüksek uygun kademenin tek ödülü uygulanır.'}
                 </p>
               </div>
-              <button type="button" onClick={() => !saving && setForm(null)} className="text-sm text-neutral-500 min-h-[44px] px-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (saving) return
+                  setForm(null)
+                  setView('list')
+                }}
+                className="text-sm text-neutral-500 min-h-[44px] px-2"
+              >
                 Kapat
               </button>
             </div>
@@ -545,34 +608,35 @@ export default function CampaignsSection({ oturumDustu, askConfirm }) {
                       </div>
                       <div className="flex flex-col gap-3">
                         {tier.rewards.map((reward, ri) => {
-                          const product = findProduct(catalog, reward.productKind, reward.productId)
-                          const products = catalog[reward.productKind] || []
+                          const product = findProduct(catalog, REWARD_PRODUCT_KIND, reward.productId)
+                            || findProduct(catalog, reward.productKind, reward.productId)
+                          const products = campaignProducts.filter(
+                            (p) => p.isActive !== false || p.id === Number(reward.productId),
+                          )
+                          const legacyTechnical = reward.productKind && reward.productKind !== REWARD_PRODUCT_KIND
                           return (
                             <div key={reward.key} className="rounded-lg bg-neutral-50 dark:bg-[#1b2029] p-3">
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <Field label="Ürün türü">
+                                <Field
+                                  label="Kampanya ürünü"
+                                  hint="Hediye/indirim Kampanya Ürünleri kataloğundan seçilir; teknik donanım burada yoktur."
+                                >
                                   <select
-                                    value={reward.productKind}
+                                    value={reward.productKind === REWARD_PRODUCT_KIND ? reward.productId : ''}
                                     disabled={disabled}
-                                    onChange={(e) => setReward(ti, ri, { productKind: e.target.value, productId: '' })}
+                                    onChange={(e) => setReward(ti, ri, {
+                                      productKind: REWARD_PRODUCT_KIND,
+                                      productId: e.target.value,
+                                    })}
                                     className={inputCls}
                                   >
-                                    {PRODUCT_KINDS.map((k) => (
-                                      <option key={k.kind} value={k.kind}>{k.label}</option>
-                                    ))}
-                                  </select>
-                                </Field>
-                                <Field label="Katalog ürünü">
-                                  <select
-                                    value={reward.productId}
-                                    disabled={disabled}
-                                    onChange={(e) => setReward(ti, ri, { productId: e.target.value })}
-                                    className={inputCls}
-                                  >
-                                    <option value="">Seçin</option>
+                                    <option value="">
+                                      {legacyTechnical ? 'Teknik katalog ürünü — kampanya ürünü seçin' : 'Seçin'}
+                                    </option>
                                     {products.map((p) => (
                                       <option key={p.id} value={p.id}>
-                                        {p.name} — {money(p.price, form.currency)}
+                                        {p.name}
+                                        {p.model ? ` (${p.model})` : ''} — {money(p.price, form.currency)}
                                       </option>
                                     ))}
                                   </select>
@@ -678,7 +742,10 @@ export default function CampaignsSection({ oturumDustu, askConfirm }) {
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 mt-5">
               <button
                 type="button"
-                onClick={() => setForm(null)}
+                onClick={() => {
+                  setForm(null)
+                  setView('list')
+                }}
                 disabled={saving}
                 className="rounded-full border border-neutral-300 dark:border-[#39414f] px-4 py-2 min-h-[44px] text-sm font-semibold hover:bg-neutral-50 dark:hover:bg-[#1b2029] w-full sm:w-auto"
               >

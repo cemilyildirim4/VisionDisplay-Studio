@@ -361,3 +361,86 @@ public class InMemoryCampaignRepository : ICampaignRepository
         }).ToList(),
     };
 }
+
+public class InMemoryCampaignProductRepository : ICampaignProductRepository
+{
+    private readonly Dictionary<int, CampaignProduct> _items = new();
+    private int _seq = 1;
+
+    public void Seed(CampaignProduct product)
+    {
+        if (product.Id <= 0) product.Id = _seq++;
+        else _seq = Math.Max(_seq, product.Id + 1);
+        _items[product.Id] = Clone(product);
+    }
+
+    public Task<IReadOnlyList<CampaignProduct>> ListAsync(bool includeArchived, bool activeOnly)
+    {
+        var rows = _items.Values
+            .Where(p => includeArchived || !p.IsArchived)
+            .Where(p => !activeOnly || (p.IsActive && !p.IsArchived))
+            .OrderBy(p => p.Name)
+            .ThenBy(p => p.Id)
+            .Select(Clone)
+            .ToList();
+        return Task.FromResult<IReadOnlyList<CampaignProduct>>(rows);
+    }
+
+    public Task<CampaignProduct?> GetByIdAsync(int id) =>
+        Task.FromResult(_items.TryGetValue(id, out var p) ? Clone(p) : null);
+
+    public Task<CampaignProduct> CreateAsync(CampaignProduct product)
+    {
+        product.Id = _seq++;
+        product.IsArchived = false;
+        product.CreatedAt = DateTime.UtcNow;
+        product.UpdatedAt = product.CreatedAt;
+        _items[product.Id] = Clone(product);
+        return Task.FromResult(Clone(product));
+    }
+
+    public Task<CampaignProduct?> UpdateAsync(CampaignProduct product)
+    {
+        if (!_items.TryGetValue(product.Id, out var existing) || existing.IsArchived)
+            return Task.FromResult<CampaignProduct?>(null);
+        product.IsArchived = existing.IsArchived;
+        product.CreatedAt = existing.CreatedAt;
+        product.UpdatedAt = DateTime.UtcNow;
+        _items[product.Id] = Clone(product);
+        return Task.FromResult<CampaignProduct?>(Clone(product));
+    }
+
+    public Task<bool> SetActiveAsync(int id, bool isActive)
+    {
+        if (!_items.TryGetValue(id, out var existing) || existing.IsArchived)
+            return Task.FromResult(false);
+        existing.IsActive = isActive;
+        existing.UpdatedAt = DateTime.UtcNow;
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> ArchiveAsync(int id)
+    {
+        if (!_items.TryGetValue(id, out var existing) || existing.IsArchived)
+            return Task.FromResult(false);
+        existing.IsArchived = true;
+        existing.IsActive = false;
+        existing.UpdatedAt = DateTime.UtcNow;
+        return Task.FromResult(true);
+    }
+
+    private static CampaignProduct Clone(CampaignProduct p) => new()
+    {
+        Id = p.Id,
+        Name = p.Name,
+        Description = p.Description,
+        Category = p.Category,
+        Model = p.Model,
+        ImageUrl = p.ImageUrl,
+        ListPrice = p.ListPrice,
+        IsActive = p.IsActive,
+        IsArchived = p.IsArchived,
+        CreatedAt = p.CreatedAt,
+        UpdatedAt = p.UpdatedAt,
+    };
+}

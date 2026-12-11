@@ -265,7 +265,7 @@ public class CampaignSimulateTests
         return (new CampaignCalculationService(campaigns, lookup), campaigns, hardware);
     }
 
-    private static ConfigurationService CreateConfigService(
+    internal static ConfigurationService CreateConfigService(
         out InMemoryCabinRepository cabins,
         out InMemoryHardwareCatalogRepository hardware,
         bool seedHardware = true)

@@ -77,6 +77,7 @@ builder.Services.AddScoped<ICabinRepository, CabinRepository>();
 builder.Services.AddScoped<ISeriesRepository, SeriesRepository>();
 builder.Services.AddScoped<IQuoteRepository, QuoteRepository>();
 builder.Services.AddScoped<ICampaignRepository, CampaignRepository>();
+builder.Services.AddScoped<ICampaignProductRepository, CampaignProductRepository>();
 builder.Services.AddScoped<ICampaignProductLookup, CampaignProductLookup>();
 builder.Services.AddScoped<ICampaignCalculationService, CampaignCalculationService>();
 builder.Services.AddScoped<IChatLogRepository, ChatLogRepository>();

@@ -5,6 +5,7 @@ import {
   pickDefaultCabin,
   rewardSummary,
   simulatePayload,
+  simulateReadyError,
   suggestedItem,
   totalPanels,
 } from './campaignSimulate.js'
@@ -38,6 +39,13 @@ kontrol(
   'mini PC hariç id gitmez',
   simulatePayload({ cabinId: 1, cols: 1, rows: 1, hasMiniPc: false, miniPcId: 11 }).miniPcId === null,
 )
+kontrol('LED modeli zorunlu', simulateReadyError({ cabinId: '', hasMiniPc: false }) === 'LED panel modeli seçin.')
+kontrol(
+  'Mini PC dahilse model zorunlu',
+  simulateReadyError({ cabinId: 1, hasMiniPc: true, miniPcId: '' }) !== null,
+)
+kontrol('Mini PC hariç model gerekmez', simulateReadyError({ cabinId: 1, hasMiniPc: false, miniPcId: '' }) === null)
+kontrol('Mini PC modeli seçili', simulateReadyError({ cabinId: 1, hasMiniPc: true, miniPcId: 11 }) === null)
 
 kontrol(
   'hediye özeti',

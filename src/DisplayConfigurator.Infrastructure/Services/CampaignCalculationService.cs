@@ -448,6 +448,8 @@ public sealed class CampaignCalculationService : ICampaignCalculationService
         item.TierBasePrice = eval.Tier?.BasePrice;
         item.RewardType = eval.RewardType;
         item.ProductName = eval.ProductName;
+        item.ProductImageUrl = eval.ProductImageUrl;
+        item.ListPrice = eval.ListPrice;
         item.GiftValue = eval.GiftValue;
         item.DiscountAmount = eval.DiscountAmount;
         item.CustomerAmount = eval.CustomerAmount;

@@ -120,6 +120,8 @@ public class CampaignSimulateItemDto
     public decimal? TierBasePrice { get; set; }
     public string? RewardType { get; set; }
     public string? ProductName { get; set; }
+    public string? ProductImageUrl { get; set; }
+    public decimal? ListPrice { get; set; }
     public decimal GiftValue { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal CustomerAmount { get; set; }
@@ -225,4 +227,31 @@ public class CampaignSnapshotDto
     public string Currency { get; set; } = "USD";
     public decimal? FxRate { get; set; }
     public decimal NetSubtotal { get; set; }
+}
+
+public class CampaignProductInputDto
+{
+    [Required, StringLength(200)]
+    public string Name { get; set; } = string.Empty;
+
+    [StringLength(4000)]
+    public string? Description { get; set; }
+
+    [StringLength(80)]
+    public string? Category { get; set; }
+
+    [StringLength(120)]
+    public string? Model { get; set; }
+
+    public string? ImageUrl { get; set; }
+
+    [Range(0, 999999999)]
+    public decimal ListPrice { get; set; }
+
+    public bool IsActive { get; set; } = true;
+}
+
+public class CampaignProductActiveDto
+{
+    public bool IsActive { get; set; }
 }
