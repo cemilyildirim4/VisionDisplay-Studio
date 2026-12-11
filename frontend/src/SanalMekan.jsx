@@ -606,8 +606,14 @@ function Sahne({
 
   return (
     <>
-      <color attach="background" args={['#cdd1d7']} />
-      <fog attach="fog" args={['#cdd1d7', uzak + 15, uzak + 60]} />
+      {/*
+        ARKA PLAN PENCERENİN KENDİ RENGİ.
+        Açık mavi-gri bir arka plan vardı; duvarın arkasında ikinci bir duvar
+        gibi okunuyordu ("mavi bir şey var"). Pencerenin koyu rengine
+        çevrildi: sahnede yalnızca duvar, tasarım ve zemin görünüyor.
+      */}
+      <color attach="background" args={['#0d1117']} />
+      <fog attach="fog" args={['#0d1117', uzak + 15, uzak + 60]} />
       <Suspense fallback={null}>
         <Environment preset="warehouse" />
       </Suspense>
