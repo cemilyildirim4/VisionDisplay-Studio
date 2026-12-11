@@ -54,6 +54,15 @@ const DUVAR_KALINLIK = 0.15
 const FOV = 50
 const RENK = { x: '#e5484d', y: '#30a46c', z: '#3b82f6' }
 
+/*
+ * ORTAM KAPALI — YALNIZCA DUVAR VE TASARIM.
+ *
+ * Zemin, yan duvarlar, tavan, içinde yürüme ve insan figürü denendi;
+ * istenen bunların hiçbiri değil: sahnede yalnızca ölçüsü girilen duvar ve
+ * tasarım olmalı. Kod silinmedi, bu ayar true yapılınca hepsi geri geliyor.
+ */
+const ORTAM_ACIK = false
+
 const TUS_YONU = {
   KeyW: 'ileri', ArrowUp: 'ileri',
   KeyS: 'geri', ArrowDown: 'geri',
@@ -154,7 +163,7 @@ function Duvar({ en, boy, zeminDerin, sol, sag, tavan, onTikla, suruklendiRef })
   const yanlar = [
     { ad: 'sol', x: -en / 2, r: Math.PI / 2, ayar: sol },
     { ad: 'sag', x: en / 2, r: -Math.PI / 2, ayar: sag },
-  ].filter((d) => d.ayar?.acik && d.ayar.derin > 0)
+  ].filter((d) => ORTAM_ACIK && d.ayar?.acik && d.ayar.derin > 0)
   /* Tavan açık yan duvarların en derini kadar; yan duvar yoksa 3 m. */
   const tavanDerin = Math.max(3, sol?.acik ? sol.derin : 0, sag?.acik ? sag.derin : 0)
   const isikSayisi = Math.max(1, Math.min(5, Math.round(tavanDerin / 2)))
@@ -162,11 +171,13 @@ function Duvar({ en, boy, zeminDerin, sol, sag, tavan, onTikla, suruklendiRef })
   const zeminEn = en + 8
   return (
     <group>
-      <mesh position={[0, 0, zeminDerin / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[zeminEn, zeminDerin]} />
-        <meshStandardMaterial color={ZEMIN_RENGI} roughness={0.92} />
-      </mesh>
-      {tavan && (
+      {ORTAM_ACIK && (
+        <mesh position={[0, 0, zeminDerin / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[zeminEn, zeminDerin]} />
+          <meshStandardMaterial color={ZEMIN_RENGI} roughness={0.92} />
+        </mesh>
+      )}
+      {ORTAM_ACIK && tavan && (
         <>
           {/* Tavan — yüzü aşağı bakıyor; kamera yukarıdan bakınca kayboluyor. */}
           <mesh position={[0, boy, tavanDerin / 2]} rotation={[Math.PI / 2, 0, 0]}>
@@ -756,7 +767,7 @@ export default function SanalMekan({
   const [konum, setKonum] = useState({ x: Math.max(0, (en - enM) / 2), y: Math.max(0.3, 1.7 - boyM / 2), z: 0 })
   const [kip, setKip] = useState('don')
   const [mesafe, setMesafe] = useState(0)
-  const [insanGoster, setInsanGoster] = useState(true)
+  const [insanGoster, setInsanGoster] = useState(ORTAM_ACIK)
   const [olcuGoster, setOlcuGoster] = useState(true)
   const [kadrajSayac, setKadrajSayac] = useState(0)
   /* mesafe: izleme mesafesinden, karşıdan · duvar: duvarın tamamı */
@@ -883,6 +894,7 @@ export default function SanalMekan({
   const gerekenKose = kap?.kose || null
   const kanatDerin = kap?.d || 0
   useEffect(() => {
+    if (!ORTAM_ACIK) return
     const ister = { sol: gerekenKose === 'sol' || gerekenKose === 'iki', sag: gerekenKose === 'sag' || gerekenKose === 'iki' }
     const otoDerin = Math.round(Math.max(2, kanatDerin + 0.6) * 100) / 100
     for (const [taraf, ata] of [['sol', setSol], ['sag', setSag]]) {
@@ -934,7 +946,7 @@ export default function SanalMekan({
           ×
         </button>
         <b className="text-[16px] font-semibold">{t('mekan.sanal')}</b>
-        <div className="ml-auto flex items-center gap-1 rounded-full bg-white/10 p-1">
+        <div className={`ml-auto items-center gap-1 rounded-full bg-white/10 p-1 ${ORTAM_ACIK ? 'flex' : 'hidden'}`}>
           {[
             { k: 'don', e: t('sanal.don') },
             { k: 'yuru', e: t('sanal.yuru') },
@@ -1008,16 +1020,18 @@ export default function SanalMekan({
 
           {/* Sahnenin üstündeki hızlı düğmeler. */}
           <div className="absolute left-3 top-3 flex flex-col gap-1.5">
-            <button
-              type="button"
-              onClick={() => setInsanGoster((a) => !a)}
-              aria-pressed={insanGoster}
-              className={`rounded-full px-3 py-1.5 text-[12.5px] font-semibold shadow transition-colors ${
-                insanGoster ? 'bg-sky-600 text-white hover:bg-sky-500' : 'bg-black/60 text-neutral-200 hover:bg-black/75'
-              }`}
-            >
-              {insanGoster ? t('sanal.insanGizle') : t('sanal.insanGoster')}
-            </button>
+            {ORTAM_ACIK && (
+              <button
+                type="button"
+                onClick={() => setInsanGoster((a) => !a)}
+                aria-pressed={insanGoster}
+                className={`rounded-full px-3 py-1.5 text-[12.5px] font-semibold shadow transition-colors ${
+                  insanGoster ? 'bg-sky-600 text-white hover:bg-sky-500' : 'bg-black/60 text-neutral-200 hover:bg-black/75'
+                }`}
+              >
+                {insanGoster ? t('sanal.insanGizle') : t('sanal.insanGoster')}
+              </button>
+            )}
             {kip === 'don' && (
               <>
                 <button
@@ -1092,7 +1106,8 @@ export default function SanalMekan({
           </div>
           <p className="m-0 mb-3 text-[11.5px] text-neutral-500">{t('sanal.duvarNot')}</p>
 
-          {/* Yan duvarlar ve tavan */}
+          {/* Yan duvarlar ve tavan — ortam kapalıyken gösterilmiyor. */}
+          {ORTAM_ACIK && (<>
           <div className="mb-1 rounded-lg border border-white/10 p-3">
             {[
               { ad: 'sol', etiket: t('sanal.solYan'), d: sol },
@@ -1125,6 +1140,7 @@ export default function SanalMekan({
             </div>
           </div>
           <p className="m-0 mb-4 text-[11.5px] text-neutral-500">{t('sanal.otoNot')}</p>
+          </>)}
 
           {/* Ekranın konumu */}
           <h3 className="m-0 mb-1 text-[14px] font-semibold">{t('sanal.konum')}</h3>
