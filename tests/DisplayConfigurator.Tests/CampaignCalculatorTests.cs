@@ -145,6 +145,12 @@ public class CampaignCalculatorTests
         Assert.False(CampaignCalculator.IsLive(new Campaign { IsActive = true, IsArchived = true }, now));
         Assert.False(CampaignCalculator.IsLive(new Campaign { IsActive = true, StartsAt = now.AddDays(1) }, now));
         Assert.False(CampaignCalculator.IsLive(new Campaign { IsActive = true, EndsAt = now.AddSeconds(-1) }, now));
+        Assert.Equal("Kampanya pasif.", CampaignCalculator.NotLiveReason(new Campaign { IsActive = false }, now));
+        Assert.Equal("Kampanya arşivlenmiş.", CampaignCalculator.NotLiveReason(new Campaign { IsActive = true, IsArchived = true }, now));
+        Assert.Equal("Kampanya henüz başlamadı.", CampaignCalculator.NotLiveReason(new Campaign { IsActive = true, StartsAt = now.AddDays(1) }, now));
+        Assert.Equal("Kampanya süresi doldu.", CampaignCalculator.NotLiveReason(new Campaign { IsActive = true, EndsAt = now.AddSeconds(-1) }, now));
+        Assert.Null(CampaignCalculator.NotLiveReason(live, now));
+        Assert.Equal("ended", CampaignCalculator.LiveStatus(new Campaign { IsActive = true, EndsAt = now.AddSeconds(-1) }, now));
     }
 
     [Fact]

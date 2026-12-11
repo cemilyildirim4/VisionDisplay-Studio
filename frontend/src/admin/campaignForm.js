@@ -95,6 +95,7 @@ export function normalizeProduct(kind, item) {
     imageUrl: item.imageUrl || item.imageURL || '',
     isActive: item.isActive !== false,
     model: item.model || item.modelCode || '',
+    featured: !!item.featured,
   }
 }
 

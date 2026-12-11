@@ -19,15 +19,18 @@ public class CampaignsController : ControllerBase
     private readonly ICampaignRepository _campaigns;
     private readonly ICampaignCalculationService _calculator;
     private readonly ICampaignProductLookup _products;
+    private readonly IConfigurationService _configurations;
 
     public CampaignsController(
         ICampaignRepository campaigns,
         ICampaignCalculationService calculator,
-        ICampaignProductLookup products)
+        ICampaignProductLookup products,
+        IConfigurationService configurations)
     {
         _campaigns = campaigns;
         _calculator = calculator;
         _products = products;
+        _configurations = configurations;
     }
 
     [HttpGet]
@@ -133,6 +136,44 @@ public class CampaignsController : ControllerBase
         if (!ok)
             return Conflict(new { message = "Kampanya başka bir işlem tarafından güncellendi. Sayfayı yenileyip tekrar deneyin." });
         return Ok(await _campaigns.GetByIdAsync(id));
+    }
+
+    /// <summary>
+    /// Yönetim simülasyonu: konfigürasyon önizlemesi + tüm kampanyalar.
+    /// Teklif, müşteri, PDF ve kullanım kotası yazılmaz.
+    /// </summary>
+    [AdminOnly]
+    [EnableRateLimiting("write")]
+    [HttpPost("simulate")]
+    public async Task<IActionResult> Simulate([FromBody] CampaignSimulateRequestDto input)
+    {
+        if (!ModelState.IsValid)
+            return ValidationProblemFactory.Create(ControllerContext);
+        try
+        {
+            var preview = await _configurations.PreviewAsync(new CreateConfigurationDto
+            {
+                ProjectName = "Kampanya simülasyonu",
+                CabinId = input.CabinId,
+                Cols = input.Cols,
+                Rows = input.Rows,
+                HasMiniPc = input.HasMiniPc,
+                MiniPcId = input.MiniPcId,
+            });
+            return Ok(await _calculator.SimulateAllAsync(preview, input.RewardOptionId));
+        }
+        catch (HardwareMatchException ex)
+        {
+            return BadRequest(new { message = ex.Message, code = "HARDWARE_MISMATCH" });
+        }
+        catch (CampaignException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [EnableRateLimiting("write")]

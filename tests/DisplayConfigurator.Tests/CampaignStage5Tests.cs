@@ -454,6 +454,11 @@ public class CampaignStage5Tests
                 .GetMethod(nameof(DisplayConfigurator.Api.Controllers.CampaignsController.Evaluate))!
                 .GetCustomAttributes(),
             a => a.GetType().Name == "AdminOnlyAttribute");
+        Assert.Contains(
+            typeof(DisplayConfigurator.Api.Controllers.CampaignsController)
+                .GetMethod(nameof(DisplayConfigurator.Api.Controllers.CampaignsController.Simulate))!
+                .GetCustomAttributes(),
+            a => a.GetType().Name == "AdminOnlyAttribute");
     }
 
     [Fact]

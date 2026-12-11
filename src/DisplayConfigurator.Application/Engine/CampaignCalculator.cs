@@ -30,6 +30,25 @@ public static class CampaignCalculator
         return true;
     }
 
+    /// <summary>Canlı değilse nedeni; canlıysa null. Simülasyon teklif kaydı yazmaz.</summary>
+    public static string? NotLiveReason(Campaign campaign, DateTime utcNow)
+    {
+        if (campaign.IsArchived) return "Kampanya arşivlenmiş.";
+        if (!campaign.IsActive) return "Kampanya pasif.";
+        if (campaign.StartsAt is { } start && utcNow < start) return "Kampanya henüz başlamadı.";
+        if (campaign.EndsAt is { } end && utcNow > end) return "Kampanya süresi doldu.";
+        return null;
+    }
+
+    public static string LiveStatus(Campaign campaign, DateTime utcNow)
+    {
+        if (campaign.IsArchived) return "archived";
+        if (!campaign.IsActive) return "inactive";
+        if (campaign.StartsAt is { } start && utcNow < start) return "scheduled";
+        if (campaign.EndsAt is { } end && utcNow > end) return "ended";
+        return "active";
+    }
+
     public static decimal ToUsd(decimal amount, string currency, decimal? usdTryRate)
     {
         var cur = NormalizeCurrency(currency);

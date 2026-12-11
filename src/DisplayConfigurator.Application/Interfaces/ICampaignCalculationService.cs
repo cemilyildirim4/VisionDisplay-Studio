@@ -14,6 +14,14 @@ public interface ICampaignCalculationService
         CampaignEvaluateRequestDto request,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Teklif/PDF/kullanım yazmadan tüm kampanyaları mevcut motorla değerlendirir.
+    /// </summary>
+    Task<CampaignSimulateResultDto> SimulateAllAsync(
+        ConfigurationResponseDto preview,
+        int? rewardOptionId,
+        CancellationToken cancellationToken = default);
+
     Task<QuoteCampaignSnapshot?> GetSnapshotAsync(
         int quoteId,
         int revision,

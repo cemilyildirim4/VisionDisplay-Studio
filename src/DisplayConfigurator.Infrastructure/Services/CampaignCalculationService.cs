@@ -70,6 +70,55 @@ public sealed class CampaignCalculationService : ICampaignCalculationService
         return await BuildResultAsync(request, campaign, net, rate, requireReward: false, softReward: true);
     }
 
+    public async Task<CampaignSimulateResultDto> SimulateAllAsync(
+        ConfigurationResponseDto preview,
+        int? rewardOptionId,
+        CancellationToken cancellationToken = default)
+    {
+        var hardware = CampaignCalculator.RoundMoney(preview.HardwareSubtotal);
+        var labor = CampaignCalculator.RoundMoney(preview.LaborCost);
+        var net = CampaignCalculator.NetSubtotal(hardware, labor);
+        var now = DateTime.UtcNow;
+        var all = await _campaigns.ListAsync(includeArchived: true, activeOnly: false);
+        var items = new List<CampaignSimulateItemDto>(all.Count);
+        foreach (var campaign in all.OrderBy(c => c.Id))
+        {
+            items.Add(await MapSimulateItemAsync(campaign, hardware, labor, rewardOptionId, now, cancellationToken));
+        }
+
+        var suggested = await PreviewForQuoteAsync(new CampaignEvaluateRequestDto
+        {
+            HardwareSubtotal = hardware,
+            LaborCost = labor,
+            RewardOptionId = rewardOptionId,
+        }, cancellationToken);
+
+        return new CampaignSimulateResultDto
+        {
+            CabinId = preview.CabinId,
+            CabinModelName = preview.CabinModelName,
+            Cols = preview.Cols,
+            Rows = preview.Rows,
+            PanelCount = preview.Cols * preview.Rows,
+            HasMiniPc = preview.HasMiniPc,
+            HasUnmetHardwareRequirements = preview.HasUnmetHardwareRequirements,
+            UnmetHardwareDetails = preview.UnmetHardwareDetails,
+            HardwareBreakdown = preview.HardwareBreakdown,
+            HardwareSubtotal = hardware,
+            LaborCost = labor,
+            LaborCostMultiplier = preview.LaborCostMultiplier,
+            ScreenAreaM2 = preview.ScreenAreaM2,
+            ExVatTotal = net,
+            VatRate = 0m,
+            VatAmount = 0m,
+            GrandTotal = net,
+            Currency = CampaignCalculator.Usd,
+            VatNote = CampaignSimulateResultDto.DefaultVatNote,
+            SuggestedCampaignId = suggested.Qualified ? suggested.Campaign?.Id : null,
+            Campaigns = items,
+        };
+    }
+
     public Task<QuoteCampaignSnapshot?> GetSnapshotAsync(
         int quoteId,
         int revision,
@@ -357,6 +406,76 @@ public sealed class CampaignCalculationService : ICampaignCalculationService
         const string hint = "Yeni ödül seçimi gerekiyor.";
         if (string.IsNullOrWhiteSpace(message)) return hint;
         return message.Contains(hint, StringComparison.Ordinal) ? message : $"{message} {hint}";
+    }
+
+    private async Task<CampaignSimulateItemDto> MapSimulateItemAsync(
+        Campaign campaign,
+        decimal hardware,
+        decimal labor,
+        int? rewardOptionId,
+        DateTime now,
+        CancellationToken cancellationToken)
+    {
+        var notLive = CampaignCalculator.NotLiveReason(campaign, now);
+        var usage = campaign.UsageCount;
+        var limitHit = campaign.TotalUsageLimit is > 0 && usage >= campaign.TotalUsageLimit.Value;
+        var item = new CampaignSimulateItemDto
+        {
+            Id = campaign.Id,
+            Name = campaign.Name,
+            Currency = campaign.Currency,
+            IsLive = notLive is null,
+            Status = CampaignCalculator.LiveStatus(campaign, now),
+            Reason = notLive,
+            UsageCount = usage,
+            TotalUsageLimit = campaign.TotalUsageLimit,
+            UsageLimitReached = limitHit,
+        };
+
+        if (notLive is not null)
+            return item;
+
+        var eval = await PreviewForQuoteAsync(new CampaignEvaluateRequestDto
+        {
+            HardwareSubtotal = hardware,
+            LaborCost = labor,
+            CampaignId = campaign.Id,
+            RewardOptionId = rewardOptionId,
+        }, cancellationToken);
+
+        item.Qualified = eval.Qualified;
+        item.TierName = eval.Tier?.Name;
+        item.TierBasePrice = eval.Tier?.BasePrice;
+        item.RewardType = eval.RewardType;
+        item.ProductName = eval.ProductName;
+        item.GiftValue = eval.GiftValue;
+        item.DiscountAmount = eval.DiscountAmount;
+        item.CustomerAmount = eval.CustomerAmount;
+        item.NeedsRewardSelection = eval.NeedsRewardSelection;
+        item.AmountToNextTier = eval.AmountToNextTier;
+        item.NextRewardLabel = eval.NextRewardLabel;
+        item.UpsellMessage = eval.UpsellMessage;
+        item.RewardChoices = eval.RewardChoices;
+        if (limitHit)
+        {
+            item.Reason = "Matematiksel olarak uygun; gerçek teklifte toplam kullanım limitine takılır. Simülasyon kotayı tüketmez.";
+        }
+        else if (!eval.Qualified)
+        {
+            item.Reason = string.IsNullOrWhiteSpace(eval.UpsellMessage)
+                ? "Bu tutar hiçbir kademeye ulaşmıyor."
+                : eval.UpsellMessage;
+        }
+        else if (eval.NeedsRewardSelection)
+        {
+            item.Reason = "Bu kademede ödül alternatifi seçin.";
+        }
+        else if (eval.SelectedReward is null)
+        {
+            item.Reason = "Ödül ürünü katalogda bulunamadı veya pasif.";
+        }
+
+        return item;
     }
 
     private async Task<Campaign?> ResolvePreviewCampaignAsync(

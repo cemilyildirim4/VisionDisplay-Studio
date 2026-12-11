@@ -18,6 +18,7 @@ import {
   toApiPayload,
   validateCampaign,
 } from './campaignForm.js'
+import CampaignSimulatePanel from './CampaignSimulatePanel.jsx'
 
 const inputCls =
   'w-full max-w-full border border-neutral-300 dark:border-[#39414f] dark:bg-[#121821] dark:text-neutral-100 rounded-lg px-2.5 py-2 min-h-[44px] text-sm text-neutral-800 focus:outline-none focus:border-brand'
@@ -306,6 +307,7 @@ export default function CampaignsSection({ oturumDustu, askConfirm }) {
   return (
     <div>
       {!form && <Banner message={message} />}
+      <CampaignSimulatePanel catalog={catalog} oturumDustu={oturumDustu} />
 
       <div className="bg-white dark:bg-[#161a21] border border-neutral-200 dark:border-[#2c333f] rounded-xl overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-4 border-b border-neutral-100 dark:border-[#242b36]">

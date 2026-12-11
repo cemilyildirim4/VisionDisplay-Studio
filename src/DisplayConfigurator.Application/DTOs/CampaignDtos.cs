@@ -55,6 +55,81 @@ public class CampaignRewardInputDto
     public bool IsActive { get; set; } = true;
 }
 
+public class CampaignSimulateRequestDto
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Geçerli bir kabin seçilmelidir.")]
+    public int CabinId { get; set; }
+
+    [Range(1, 50, ErrorMessage = "Yatay panel sayısı 1 ile 50 arasında olmalıdır.")]
+    public int Cols { get; set; } = 5;
+
+    [Range(1, 50, ErrorMessage = "Dikey panel sayısı 1 ile 50 arasında olmalıdır.")]
+    public int Rows { get; set; } = 20;
+
+    public bool HasMiniPc { get; set; }
+
+    public int? MiniPcId { get; set; }
+
+    /// <summary>Çoklu ödül kademesinde seçilen alternatif. Sunucu hesabı.</summary>
+    public int? RewardOptionId { get; set; }
+}
+
+public class CampaignSimulateResultDto
+{
+    public int CabinId { get; set; }
+    public string CabinModelName { get; set; } = string.Empty;
+    public int Cols { get; set; }
+    public int Rows { get; set; }
+    public int PanelCount { get; set; }
+    public bool HasMiniPc { get; set; }
+    public bool HasUnmetHardwareRequirements { get; set; }
+    public string? UnmetHardwareDetails { get; set; }
+    public IReadOnlyList<HardwareLineItemDto> HardwareBreakdown { get; set; } = [];
+    public decimal HardwareSubtotal { get; set; }
+    public decimal LaborCost { get; set; }
+    public decimal LaborCostMultiplier { get; set; }
+    public decimal ScreenAreaM2 { get; set; }
+    /// <summary>KDV hariç; kampanya eşiği bu tutara bakılır (donanım + işçilik).</summary>
+    public decimal ExVatTotal { get; set; }
+    /// <summary>Teklif motoru KDV hesaplamaz.</summary>
+    public decimal VatRate { get; set; }
+    public decimal VatAmount { get; set; }
+    public decimal GrandTotal { get; set; }
+    public string Currency { get; set; } = "USD";
+    public string VatNote { get; set; } = DefaultVatNote;
+    public int? SuggestedCampaignId { get; set; }
+    public IReadOnlyList<CampaignSimulateItemDto> Campaigns { get; set; } = [];
+
+    public const string DefaultVatNote =
+        "Mevcut teklif motoru KDV hesaplamaz. Kampanya eşikleri KDV hariç, indirim öncesi donanım+işçilik ara toplamına bakılır.";
+}
+
+public class CampaignSimulateItemDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Currency { get; set; } = "USD";
+    public bool IsLive { get; set; }
+    public bool Qualified { get; set; }
+    public string Status { get; set; } = "inactive";
+    public string? Reason { get; set; }
+    public bool UsageLimitReached { get; set; }
+    public int UsageCount { get; set; }
+    public int? TotalUsageLimit { get; set; }
+    public string? TierName { get; set; }
+    public decimal? TierBasePrice { get; set; }
+    public string? RewardType { get; set; }
+    public string? ProductName { get; set; }
+    public decimal GiftValue { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public decimal CustomerAmount { get; set; }
+    public bool NeedsRewardSelection { get; set; }
+    public decimal? AmountToNextTier { get; set; }
+    public string? NextRewardLabel { get; set; }
+    public string? UpsellMessage { get; set; }
+    public IReadOnlyList<CampaignRewardChoiceDto> RewardChoices { get; set; } = [];
+}
+
 public class CampaignEvaluateRequestDto
 {
     [Range(0, 999999999)]
