@@ -562,10 +562,22 @@ function Sahne({
       const gerekli = (2 * Math.max(yariH, yariW) * 180) / Math.PI
       camera.fov = Math.min(100, Math.max(FOV, gerekli))
     } else {
-      hx = 0
-      hy = duvarBoy / 2
+      /*
+       * DUVARIN TAMAMI — AMA ORTADA EKRAN.
+       *
+       * Kamera duvarın ortasına bakıyordu; ekran yandaysa kadrajın
+       * kenarında kalıyor, yakınlaştırınca (döndürme hep baktığı noktanın
+       * çevresinde) duvarın ortasına gidiliyor ve ekran kadrajdan
+       * çıkıyordu. Artık bakılan nokta ekranın ortası; uzaklık, duvarın
+       * o noktaya göre en uzak kenarı da kadraja girecek kadar.
+       */
+      hx = merkez[0]
+      hy = merkez[1]
+      const yatayPay = Math.max(Math.abs(-duvarEn / 2 - hx), Math.abs(duvarEn / 2 - hx))
+      const dikeyPay = Math.max(Math.abs(hy), Math.abs(duvarBoy - hy))
+      const u = tumDuvarUzakligi(yatayPay * 2, dikeyPay * 2, oran)
       camera.fov = FOV
-      camera.position.set(uzak * 0.12, duvarBoy / 2, uzak)
+      camera.position.set(hx + u * 0.12, hy, u)
     }
     camera.updateProjectionMatrix()
     camera.lookAt(hx, hy, 0)
@@ -576,6 +588,29 @@ function Sahne({
     onMesafe(yatayUzaklik(camera.position, hedef))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kip, bakis, izlemeM, duvarEn, duvarBoy, oran, kadrajSayac])
+
+  /*
+   * BAKILAN NOKTA HEP EKRANIN ORTASI.
+   *
+   * Döndürme ve yakınlaştırma bakılan noktanın çevresinde oluyor. O nokta
+   * ekranın eski yerinde kalınca, yakınlaştıran kullanıcı ekrandan
+   * uzaklaşıyordu ("büyütsem de görünmüyor"). Ekran her yer değiştirdiğinde
+   * bakılan nokta onunla gidiyor; sürüklerken değil (görüntü elle birlikte
+   * kayardı), bırakınca.
+   */
+  const sonMerkezRef = useRef(merkez)
+  sonMerkezRef.current = merkez
+  const hedefiEkranaAl = useCallback(() => {
+    const k = kontrolRef.current
+    const m = sonMerkezRef.current
+    if (!k || !m) return
+    k.target.set(m[0], m[1], m[2])
+    k.update()
+  }, [])
+  useEffect(() => {
+    if (ekranTutulduRef.current) return
+    hedefiEkranaAl()
+  }, [merkez, hedefiEkranaAl, ekranTutulduRef])
 
   /*
    * ELLE SÜRÜKLEME — EKRAN DUVARIN DÜZLEMİNDE KAYIYOR.
@@ -619,6 +654,7 @@ function Sahne({
       window.removeEventListener('pointerup', birak)
       if (kontrolRef.current) kontrolRef.current.enabled = true
       gl.domElement.style.cursor = ''
+      hedefiEkranaAl()
       /* Bırakmanın ardından gelen tıklama duvara "buraya koy" sayılmasın. */
       suruklendiRef.current = true
       setTimeout(() => {
@@ -682,6 +718,8 @@ function Sahne({
       {kip === 'don' ? (
         <OrbitControls
           ref={kontrolRef}
+          /* Döndürüp yakınlaştırırken mesafe yazısı da güncel kalsın. */
+          onChange={() => onMesafe(yatayUzaklik(camera.position, hedef))}
           /* Sönümleme kapalı: kurulan bakış birebir kalsın (açıkken kamera
              birkaç santim kayıyordu). */
           enableDamping={false}
