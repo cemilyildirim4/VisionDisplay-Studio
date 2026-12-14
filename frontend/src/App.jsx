@@ -11082,8 +11082,18 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     let duzgun = duzlem
     let merkez = null
     if (olcu?.enCm > 0 && olcu?.boyCm > 0 && enM > 0 && boyM > 0) {
-      const u = Math.max(0.02, (enM * 100) / olcu.enCm)
-      const v = Math.max(0.02, (boyM * 100) / olcu.boyCm)
+      let u = Math.max(0.02, (enM * 100) / olcu.enCm)
+      let v = Math.max(0.02, (boyM * 100) / olcu.boyCm)
+      /*
+       * İŞARETLENEN ALANDAN BÜYÜK GELMİYOR (Rabia'nın isteği).
+       * Referans ölçeğine göre ekran alandan büyükse alanın dışına
+       * taşıyordu. Oran korunarak küçültülüyor; ekran alanın içine sığıyor.
+       */
+      const tasma = Math.max(u, v)
+      if (tasma > 1) {
+        u /= tasma
+        v /= tasma
+      }
       const uyeler = Array.isArray(grup?.uyeler) ? grup.uyeler : []
       const birlesik = ['l', 'u', 'acili', 'kutu'].includes(grup?.tip)
       const j = uyeler.indexOf(ekran.id)
