@@ -11497,6 +11497,36 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * tasarımın tamamı ona giriyor (bkz. tasarimiAlanaSigdir).
    * ───────────────────────────────────────────────────────────────────────
    */
+  /*
+   * ALANA SIĞDIR — GERİ AL.
+   * Sığdırma sütun/satırı ve ekranların fotoğraftaki yerini değiştiriyor;
+   * beğenilmezse eski hâle dönmenin yolu yoktu. Basmadan hemen önceki
+   * durum saklanıyor, "Geri al" onu aynen geri koyuyor (Rabia'nın isteği).
+   */
+  const [sigdirOncesi, setSigdirOncesi] = useState(null)
+  const sigdirOncesiniSakla = () =>
+    setSigdirOncesi({
+      cols, rows, orientation, width, height, sabitEkranlar, yerlesmisIdler, yerSigdirilanIdler,
+      yerKose: { ...yerKoseRef.current },
+      yerDuzlem: { ...yerDuzlemRef.current },
+    })
+  const sigdirmayiGeriAl = () => {
+    const k = sigdirOncesi
+    if (!k) return
+    setCols(k.cols)
+    setRows(k.rows)
+    setOrientation(k.orientation)
+    setWidth(k.width)
+    setHeight(k.height)
+    setSabitEkranlar(k.sabitEkranlar)
+    setYerlesmisIdler(k.yerlesmisIdler)
+    setYerSigdirilanIdler(k.yerSigdirilanIdler)
+    yerKoseRef.current = k.yerKose
+    yerDuzlemRef.current = k.yerDuzlem
+    for (const [id, q] of Object.entries(k.yerKose)) if (q) dortgeniYaz(id, q)
+    setSigdirOncesi(null)
+  }
+
   const tumEkranlariAlanlarinaSigdir = () => {
     const hedefler = ekranParcalari.filter((x) => yerlesmisIdler.includes(x.id))
     if (!hedefler.length) return false
@@ -16140,12 +16170,15 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                     <button
                       type="button"
                       onClick={() => {
+                        /* Geri al için basmadan önceki hâl saklanıyor. */
+                        if (yerlesmisIdler.length > 0 || alanIsaretli) sigdirOncesiniSakla()
                         /* Yerleşmiş ekran varsa her biri kendi alanına sığıyor. */
                         if (tumEkranlariAlanlarinaSigdir()) return
                         if (alanIsaretli) {
                           tasarimiAlanaSigdir()
                           return
                         }
+                        setSigdirOncesi(null)
                         setAlanNokta([])
                         setRefKipi(false)
                         setAlanKipi(true)
@@ -16166,6 +16199,15 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                         ? t('ekran.alanaSigdir')
                         : t('sih.sec.alan')}
                     </button>
+                    {sigdirOncesi && (
+                      <button
+                        type="button"
+                        onClick={sigdirmayiGeriAl}
+                        className="mt-1.5 w-full rounded-lg border border-neutral-300 px-4 py-1.5 text-[13.5px] font-medium text-neutral-700 transition-colors hover:border-brand hover:text-brand dark:border-[#39414f] dark:text-neutral-300"
+                      >
+                        ↶ {t('ekran.sigdirGeriAl')}
+                      </button>
+                    )}
                     {!alanIsaretli && (
                       <p className="m-0 mt-1 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
                         {t('ekran.alanaSigdirNot')}

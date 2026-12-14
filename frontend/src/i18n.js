@@ -246,6 +246,7 @@ const dict = {
   'ekran.duvarDolu': { tr: 'Duvar dolu — duvar ölçüsünü büyütün', en: 'The wall is full — increase the wall size', ar: 'الجدار ممتلئ — زد مقاس الجدار' },
   'duvar.buyut': { tr: 'Duvarı büyüt', en: 'Enlarge the wall', ar: 'كبّر الجدار' },
   'donus.sifirla': { tr: 'Yönü sıfırla', en: 'Reset orientation', ar: 'إعادة ضبط الاتجاه' },
+  'ekran.sigdirGeriAl': { tr: 'Sığdırmayı geri al', en: 'Undo fit', ar: 'تراجع عن الملاءمة' },
   'ekran.alanaSigdir': { tr: 'Alana sığdır', en: 'Fit to area', ar: 'ملاءمة المنطقة' },
   'ekran.alanaSigdirNot': {
     tr: 'Önce fotoğrafta ekranın duracağı alanı işaretleyin.',
