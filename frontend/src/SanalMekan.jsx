@@ -55,6 +55,14 @@ const TAVAN_RENGI = '#eef0f4'
 const DUVAR_KALINLIK = 0.15
 const FOV = 50
 const RENK = { x: '#e5484d', y: '#30a46c', z: '#3b82f6' }
+/* Boşluk ölçüleri tek renk: X/Y harfleri yok, kullanıcı yalnızca "kaç cm boşluk" görüyor. */
+const BOSLUK_RENGI = '#f5a524'
+/*
+ * EKSEN İŞARETİ KAPALI.
+ * Kullanıcı XYZ okları ve noktaları görmek istemiyor; konum artık duvar
+ * kenarlarına olan boşlukla anlatılıyor. Kod duruyor, bayrakla kapalı.
+ */
+const EKSEN_GOSTER = false
 
 /*
  * ORTAM KAPALI — YALNIZCA DUVAR VE TASARIM.
@@ -428,13 +436,25 @@ function EksenIsareti({ duvarEn, duvarBoy }) {
   )
 }
 
-function OlcuCizgileri({ konum, kap, duvarEn }) {
+/*
+ * DÖRT KENAR BOŞLUĞU.
+ * Ekranın sol/sağ/alt/üst kenarından duvarın kenarına kesikli çizgi ve
+ * ölçü. Sahada metreyle ölçülen şey bu; X/Y harfi kullanılmıyor.
+ */
+function OlcuCizgileri({ konum, kap, duvarEn, duvarBoy, t }) {
   if (!kap) return null
   const sol = -duvarEn / 2
+  const sag = duvarEn / 2
   const ekranSol = konum.x + sol
-  const yerY = 0.02
+  const ekranSag = ekranSol + kap.w
   const z = 0.012
-  const yatayY = konum.y + kap.h / 2
+  const ortaY = konum.y + kap.h / 2
+  const ortaX = ekranSol + kap.w / 2
+  const bSol = konum.x
+  const bSag = duvarEn - konum.x - kap.w
+  const bAlt = konum.y
+  const bUst = duvarBoy - konum.y - kap.h
+  const cizgi = (a, b) => <Line points={[a, b]} color={BOSLUK_RENGI} lineWidth={2} dashed dashSize={0.08} gapSize={0.05} />
   const etiket = (renk, metin) => (
     <div
       style={{
@@ -445,31 +465,22 @@ function OlcuCizgileri({ konum, kap, duvarEn }) {
       {metin}
     </div>
   )
+  const parcalar = [
+    { ad: 'sol', v: bSol, a: [sol, ortaY, z], b: [ekranSol, ortaY, z], e: [(sol + ekranSol) / 2, ortaY + 0.12, z] },
+    { ad: 'sag', v: bSag, a: [ekranSag, ortaY, z], b: [sag, ortaY, z], e: [(ekranSag + sag) / 2, ortaY + 0.12, z] },
+    { ad: 'alt', v: bAlt, a: [ortaX, 0.02, z], b: [ortaX, konum.y, z], e: [ortaX, konum.y / 2, z] },
+    { ad: 'ust', v: bUst, a: [ortaX, konum.y + kap.h, z], b: [ortaX, duvarBoy, z], e: [ortaX, (konum.y + kap.h + duvarBoy) / 2, z] },
+  ]
   return (
     <group>
-      {konum.x > 0.01 && (
-        <>
-          <Line points={[[sol, yatayY, z], [ekranSol, yatayY, z]]} color={RENK.x} lineWidth={2} dashed dashSize={0.08} gapSize={0.05} />
-          <Html position={[(sol + ekranSol) / 2, yatayY + 0.12, z]} center zIndexRange={[10, 0]}>
-            {etiket(RENK.x, `X ${yaz(konum.x)} m`)}
+      {parcalar.filter((p) => p.v > 0.01).map((p) => (
+        <group key={p.ad}>
+          {cizgi(p.a, p.b)}
+          <Html position={p.e} center zIndexRange={[10, 0]}>
+            {etiket(BOSLUK_RENGI, `${t(`sanal.bos_${p.ad}`)} ${yaz(p.v)} m`)}
           </Html>
-        </>
-      )}
-      {konum.y > 0.01 && (
-        <>
-          <Line
-            points={[[ekranSol + kap.w / 2, yerY, z], [ekranSol + kap.w / 2, konum.y, z]]}
-            color={RENK.y}
-            lineWidth={2}
-            dashed
-            dashSize={0.08}
-            gapSize={0.05}
-          />
-          <Html position={[ekranSol + kap.w / 2 + 0.05, konum.y / 2, z]} zIndexRange={[10, 0]}>
-            {etiket(RENK.y, `Y ${yaz(konum.y)} m`)}
-          </Html>
-        </>
-      )}
+        </group>
+      ))}
     </group>
   )
 }
@@ -551,7 +562,7 @@ function tumDuvarUzakligi(en, boy, oran) {
 function Sahne({
   duvarEn, duvarBoy, urun, konum, kap, kip, bakis, izlemeM, insanGoster, olcuGoster, tuslarRef, bakisRef, konumRef,
   onTikla, onOlcu, onMesafe, onKonum, suruklendiRef, ekranTutulduRef, kadrajSayac, koseTipi, koseTaraf,
-  sol, sag, tavan,
+  sol, sag, tavan, t,
 }) {
   const { camera, size, gl } = useThree()
   const merkez = useMemo(() => merkezi(konum, kap, duvarEn), [konum, kap, duvarEn])
@@ -758,8 +769,8 @@ function Sahne({
         koseTipi={koseTipi}
         koseTaraf={koseTaraf}
       />
-      {olcuGoster && kip === 'don' && <OlcuCizgileri konum={konum} kap={kap} duvarEn={duvarEn} />}
-      <EksenIsareti duvarEn={duvarEn} duvarBoy={duvarBoy} />
+      {olcuGoster && kip === 'don' && <OlcuCizgileri konum={konum} kap={kap} duvarEn={duvarEn} duvarBoy={duvarBoy} t={t} />}
+      {EKSEN_GOSTER && <EksenIsareti duvarEn={duvarEn} duvarBoy={duvarBoy} />}
 
       {insanGoster && kip === 'don' && (
         <Insan
@@ -830,22 +841,16 @@ function KonumSemasi({ duvarEn, duvarBoy, kap, konum }) {
       <rect x={ox} y={oy} width={dw} height={dh} fill="#4b4f56" stroke="#7b818a" />
       <line x1={ox - 6} y1={oy + dh} x2={ox + dw + 6} y2={oy + dh} stroke="#9aa3af" strokeWidth="2" />
       {kap && <rect x={ex} y={ey} width={Math.max(2, w)} height={Math.max(2, h)} fill="#0b0f14" stroke="#e2e8f0" strokeWidth="0.75" />}
-      {kap && konum.x > 0.01 && (
-        <>
-          <line x1={ox} y1={ey + h / 2} x2={ex} y2={ey + h / 2} stroke={RENK.x} strokeWidth="1.5" strokeDasharray="3 2" />
-          <text x={(ox + ex) / 2} y={ey + h / 2 - 4} textAnchor="middle" fontSize="10" fontWeight="700" fill={RENK.x}>X</text>
-        </>
+      {/* Dört kenar boşluğu — panel kutularıyla aynı renk. */}
+      {kap && (
+        <g stroke={BOSLUK_RENGI} strokeWidth="1.5" strokeDasharray="3 2">
+          {ex - ox > 1 && <line x1={ox} y1={ey + h / 2} x2={ex} y2={ey + h / 2} />}
+          {ox + dw - ex - w > 1 && <line x1={ex + w} y1={ey + h / 2} x2={ox + dw} y2={ey + h / 2} />}
+          {oy + dh - ey - h > 1 && <line x1={ex + w / 2} y1={ey + h} x2={ex + w / 2} y2={oy + dh} />}
+          {ey - oy > 1 && <line x1={ex + w / 2} y1={oy} x2={ex + w / 2} y2={ey} />}
+        </g>
       )}
-      {kap && konum.y > 0.01 && (
-        <>
-          <line x1={ex + w / 2} y1={oy + dh} x2={ex + w / 2} y2={ey + h} stroke={RENK.y} strokeWidth="1.5" strokeDasharray="3 2" />
-          <text x={ex + w / 2 + 4} y={(oy + dh + ey + h) / 2 + 3} fontSize="10" fontWeight="700" fill={RENK.y}>Y</text>
-        </>
-      )}
-      <text x={ox} y={oy + dh + 16} fontSize="9.5" fill="#8b949e">{yaz(duvarEn)} m</text>
-      <text x={ox + dw} y={oy + dh + 16} textAnchor="end" fontSize="9.5" fill={RENK.z} fontWeight="700">
-        Z {yaz(konum.z)} m
-      </text>
+      <text x={ox} y={oy + dh + 16} fontSize="9.5" fill="#8b949e">{yaz(duvarEn)} × {yaz(duvarBoy)} m</text>
     </svg>
   )
 }
@@ -864,8 +869,9 @@ export default function SanalMekan({
    * Varsayılan: yalnızca arka duvar. Yan duvar derinliği metre olarak
    * yazılıyor; yazı kutusu ayrı tutuluyor ki "2," yazarken duvar zıplamasın.
    */
-  const [sol, setSol] = useState({ acik: ODA_ACIK, derin: 2 })
-  const [sag, setSag] = useState({ acik: ODA_ACIK, derin: 2 })
+  /* Uzayda duran bir oda: yan duvarlar varsayılan KAPALI, istenirse açılıyor. */
+  const [sol, setSol] = useState({ acik: false, derin: 2 })
+  const [sag, setSag] = useState({ acik: false, derin: 2 })
   const [tavan, setTavan] = useState(false)
   const [derinYazi, setDerinYazi] = useState({ sol: '2', sag: '2' })
   /* Hangi yan duvarı program açtı: yalnızca onları kendisi kapatabilir. */
@@ -885,7 +891,8 @@ export default function SanalMekan({
   const [bakisKipi, setBakisKipi] = useState('mesafe')
   const [enYazi, setEnYazi] = useState(yaz(en))
   const [boyYazi, setBoyYazi] = useState(yaz(boy))
-  const [kYazi, setKYazi] = useState({ x: '', y: '', z: '' })
+  /* Kutular: dört kenar boşluğu + duvardan uzaklık (z). */
+  const [kYazi, setKYazi] = useState({ sol: '', sag: '', alt: '', ust: '', z: '' })
 
   const tuslarRef = useRef({ ileri: false, geri: false, sol: false, sag: false })
   const bakisRef = useRef({ yaw: 0, pitch: 0 })
@@ -899,7 +906,15 @@ export default function SanalMekan({
 
   useEffect(() => { setEnYazi(yaz(en)) }, [en])
   useEffect(() => { setBoyYazi(yaz(boy)) }, [boy])
-  useEffect(() => { setKYazi({ x: yaz(konum.x), y: yaz(konum.y), z: yaz(konum.z) }) }, [konum])
+  /* Boşluklar konumdan hesaplanıyor; sağ ve üst için ekranın ölçüsü de gerek. */
+  const bosluklar = (k) => ({
+    sol: yaz(k.x),
+    sag: kap ? yaz(Math.max(0, en - k.x - kap.w)) : '',
+    alt: yaz(k.y),
+    ust: kap ? yaz(Math.max(0, boy - k.y - kap.h)) : '',
+    z: yaz(k.z),
+  })
+  useEffect(() => { setKYazi(bosluklar(konum)) }, [konum, kap, en, boy]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /*
    * DUVAR YA DA EKRAN DEĞİŞİNCE EKRANIN YERİ.
@@ -962,21 +977,29 @@ export default function SanalMekan({
     setBoyYazi(yaz(yeniBoy))
     if (yeniEn !== en || yeniBoy !== boy) onDuvar?.(yeniEn, yeniBoy)
   }
-  const konumUygula = () => {
-    const sayi = (s, onceki) => {
-      const v = oku(s)
-      return Number.isFinite(v) ? v : onceki
-    }
-    const yeni = sigdir(
-      { x: sayi(kYazi.x, konum.x), y: sayi(kYazi.y, konum.y), z: sayi(kYazi.z, konum.z) },
-      kap, en, boy,
-    )
+  /*
+   * HANGİ KUTU DEĞİŞTİYSE O KENAR.
+   * Sol yazılırsa ekran sağa/sola o kadar kayıyor, sağ yazılırsa sağ kenardan
+   * ölçülüyor; alt/üst da öyle. Ekranın ölçüsü sabit olduğu için karşı
+   * kenarın boşluğu kendiliğinden güncelleniyor.
+   */
+  const konumUygula = (ad) => {
+    if (!kap) return
+    const v = oku(kYazi[ad])
+    if (!Number.isFinite(v)) { setKYazi(bosluklar(konum)); return }
+    const k = { ...konum }
+    if (ad === 'sol') k.x = v
+    else if (ad === 'sag') k.x = en - kap.w - v
+    else if (ad === 'alt') k.y = v
+    else if (ad === 'ust') k.y = boy - kap.h - v
+    else if (ad === 'z') k.z = v
+    const yeni = sigdir(k, kap, en, boy)
     elleRef.current = true
     setKonum(yeni)
     /* Yazılan yere bakılsın: izleme mesafesinden bakışta kamera ekranın karşısına geçiyor. */
     setKadrajSayac((n) => n + 1)
     /* Sınıra çekildiyse kutuda da sınır değeri görünsün. */
-    setKYazi({ x: yaz(yeni.x), y: yaz(yeni.y), z: yaz(yeni.z) })
+    setKYazi(bosluklar(yeni))
   }
 
   const asagi = (e) => {
@@ -1094,6 +1117,7 @@ export default function SanalMekan({
             style={{ cursor: kip === 'yuru' ? 'grab' : 'default' }}
           >
             <Sahne
+              t={t}
               duvarEn={en}
               duvarBoy={boy}
               urun={urun}
@@ -1278,25 +1302,21 @@ export default function SanalMekan({
           <div className="mb-2 rounded-lg border border-white/10 p-3">
             <KonumSemasi duvarEn={en} duvarBoy={boy} kap={kap} konum={konum} />
             {[
-              { ad: 'x', etiket: t('sanal.konumX') },
-              { ad: 'y', etiket: t('sanal.konumY') },
+              { ad: 'sol', etiket: t('sanal.bosluk_sol') },
+              { ad: 'sag', etiket: t('sanal.bosluk_sag') },
+              { ad: 'alt', etiket: t('sanal.bosluk_alt') },
+              { ad: 'ust', etiket: t('sanal.bosluk_ust') },
               { ad: 'z', etiket: t('sanal.konumZ') },
             ].map((k) => (
-              <label key={k.ad} className="mb-2 flex items-center gap-2 last:mb-0">
-                <span
-                  className="grid h-5 w-5 shrink-0 place-items-center rounded text-[11px] font-bold text-white"
-                  style={{ background: RENK[k.ad] }}
-                >
-                  {k.ad.toUpperCase()}
-                </span>
+              <label key={k.ad} className={`mb-2 flex items-center gap-2 last:mb-0 ${k.ad === 'z' ? 'border-t border-white/10 pt-2' : ''}`}>
                 <span className="flex-1 text-[12.5px] leading-tight text-neutral-300">{k.etiket}</span>
                 <input
                   value={kYazi[k.ad]}
                   onChange={(e) => setKYazi((o) => ({ ...o, [k.ad]: e.target.value }))}
-                  onBlur={konumUygula}
+                  onBlur={() => konumUygula(k.ad)}
                   onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
                   inputMode="decimal"
-                  disabled={!kap || (k.ad === 'x' && !!kap?.kose)}
+                  disabled={!kap || ((k.ad === 'sol' || k.ad === 'sag') && !!kap?.kose)}
                   className={`${kutuSinifi} disabled:opacity-50`}
                 />
                 <span className="text-[12px] text-neutral-500">m</span>
