@@ -178,7 +178,7 @@ function Duvar({ en, boy, zeminDerin, sol, sag, tavan, onTikla, suruklendiRef })
     { ad: 'sag', x: en / 2, r: -Math.PI / 2, ayar: sag },
   ]
     /* Oda açıkken iki yan duvar da hep var, odanın derinliği boyunca. */
-    .map((d) => (ODA_ACIK ? { ...d, ayar: { acik: true, derin: zeminDerin } } : d))
+    .map((d) => (ODA_ACIK ? { ...d, ayar: { acik: !!d.ayar?.acik, derin: zeminDerin } } : d))
     .filter((d) => (ODA_ACIK || ORTAM_ACIK) && d.ayar?.acik && d.ayar.derin > 0)
   /* Tavan açık yan duvarların en derini kadar; yan duvar yoksa 3 m. */
   const tavanDerin = ODA_ACIK ? zeminDerin : Math.max(3, sol?.acik ? sol.derin : 0, sag?.acik ? sag.derin : 0)
@@ -372,6 +372,62 @@ function Ekran({ urun, konum, onOlcu, onTut, imlecRef, koseTipi, koseTaraf }) {
  * Kutuya yazılan X'in ve Y'nin duvarda neye karşılık geldiği çizgiyle
  * gösteriliyor: kırmızı duvarın sol kenarından, yeşil yerden.
  */
+/*
+ * SABİT EKSEN — ODANIN (0,0,0) NOKTASI.
+ *
+ * Panelde yazan X, Y, Z bu köşeye göre ölçülüyor: X duvarın sol kenarından
+ * sağa, Y yerden yukarı, Z duvardan öne. Oklar odanın sol alt köşesinde
+ * hep aynı yerde duruyor; ekran taşınsa da kamera dönse de kaymıyor, yani
+ * sayının neye göre olduğu her an görülüyor. Renkler panel kutularıyla aynı.
+ */
+function EksenIsareti({ duvarEn, duvarBoy }) {
+  const uz = Math.min(1.2, Math.max(0.45, Math.min(duvarEn, duvarBoy) * 0.3))
+  const o = [-duvarEn / 2 + 0.02, 0.02, 0.02]
+  const oklar = [
+    { ad: 'X', renk: RENK.x, uc: [o[0] + uz, o[1], o[2]], don: [0, 0, -Math.PI / 2] },
+    { ad: 'Y', renk: RENK.y, uc: [o[0], o[1] + uz, o[2]], don: [0, 0, 0] },
+    { ad: 'Z', renk: RENK.z, uc: [o[0], o[1], o[2] + uz], don: [Math.PI / 2, 0, 0] },
+  ]
+  const etiket = (renk, metin, kucuk) => (
+    <div
+      style={{
+        background: renk, color: '#fff', font: `700 ${kucuk ? 11 : 12}px system-ui`, padding: '1px 7px',
+        borderRadius: 999, whiteSpace: 'nowrap', pointerEvents: 'none',
+      }}
+    >
+      {metin}
+    </div>
+  )
+  return (
+    <group>
+      {oklar.map((k) => (
+        <group key={k.ad}>
+          <Line points={[o, k.uc]} color={k.renk} lineWidth={3} />
+          {/* Ok ucu: koni, okun yönünde. */}
+          <mesh position={k.uc} rotation={k.don}>
+            <coneGeometry args={[uz * 0.06, uz * 0.16, 16]} />
+            <meshBasicMaterial color={k.renk} />
+          </mesh>
+          <Html
+            position={[k.uc[0] + (k.ad === 'X' ? uz * 0.12 : 0), k.uc[1] + (k.ad === 'Y' ? uz * 0.14 : 0.04), k.uc[2] + (k.ad === 'Z' ? uz * 0.12 : 0)]}
+            center
+            zIndexRange={[10, 0]}
+          >
+            {etiket(k.renk, k.ad)}
+          </Html>
+        </group>
+      ))}
+      <mesh position={o}>
+        <sphereGeometry args={[uz * 0.05, 16, 12]} />
+        <meshBasicMaterial color="#ffffff" />
+      </mesh>
+      <Html position={[o[0] + 0.05, o[1] - 0.12, o[2] + 0.05]} center zIndexRange={[10, 0]}>
+        {etiket('#171c24', '0, 0, 0', true)}
+      </Html>
+    </group>
+  )
+}
+
 function OlcuCizgileri({ konum, kap, duvarEn }) {
   if (!kap) return null
   const sol = -duvarEn / 2
@@ -703,6 +759,7 @@ function Sahne({
         koseTaraf={koseTaraf}
       />
       {olcuGoster && kip === 'don' && <OlcuCizgileri konum={konum} kap={kap} duvarEn={duvarEn} />}
+      <EksenIsareti duvarEn={duvarEn} duvarBoy={duvarBoy} />
 
       {insanGoster && kip === 'don' && (
         <Insan
@@ -807,8 +864,8 @@ export default function SanalMekan({
    * Varsayılan: yalnızca arka duvar. Yan duvar derinliği metre olarak
    * yazılıyor; yazı kutusu ayrı tutuluyor ki "2," yazarken duvar zıplamasın.
    */
-  const [sol, setSol] = useState({ acik: false, derin: 2 })
-  const [sag, setSag] = useState({ acik: false, derin: 2 })
+  const [sol, setSol] = useState({ acik: ODA_ACIK, derin: 2 })
+  const [sag, setSag] = useState({ acik: ODA_ACIK, derin: 2 })
   const [tavan, setTavan] = useState(false)
   const [derinYazi, setDerinYazi] = useState({ sol: '2', sag: '2' })
   /* Hangi yan duvarı program açtı: yalnızca onları kendisi kapatabilir. */
@@ -1160,6 +1217,25 @@ export default function SanalMekan({
           </div>
           <p className="m-0 mb-3 text-[11.5px] text-neutral-500">{t('sanal.duvarNot')}</p>
 
+          {/*
+            YAN DUVARLAR KALDIRILABİLİR.
+            Oda iki yan duvarla açılıyor; kullanıcı istemediği tarafı
+            kapatabiliyor. Derinlik odanınki (izleme mesafesine göre), tavan
+            ve zemin hep var — ayarları yalnızca ORTAM_ACIK'ta görünüyor.
+          */}
+          {ODA_ACIK && !ORTAM_ACIK && (
+            <div className="mb-4 rounded-lg border border-white/10 p-3">
+              {[
+                { ad: 'sol', etiket: t('sanal.solYan'), d: sol },
+                { ad: 'sag', etiket: t('sanal.sagYan'), d: sag },
+              ].map((y) => (
+                <div key={y.ad} className="mb-2 flex items-center gap-2 last:mb-0">
+                  <span className="flex-1 text-[13px] text-neutral-300">{y.etiket}</span>
+                  <AcKapa acik={y.d.acik} onClick={() => yanDegistir(y.ad)} t={t} />
+                </div>
+              ))}
+            </div>
+          )}
           {/* Yan duvarlar ve tavan — ortam kapalıyken gösterilmiyor. */}
           {ORTAM_ACIK && (<>
           <div className="mb-1 rounded-lg border border-white/10 p-3">
