@@ -575,12 +575,31 @@ function yerlesimSecenekleri(m, genislikM, yukseklikM) {
   const gW = m.widthMm || 500
   const gH = m.heightMm || 500
   const hesapla = (kabinWmm, kabinHmm) => {
-    const c = Math.max(1, Math.floor(genislikM / (kabinWmm / 1000) + EPSILON))
-    const r = Math.max(1, Math.floor(yukseklikM / (kabinHmm / 1000) + EPSILON))
+    const hamC = Math.floor(genislikM / (kabinWmm / 1000) + EPSILON)
+    const hamR = Math.floor(yukseklikM / (kabinHmm / 1000) + EPSILON)
+    const c = Math.max(1, hamC)
+    const r = Math.max(1, hamR)
     // Kabin başına piksel; dönmekle değişmez, yalnızca yer değiştirir.
-    return { cols: c, rows: r, piksel: c * r * (m.pixelWidth || 0) * (m.pixelHeight || 0) }
+    /* sigar: tek kabin bile alana girmiyorsa (0'dan 1'e çekildiyse) taşıyor. */
+    return { cols: c, rows: r, piksel: c * r * (m.pixelWidth || 0) * (m.pixelHeight || 0), sigar: hamC >= 1 && hamR >= 1 }
   }
   return { yatay: hesapla(gW, gH), dikey: hesapla(gH, gW) }
+}
+
+/*
+ * HANGİ DİZİLİM — ÖNCE ALANA SIĞMAK, SONRA EN ÇOK LED.
+ *
+ * Yalnızca LED sayısına bakılıyordu. Dar bir alanda (ör. 20 cm genişlik,
+ * 320 × 160 mm kabin) yatay dizilimde tek kabin bile sığmıyor, sayı 1'e
+ * çekiliyor ve taşan bu dizilim daha çok LED aldığı için seçiliyordu.
+ * Rabia'nın kuralı: öncelik istenen alana sığmak, sonra en çok LED.
+ * Eşitlikte yatay (varsayılan yön) kalıyor; 'esit' yalnızca kutuda yazmak için.
+ */
+function enIyiYerlesim(secenek) {
+  const { yatay, dikey } = secenek
+  if (yatay.sigar !== dikey.sigar) return yatay.sigar ? 'yatay' : 'dikey'
+  if (dikey.piksel === yatay.piksel) return 'esit'
+  return dikey.piksel > yatay.piksel ? 'dikey' : 'yatay'
 }
 
 // Tema Root.jsx'te kuruluyor (yönetim ekranı da aynı temayı kullansın diye)
@@ -2923,7 +2942,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      * bu yüzden iki dizilim sık sık BİREBİR aynı çıkıyor. Eşitlik bir
      * üstünlük değil: yatay varsayılan kalıyor.
      */
-    const dikeySec = dikey.piksel > yatay.piksel
+    const dikeySec = enIyiYerlesim({ yatay, dikey }) === 'dikey'
     const kazanan = dikeySec ? dikey : yatay
     setOrientation(dikeySec ? 'portrait' : 'landscape')
     setCols(kazanan.cols)
@@ -2996,7 +3015,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      * dikeye dönebiliyordu. Eşitlik bir üstünlük değil: yatay varsayılan
      * kalıyor, dikeye geçmek isteyen YAPILANDIRMA kartından seçiyor.
      */
-    const dikeySec = dikey.piksel > yatay.piksel
+    const dikeySec = enIyiYerlesim({ yatay, dikey }) === 'dikey'
       const kazanan = dikeySec ? dikey : yatay
       setOrientation(dikeySec ? 'portrait' : 'landscape')
       setCols(kazanan.cols)
@@ -3459,7 +3478,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
        * Eşitlikte düğme yatayı uyguluyor (bkz. fitToWall) ama kutuda
        * "en çok LED" yazmak yanlış olur; eşitlik ayrıca gösteriliyor.
        */
-      kazanan: s.dikey.piksel === s.yatay.piksel ? 'esit' : s.dikey.piksel > s.yatay.piksel ? 'dikey' : 'yatay',
+      kazanan: enIyiYerlesim(s),
     }
   })()
   const dizilimUygula = (yon) => {
@@ -6366,7 +6385,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     const secenek = yerlesimSecenekleri(m, duvarW / adet, duvarH)
     if (!secenek) return
     const { yatay, dikey } = secenek
-    const dikeySec = dikey.piksel > yatay.piksel
+    const dikeySec = enIyiYerlesim({ yatay, dikey }) === 'dikey'
     const kazanan = dikeySec ? dikey : yatay
     setOrientation(dikeySec ? 'portrait' : 'landscape')
     setCols(kazanan.cols)
@@ -8379,7 +8398,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     const secenek = yerlesimSecenekleri(m, kalanWm > 0.01 ? kalanWm : duvarOlcu.wm, duvarOlcu.hm)
     if (!secenek) return
     const { yatay, dikey } = secenek
-    const dikeySec = dikey.piksel > yatay.piksel
+    const dikeySec = enIyiYerlesim({ yatay, dikey }) === 'dikey'
     const kazanan = dikeySec ? dikey : yatay
     /* Kazanan yönün kabin ölçüsü: dikeyde kabin yan yatıyor. */
     const cwM2 = ((dikeySec ? m.heightMm : m.widthMm) || 500) / 1000
@@ -14688,9 +14707,15 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                                     >
                                       <div className="flex items-center justify-between gap-1 font-semibold text-neutral-800 dark:text-neutral-100">
                                         <span>{t(yon === 'yatay' ? 'conf.layoutHorizontal' : 'conf.layoutVertical')}</span>
+                                        {/* Kazanma sebebi: öteki taşıyorsa "Sığan", ikisi de sığıyorsa "En çok LED". */}
                                         {kazanan && (
                                           <span className="rounded bg-emerald-600 px-1 text-[10.5px] font-semibold text-white">
-                                            {t('dizilim.enCok')}
+                                            {t(dizilimKarsilastirma[yon === 'yatay' ? 'dikey' : 'yatay'].sigar ? 'dizilim.enCok' : 'dizilim.sigan')}
+                                          </span>
+                                        )}
+                                        {!d.sigar && (
+                                          <span className="rounded bg-red-600 px-1 text-[10.5px] font-semibold text-white">
+                                            {t('dizilim.tasiyor')}
                                           </span>
                                         )}
                                         {dizilimKarsilastirma.kazanan === 'esit' && (

@@ -516,6 +516,8 @@ const dict = {
   'dizilim.baslik': { tr: 'Yatay / Dikey', en: 'Landscape / Portrait', ar: 'أفقي / عمودي' },
   'dizilim.duvar': { tr: 'Duvar', en: 'Wall', ar: 'الجدار' },
   'dizilim.enCok': { tr: 'En çok LED', en: 'Most LEDs', ar: 'أكثر LED' },
+  'dizilim.sigan': { tr: 'Sığan', en: 'Fits', ar: 'مناسب' },
+  'dizilim.tasiyor': { tr: 'Taşıyor', en: 'Overflows', ar: 'يتجاوز' },
   'dizilim.esit': { tr: 'Eşit', en: 'Equal', ar: 'متساوٍ' },
   'dizilim.en': { tr: 'En', en: 'W', ar: 'العرض' },
   'dizilim.boy': { tr: 'Boy', en: 'H', ar: 'الارتفاع' },
