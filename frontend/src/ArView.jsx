@@ -419,10 +419,18 @@ export default function ArView({
    * yatay sürükleme dikey eksende döndürüyor.
    */
   const egimRef = useRef(null)
+  /*
+   * YÖN VER — arka plan fotoğrafında fareyle perspektif.
+   *
+   * Sağ tıkla sürüklemek kimsenin aklına gelmiyordu. Arka plan eklenince
+   * çıkan "Yön ver" düğmesi açıkken SOL tıkla yatay sürükleme de tasarımı
+   * duvara açılı çeviriyor (aynı eğim değeri; çekilen kare de aynı çıkıyor).
+   */
+  const [yonKipi, setYonKipi] = useState(false)
 
   const parmakIndi = (e) => {
     e.currentTarget.setPointerCapture?.(e.pointerId)
-    if (e.pointerType === 'mouse' && e.button === 2) {
+    if (e.pointerType === 'mouse' && (e.button === 2 || (yonKipi && arkaFoto && e.button === 0))) {
       egimRef.current = { x: e.clientX, donus: donusRef.current }
       return
     }
@@ -1385,6 +1393,13 @@ export default function ArView({
                 <AracDugme onClick={() => fotoRef.current?.click()} etiket={t('ar.background')} deger={t('ar.photo')} aktif />
                 {/* Vazgeçme yolu: fotoğrafı kaldırıp canlı kameraya döner */}
                 <AracDugme onClick={yenidenDene} etiket={t('ar.background')} deger={t('ar.removeBg')} />
+                {/* Fareyle perspektif: açıkken sürükleme tasarımı yana çeviriyor. */}
+                <AracDugme
+                  onClick={() => setYonKipi((a) => !a)}
+                  etiket={t('ar.yonVer')}
+                  deger={yonKipi ? `${Math.round(donus)}°` : t('ar.kapali')}
+                  aktif={yonKipi}
+                />
               </>
             ) : (
               <AracDugme

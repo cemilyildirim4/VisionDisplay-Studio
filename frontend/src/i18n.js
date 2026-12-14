@@ -1757,6 +1757,8 @@ const dict = {
     en: 'Flash cannot be controlled from the browser on this device.',
     ar: 'لا يمكن التحكم بالفلاش من المتصفح على هذا الجهاز.',
   },
+  'ar.yonVer': { tr: 'Yön ver', en: 'Angle', ar: 'الاتجاه' },
+  'ar.kapali': { tr: 'Kapalı', en: 'Off', ar: 'إيقاف' },
   'ar.background': { tr: 'Arka plan', en: 'Background', ar: 'الخلفية' },
   'ar.photo': { tr: 'Fotoğraf', en: 'Photo', ar: 'صورة' },
   'ar.usePhoto': { tr: 'Fotoğraf kullan', en: 'Use a photo instead', ar: 'استخدم صورة بدلًا من ذلك' },
