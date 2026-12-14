@@ -3087,8 +3087,38 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * ═══════════════════════════════════════════════════════════════
    */
   const [aracYazisi, setAracYazisi] = useState(false)
+  const aracYaziRef = useRef(false)
+  aracYaziRef.current = aracYazisi
+  /*
+   * SALINIM KİLİDİ — üst panel titremesin.
+   *
+   * Yazı açılınca model kutusunun yanındaki yer daralıyor, kapanınca
+   * açılıyor; iki karar birbirini tetikleyip üst panel saniyede birkaç
+   * kez gidip geliyordu (Rabia: "titreşimde gibi"). Kısa sürede dörtten
+   * çok değişim olursa yazılar birkaç saniye KAPALI kilitleniyor: sığan
+   * taraf o. Sol paneldeki Sigdir'le aynı yaklaşım.
+   */
+  const antetKilitRef = useRef({ degisim: [], son: 0 })
 
   useEffect(() => {
+    const ata = (setter, simdi, yeni) => {
+      const an = typeof performance === 'undefined' ? Date.now() : performance.now()
+      const k = antetKilitRef.current
+      if (an < k.son && yeni) {
+        if (simdi) setter(false)
+        return
+      }
+      if (yeni === simdi) return
+      k.degisim = k.degisim.filter((t) => an - t < 1500)
+      k.degisim.push(an)
+      if (k.degisim.length > 4) {
+        k.son = an + 4000
+        k.degisim = []
+        setter(false)
+        return
+      }
+      setter(yeni)
+    }
     const olc = () => {
       const antet = antetRef.current
       const sol = solRef.current
@@ -3125,7 +3155,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
         const sadeEn = icerikEni()
         etiketler.forEach((e) => { e.style.display = '' })
         /* 10 piksel pay: offsetWidth tam sayıya yuvarlıyor, gerçek düzen kesirli. */
-        setAracYazisi(yaziliEn > sadeEn && yaziliEn <= serit.clientWidth - 10)
+        ata(setAracYazisi, aracYaziRef.current, yaziliEn > sadeEn && yaziliEn <= serit.clientWidth - 10)
       }
       const bicim = getComputedStyle(antet)
       const icEn =
@@ -3139,7 +3169,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       /* Model adı zaten kısalıyorsa yazıya hiç yer yok demektir. */
       const adTam = ad.scrollWidth <= ad.clientWidth + 1
       const bosluk = icEn - solEni - seritEni - antetAra
-      setDegistirYazisi(adTam && bosluk >= yaziEni + 8)
+      ata(setDegistirYazisi, yaziAcikRef.current, adTam && bosluk >= yaziEni + 8)
     }
     olc()
     /*
