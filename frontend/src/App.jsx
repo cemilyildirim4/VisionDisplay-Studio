@@ -14266,7 +14266,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             gidilecek bir yer yok — ölçtüm, taşan öğe yok — çubuk da
             kapatıldı.
           */}
-          <Sigdir sarmal="lg:overflow-x-hidden" className="panel-kucuk flex flex-col gap-2">
+          <Sigdir sarmal="lg:overflow-x-hidden" className="panel-kucuk flex flex-col gap-2" kaydir={isAdmin}>
           {/*
             MODEL SEÇİLMEDEN PANEL BOŞ KALMIYOR.
 
@@ -18076,12 +18076,23 @@ const SIGDIR_EN_AZ = 0.62
 /* Ölçek bu adımlara oturuyor: komşu iki değer arasında gidip gelme olmuyor. */
 const SIGDIR_ADIM = 0.02
 
-function Sigdir({ children, className = '', sarmal = '' }) {
+/*
+ * kaydir: küçültmek yerine KAYDIRILIYOR. Yöneticide Yatay/Dikey kutusu
+ * paneli uzatıyor ve küçültme sınırında en alttaki bölüm görünmüyordu
+ * (Rabia'nın isteği: yalnızca yöneticide kaydırılabilir olsun).
+ */
+function Sigdir({ children, className = '', sarmal = '', kaydir = false }) {
   const disRef = useRef(null)
   const icRef = useRef(null)
   const [olcek, setOlcek] = useState(1)
   const olcekRef = useRef(1)
   olcekRef.current = olcek
+  const kaydirRef = useRef(kaydir)
+  kaydirRef.current = kaydir
+  /* Kaydırmaya geçince küçültme hemen kalkıyor. */
+  useEffect(() => {
+    if (kaydir) setOlcek(1)
+  }, [kaydir])
 
   useEffect(() => {
     const dis = disRef.current
@@ -18106,7 +18117,7 @@ function Sigdir({ children, className = '', sarmal = '' }) {
      */
     const olc = () => {
       /* Dar ekranda (mobil) panel zaten alt alta akıyor: küçültme yok. */
-      if (window.innerWidth < 1024) {
+      if (window.innerWidth < 1024 || kaydirRef.current) {
         if (olcekRef.current !== 1) setOlcek(1)
         return
       }
@@ -18160,7 +18171,7 @@ function Sigdir({ children, className = '', sarmal = '' }) {
   return (
     <div
       ref={disRef}
-      className={`flex-1 min-h-0 lg:overflow-hidden ${sarmal}`}
+      className={`flex-1 min-h-0 ${kaydir ? 'lg:overflow-y-auto' : 'lg:overflow-hidden'} ${sarmal}`}
       /*
        * KAYDIRMA DENEMESİ DE KALKIYOR.
        *
