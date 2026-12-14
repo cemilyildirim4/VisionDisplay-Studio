@@ -770,6 +770,31 @@ export default function Birlesim2D({
                 seçili olanın kenarı çiziliyor. Katman ekranın üstünde
                 ama saydam, yalnızca kendi dörtgenini yakalıyor.
               */}
+              {/*
+                KÖŞE ÇİZGİSİ — çok hafif (Rabia'nın isteği).
+                Köşeli birleşimde iki ekranın buluştuğu kenara ince, soluk
+                bir çizgi: köşe okunuyor ama dikiş gibi göze batmıyor.
+                Yuvarlak birleşimde ve düz eklemde çizilmiyor.
+              */}
+              {i > 0 &&
+                dilimler[i - 1].p !== p &&
+                !dilimler[i - 1].p.e.yuvarlakSag &&
+                Math.abs(d.t - dilimler[i - 1].t) > 0.01 &&
+                !arkaYuz && (
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      left: payL - 0.5,
+                      top: 0,
+                      width: 1,
+                      height: p.h,
+                      background: 'rgba(0, 0, 0, 0.18)',
+                      zIndex: 3,
+                      pointerEvents: 'none',
+                    }}
+                  />
+                )}
               {onEkranSec && (
                 <button
                   type="button"
