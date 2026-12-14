@@ -371,6 +371,8 @@ const dict = {
   'yerlesim.l': { tr: 'L tipi', en: 'L shape', ar: 'شكل L' },
   'yerlesim.u': { tr: 'U tipi', en: 'U shape', ar: 'شكل U' },
   'yerlesim.kutu': { tr: 'Küp', en: 'Box', ar: 'مكعب' },
+  'getir.duvarIste': { tr: 'Tasarımın konacağı duvarın dört köşesine fotoğrafta tıklayın, sonra gerçek ölçüsünü yazın. Tasarım o duvarın perspektifiyle gelecek.', en: 'Click the four corners of the wall in the photo, then enter its real size. The design will follow that wall’s perspective.', ar: 'انقر زوايا الجدار الأربع في الصورة ثم أدخل مقاسه الحقيقي. سيأتي التصميم بمنظور ذلك الجدار.' },
+  'getir.baskaDuvar': { tr: 'Başka bir duvara getir', en: 'Bring onto another wall', ar: 'أحضره إلى جدار آخر' },
   'yer3d.getir': { tr: 'Tasarımı ekrana getir', en: 'Bring the design onto the photo', ar: 'أحضر التصميم إلى الصورة' },
   'yer3d.refYok': { tr: 'Önce referans ölçü girin.', en: 'Enter a reference measurement first.', ar: 'أدخل قياسًا مرجعيًا أولاً.' },
   'yer3d.bitir': { tr: 'Yerleşimi bitir', en: 'Finish placement', ar: 'إنهاء الوضع' },

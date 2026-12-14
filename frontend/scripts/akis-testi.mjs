@@ -487,42 +487,54 @@ const a = await akis('A — TASARIMI FOTOĞRAFA YERLEŞTİR', async ({ s, bas, d
   /* Referans bitince sıra akışı açılmalı: tasarımın tamamı kendiliğinden gelmiyor. */
   if (!(await icerir('Duracağı yerin dört köşesine'))) return dus('referans bitti ama sıra akışı açılmadı')
   if (!(await denetle('referans bitti, ekranlar sırayla yerleşiyor'))) return false
-  /* Tasarımın tamamı yalnızca düğmeyle geliyor. */
-  if (!(await bas('Tasarımı ekrana getir', 2200))) return dus('"Tasarımı ekrana getir" düğmesi yok')
-  if (!(await denetle('tasarım düğmeyle bütün hâlinde geldi'))) return false
-
-  const g = await yer3dTasarim(s)
-  console.log('  · tasarım                     :', JSON.stringify(g))
-  if (!g.var || !(g.en > 4)) return dus('tasarım fotoğrafa gelmedi')
-  if (!(g.saydamlik > 0.05)) return dus('tasarım geldi ama görünmüyor')
-  /* Düz çizim aynı anda görünmemeli: iki boy, iki ölçek demek. */
-  const duz = await tasarimGorunur(s)
-  if (duz.var && duz.saydamlik > 0.05) return dus('tasarım hem 3B hem düz çiziliyor')
-
+  /*
+   * TASARIM PERSPEKTİFLİ GELİYOR (GETIR_PERSPEKTIF).
+   * Düğme önce duvarın dört köşesini ve gerçek ölçüsünü istiyor; kaydedince
+   * tasarım o duvarın yamukluğuyla, dört köşeli yerleşim olarak oturuyor.
+   */
+  if (!(await bas('Tasarımı ekrana getir', 1500))) return dus('"Tasarımı ekrana getir" düğmesi yok')
+  if (!(await icerir('Tasarımın konacağı duvarın'))) return dus('düğme duvarın köşelerini istemedi')
   const t = await tuval(s)
-  const once = await yer3dDurum(s)
-  if (!once) return dus('3B yerleşim katmanı yok')
-  console.log('  · başlangıç                   :', JSON.stringify(once))
-
-  /* TAŞIMA: tasarımın üstünden sürükle. */
-  const kutuY = await s.evaluate(() => {
-    const k = [...document.querySelectorAll('div')].find(
-      (d) => d.style.perspective && d.style.position === 'absolute',
-    )
-    const r = k.firstElementChild.querySelector('div').getBoundingClientRect()
-    return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+  /* Sağa doğru daralan bir duvar: sağ kenar kısa, yani yana dönük. */
+  for (const [u, v] of [[0.15, 0.15], [0.85, 0.3], [0.85, 0.7], [0.15, 0.85]]) {
+    await s.mouse.move(t.x + t.w * u, t.y + t.h * v)
+    await s.mouse.down()
+    await s.mouse.up()
+    await s.waitForTimeout(400)
+  }
+  const yazildi = await s.evaluate(() => {
+    const kutu = [...document.querySelectorAll('div')].reverse().find((d) => (d.innerText || '').startsWith('Tasarımın konacağı duvarın'))
+    const g = kutu ? [...kutu.querySelectorAll('input[type="number"]')] : []
+    if (g.length !== 2) return false
+    const yaz = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+    ;[[g[0], '4'], [g[1], '2.8']].forEach(([k, v]) => { yaz.call(k, v); k.dispatchEvent(new Event('input', { bubbles: true })) })
+    return true
   })
-  await surukle(s, kutuY.x, kutuY.y, 150, -80)
-  const tasindi = await yer3dDurum(s)
-  console.log('  · taşıdıktan sonra            :', JSON.stringify(tasindi))
-  if (tasindi.sol === once.sol && tasindi.ust === once.ust) return dus('sürükleme tasarımı taşımadı')
-
-  /* DÖNDÜRME: boş alandan sürükle. */
-  await surukle(s, t.x + 50, t.y + 50, 180, 60)
-  const dondu = await yer3dDurum(s)
-  console.log('  · döndürdükten sonra          :', JSON.stringify(dondu))
-  if (dondu.donus === tasindi.donus) return dus('boş alandan sürüklemek döndürmedi')
-  if (dondu.sol !== tasindi.sol || dondu.ust !== tasindi.ust) return dus('döndürürken tasarım da taşındı')
+  if (!yazildi) return dus('dört köşeden sonra duvarın en/boy kutuları çıkmadı')
+  await s.waitForTimeout(500)
+  const getirildi = await s.evaluate(() => {
+    const kutu = [...document.querySelectorAll('div')].reverse().find((d) => (d.innerText || '').startsWith('Tasarımın konacağı duvarın'))
+    const d = kutu && [...kutu.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Tasarımı ekrana getir' && !b.disabled)
+    if (d) d.click()
+    return !!d
+  })
+  if (!getirildi) return dus('duvar kutusundaki getir düğmesi basılamadı')
+  await s.waitForTimeout(2500)
+  if (!(await denetle('tasarım duvara getirildi'))) return false
+  if (await icerir('Tasarımın konacağı duvarın')) return dus('duvar kutusu kapanmadı')
+  const g = await tasarimGorunur(s)
+  const persp = await s.evaluate(() => {
+    const e = document.querySelector('[data-tasarim-yuz]')
+    for (let d = e; d && d !== document.body; d = d.parentElement) {
+      const tr = getComputedStyle(d).transform
+      if (tr && tr.startsWith('matrix3d')) return tr.slice(0, 60)
+    }
+    return ''
+  })
+  console.log('  · tasarım                     :', JSON.stringify(g), persp)
+  if (!g.var || !(g.saydamlik > 0.05) || !(g.en > 4)) return dus('tasarım fotoğrafa gelmedi')
+  if (!persp) return dus('tasarım perspektifli değil (matrix3d yok)')
+  if ((await yer3dTasarim(s)).var) return dus('eski düz (3B) katman da açık')
   return true
 })
 
@@ -592,11 +604,10 @@ const dYol = await akis('D — SIFIRLA VE BAŞTAN KUR', async ({ s, bas, denetle
   await s.waitForTimeout(900)
   if (!(await bas('Devam', 1800))) return dus('ikinci kurulumda ölçekten sonra "Devam" yok')
   if (!(await icerir('Duracağı yerin dört köşesine'))) return dus('ikinci kurulumda sıra akışı açılmadı')
-  if (!(await bas('Tasarımı ekrana getir', 2200))) return dus('ikinci kurulumda "Tasarımı ekrana getir" yok')
-  if (!(await denetle('ikinci kurulumda tasarım yeniden geldi'))) return false
-  const g2 = await yer3dTasarim(s)
-  console.log('  · ikinci kurulumda            :', JSON.stringify(g2))
-  if (!g2.var || !(g2.saydamlik > 0.05)) return dus('ikinci kurulumda tasarım görünmüyor')
+  if (!(await bas('Tasarımı ekrana getir', 1500))) return dus('ikinci kurulumda "Tasarımı ekrana getir" yok')
+  /* Eski fotoğrafın duvarı taşınmamalı: yeniden duvar istenmeli. */
+  if (!(await icerir('Tasarımın konacağı duvarın'))) return dus('ikinci kurulumda duvar istenmedi (eski duvar taşındı)')
+  if (!(await denetle('ikinci kurulumda getir çalıştı'))) return false
   return true
 })
 

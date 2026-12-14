@@ -278,13 +278,6 @@ export default function Birlesim2D({
    * eklemde iki ekran tek yüzey olduğu için orada da yan yüz yok.
    * ═══════════════════════════════════════════════════════════════════
    */
-  const ayniYuzey = (k) => {
-    const a = dilimler[k]
-    const b = dilimler[k + 1]
-    if (!a || !b) return false
-    if (a.p === b.p) return true
-    return !!a.p.e.yuvarlakSag
-  }
 
   /* Ölçüm kancası dilim sırasını buradan okuyor (bkz. useLayoutEffect). */
   bilgiRef.current = dilimler.map((d) => ({
@@ -299,8 +292,56 @@ export default function Birlesim2D({
     const az = z
     x += Math.cos(d.t) * d.w
     z += Math.sin(d.t) * d.w
+    d.ax = ax
+    d.az = az
     d.mx = (ax + x) / 2
     d.mz = (az + z) / 2
+  }
+
+  /*
+   * ARKA YÜZ KÖŞEDE GÖNYELİ.
+   *
+   * Her kabinin arka yüzü kendi eni kadardı. Dışa dönük köşede (L dışa,
+   * 270°) bir ekranın arka yüzünün ucu komşusunun ÖN yüzüne değiyor ve
+   * görüntünün üstünde köşeden derinlik kadar içeride ince koyu bir çizgi
+   * çiziyordu.
+   *
+   * Gerçek kabinlerde arka kenarlar köşede gönyeyle birleşir. Burada da
+   * öyle: iki komşu arka çizginin (üstten bakış) kesişimi bulunuyor ve arka
+   * yüz o noktaya kadar kısaltılıyor. Neredeyse paralel
+   * dilimlerde (yuvarlak eklem, düz dizi) kesişim yok, en olduğu gibi.
+   */
+  if (derinlikPx >= 1) {
+    const arkaCizgi = (d) => ({
+      px: d.ax - Math.sin(d.t) * derinlikPx,
+      pz: d.az + Math.cos(d.t) * derinlikPx,
+      ux: Math.cos(d.t),
+      uz: Math.sin(d.t),
+    })
+    dilimler.forEach((d) => {
+      d.arkaBas = 0
+      d.arkaSon = d.w
+    })
+    for (let k = 0; k < dilimler.length - 1; k++) {
+      const a = dilimler[k]
+      const b = dilimler[k + 1]
+      const A = arkaCizgi(a)
+      const B = arkaCizgi(b)
+      const capraz = A.ux * B.uz - A.uz * B.ux
+      if (Math.abs(capraz) < 0.02) continue
+      /* A.p + s·A.u = B.p + r·B.u */
+      const dx = B.px - A.px
+      const dz = B.pz - A.pz
+      const sA = (dx * B.uz - dz * B.ux) / capraz
+      const rB = (dx * A.uz - dz * A.ux) / capraz
+      /*
+       * Yalnızca KISALTMA: içe dönük köşede uzatılan arka yüz, uç yan yüzün
+       * yanında ince koyu bir çizgi olarak görünüyordu (denendi). O köşede
+       * arka yüzler ön yüzlerin arkasında kaldığı için uzatmaya gerek yok.
+       */
+      if (Number.isFinite(sA)) a.arkaSon = Math.max(0, Math.min(a.w, sA))
+      if (Number.isFinite(rB)) b.arkaBas = Math.min(b.w, Math.max(0, rB))
+    }
   }
 
   /* Parçanın orta noktası, kendi dilimlerinin eniyle ağırlıklı ortalaması. */
@@ -632,9 +673,19 @@ export default function Birlesim2D({
           }deg)`
           /* Gövde yalnızca gerçek derinlik varsa; bir pikselin altı görünmez. */
           const govdeVar = derinlikPx >= 1
-          /* Yan yüz yalnızca yüzeyin bittiği kenarda (bkz. ayniYuzey). */
-          const solKenar = i === 0 || !ayniYuzey(i - 1)
-          const sagKenar = !ayniYuzey(i)
+          /*
+           * YAN YÜZ YALNIZCA TASARIMIN İKİ UCUNDA.
+           *
+           * Köşeli eklemin iki yanına da yan yüz çiziliyordu. Dışa dönük bir
+           * köşede (L dışa, 270°) A ekranının yan yüzü tam B ekranının ön
+           * yüzünün düzlemine düşüyor ve onun ÖNÜNE çıkıyordu: köşede
+           * görüntünün üstünü kapatan kalın gri bir şerit. İçe dönük köşede
+           * ve düz eklemde o yüzler zaten kabinlerin arkasında kalıyor.
+           * Gerçek bir LED duvarda eklemdeki kabin yanı görünmez; yan yüz
+           * artık yalnızca zincirin başında ve sonunda var.
+           */
+          const solKenar = i === 0
+          const sagKenar = i === dilimler.length - 1
           /*
            * Yan yüz dilimin kenarına taşınıp derinliğin ortasına çekiliyor ve
            * 90° çevrilerek yan düzleme yatıyor: z ekseninde 0 ile -derinlik
@@ -663,11 +714,12 @@ export default function Birlesim2D({
                     position: 'absolute',
                     left: 0,
                     top: boyPx - p.h,
-                    width: kutuW,
+                    /* Gönyeli: ön yüzden kısa ya da uzun olabilir (bkz. arkaBas/arkaSon). */
+                    width: Math.max(0, (d.arkaSon ?? d.w) - (d.arkaBas ?? 0)) + payL + payR,
                     height: p.h,
                     marginLeft: -(d.w / 2 + payL),
                     background: KASA_ARKA,
-                    transform: `${yerlesim} translateZ(${-derinlikPx}px)`,
+                    transform: `${yerlesim} translateX(${d.arkaBas ?? 0}px) translateZ(${-derinlikPx}px)`,
                   }}
                 />
                 {solKenar && <div data-govde="1" style={yanYuz(-1)} />}

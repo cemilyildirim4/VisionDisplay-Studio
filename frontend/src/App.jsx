@@ -17,7 +17,7 @@ import { BrandMark, BrandStripe } from './BrandChrome.jsx'
 import ProductTypeBadge from './ProductTypeBadge.jsx'
 import ProfileMenu from './ProfileMenu.jsx'
 import DikeyUyari from './DikeyUyari.jsx'
-import { FOTO_YERLESIM_V1, MEKAN_DENE_ACIK } from './featureFlags.js'
+import { FOTO_YERLESIM_V1, MEKAN_DENE_ACIK, GETIR_PERSPEKTIF } from './featureFlags.js'
 import ChatHelp from './ChatHelp.jsx'
 import Scene, { PANO_ID, SALON_ID, CEPHE_ID } from './Scene.jsx'
 import { salonOlcek } from './Salon.jsx'
@@ -1240,6 +1240,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const [duvarOlcuNokta, setDuvarOlcuNokta] = useState([])
   const [duvarEnGiris, setDuvarEnGiris] = useState('')
   const [duvarBoyGiris, setDuvarBoyGiris] = useState('')
+  /* "Tasarımı ekrana getir" duvar ölçüsünü bekliyor: kaydedilince tasarım oraya gelir. */
+  const [getirBekliyor, setGetirBekliyor] = useState(false)
   /* Hangi ekranlar yerleşti — yerleşmemişin rozeti çizilmiyor. */
   const [yerlesmisIdler, setYerlesmisIdler] = useState([])
   /*
@@ -11165,11 +11167,73 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const duvarOlcusunuKaydet = () => {
     if (!duvarOlcusuHazir) return
     const kose = koseSirala(duvarOlcuNokta).map(tuvalOrana)
-    setDuvarlar((l) => [
-      ...l,
-      { id: 'd' + Date.now(), kose, enM: metreOku(duvarEnGiris), boyM: metreOku(duvarBoyGiris) },
-    ])
+    const yeniDuvar = { id: 'd' + Date.now(), kose, enM: metreOku(duvarEnGiris), boyM: metreOku(duvarBoyGiris) }
+    setDuvarlar((l) => [...l, yeniDuvar])
     duvarOlcusunuBirak()
+    if (getirBekliyor) {
+      setGetirBekliyor(false)
+      tasarimiDuvaraGetir(yeniDuvar)
+    }
+  }
+
+  /*
+   * ═══════════════════════════════════════════════════════════════════
+   * TASARIMI DUVARA PERSPEKTİFLİ GETİR.
+   *
+   * Eskiden tasarım fotoğrafa DÜZ (karşıdan bakılıyormuş gibi) geliyordu:
+   * iki noktalı referans yalnızca ölçek veriyor, duvarın ne kadar yana
+   * döndüğünü söylemiyor. Ölçüsü girilmiş bir duvarın dört köşesi ise o
+   * duvarın perspektifini tam veriyor (bkz. duvarDunyasi). Tasarım artık
+   * o duvara gerçek ölçüsüyle, duvarın yamukluğuyla oturuyor.
+   *
+   * Yerleşim: ekranlar tasarım ekranındaki sırayla yan yana, bütünü
+   * duvarda yatayda ortada; dikeyde ortası göz hizasında (1,7 m), duvar
+   * yetmiyorsa duvarın içinde kalacak kadar çekiliyor.
+   *
+   * Her ekran dört köşeyle yerleşmiş gibi kaydediliyor: düzlemi duvarın
+   * kendisi, yani "Düzenle" ile açılınca duvarın köşeleri geliyor.
+   * ═══════════════════════════════════════════════════════════════════
+   */
+  const GOZ_HIZASI_M = 1.7
+  const tasarimiDuvaraGetir = (d) => {
+    if (!d || !Array.isArray(d.kose) || d.kose.length !== 4) return false
+    const duvarKose = d.kose.map(oranTuvale)
+    const dunya = duvarDunyasi(duvarKose, d.enM, d.boyM)
+    if (!dunya) return false
+    const parcalar = ekranParcalari
+      .filter((x) => yerlesecekIdler.includes(x.id))
+      .map((p) => {
+        const o = ekranOzetleri.find((x) => x.id === p.id)
+        return { p, w: o?.enM || p.wm || 0, h: o?.boyM || p.hm || 0 }
+      })
+      .filter((x) => x.w > 0 && x.h > 0)
+    if (!parcalar.length) return false
+    const W = parcalar.reduce((t, x) => t + x.w, 0)
+    const H = Math.max(...parcalar.map((x) => x.h))
+    const x0 = (d.enM - W) / 2
+    /* Duvarın koordinatında y ÜSTTEN aşağı ölçülüyor. */
+    let yUst = d.boyM - GOZ_HIZASI_M - H / 2
+    yUst = H <= d.boyM ? Math.min(Math.max(0, yUst), d.boyM - H) : (d.boyM - H) / 2
+    let x = x0
+    const idler = []
+    for (const { p, w, h } of parcalar) {
+      const q = dunyaDortgeni(dunya, x, yUst + (H - h) / 2, w, h)
+      x += w
+      if (!q) continue
+      yerDuzlemRef.current[p.id] = duvarKose
+      yerKoseRef.current[p.id] = q
+      dortgeniYaz(p.id, q)
+      idler.push(p.id)
+    }
+    if (!idler.length) return false
+    setYerlesmisIdler((l) => [...new Set([...l, ...idler])])
+    setYer3d(null)
+    setSihirbazAdim(0)
+    setYerSira(null)
+    setYerNokta([])
+    setYerKilit(0)
+    setTasarimAcik(true)
+    return true
   }
 
   const yerSigdirma =
@@ -15568,8 +15632,23 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                       <>
                         <button
                           type="button"
-                          disabled={!yer3dHazir}
+                          disabled={GETIR_PERSPEKTIF ? duvarOlcuKipi : !yer3dHazir}
                           onClick={() => {
+                            /*
+                             * PERSPEKTİFLİ GETİRME: ölçülmüş duvar varsa tasarım
+                             * hemen ona oturuyor (son ölçülen); yoksa önce o
+                             * duvarın dört köşesi ve ölçüsü isteniyor.
+                             */
+                            if (GETIR_PERSPEKTIF) {
+                              const son = duvarlar[duvarlar.length - 1]
+                              if (son && tasarimiDuvaraGetir(son)) return
+                              setSihirbazAdim(0)
+                              setYerSira(null)
+                              setYerNokta([])
+                              setGetirBekliyor(true)
+                              duvarOlcusuneBasla()
+                              return
+                            }
                             /* Dört köşe akışı kapanıyor: iki katman aynı tıklamayı beklemesin. */
                             setSihirbazAdim(0)
                             setYerSira(null)
@@ -15607,10 +15686,79 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                         >
                           {t('yer3d.getir')}
                         </button>
-                        {!yer3dHazir && (
+                        {!GETIR_PERSPEKTIF && !yer3dHazir && (
                           <p className="m-0 mt-1 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
                             {t('yer3d.refYok')}
                           </p>
+                        )}
+                        {/*
+                          DUVAR ÖLÇÜSÜ — GETİRMEDEN ÖNCE.
+                          Kullanıcı duvarın dört köşesine fotoğrafta tıklıyor
+                          (katman: duvarOlcuKipi), sonra en ve boyu yazıyor.
+                          Kaydedince tasarım o duvara perspektifli geliyor.
+                        */}
+                        {GETIR_PERSPEKTIF && duvarOlcuKipi && getirBekliyor && (
+                          <div className="mt-2 rounded-lg border border-brand bg-brand-tint p-2.5 dark:bg-[#1b2436]">
+                            <p className="m-0 text-[12.5px] leading-snug text-neutral-700 dark:text-neutral-200">
+                              {t('getir.duvarIste')}
+                            </p>
+                            <p className="m-0 mt-1 text-[12px] font-semibold tabular-nums text-brand">
+                              {t('dolcu.kose').replace('{0}', String(duvarOlcuNokta.length))}
+                            </p>
+                            {duvarOlcuNokta.length === 4 && (
+                              <div className="mt-2 flex items-center gap-2">
+                                {[
+                                  { e: t('dolcu.en'), v: duvarEnGiris, ata: setDuvarEnGiris },
+                                  { e: t('dolcu.boy'), v: duvarBoyGiris, ata: setDuvarBoyGiris },
+                                ].map((k) => (
+                                  <label key={k.e} className="flex min-w-0 flex-1 flex-col gap-0.5 text-[12px] text-neutral-600 dark:text-neutral-300">
+                                    {k.e}
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      step="0.1"
+                                      inputMode="decimal"
+                                      value={k.v}
+                                      onChange={(e) => k.ata(e.target.value)}
+                                      className="w-full min-w-0 rounded border border-neutral-300 bg-white px-1.5 py-1 text-[13px] tabular-nums dark:border-[#39414f] dark:bg-[#141922]"
+                                    />
+                                  </label>
+                                ))}
+                              </div>
+                            )}
+                            <div className="mt-2 flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => { setGetirBekliyor(false); duvarOlcusunuBirak() }}
+                                className="flex-1 rounded-md border border-neutral-300 bg-white px-2 py-1.5 text-[12.5px] font-semibold text-neutral-600 dark:border-[#39414f] dark:bg-[#141922] dark:text-neutral-300"
+                              >
+                                {t('sih.vazgec')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={duvarOlcusunuKaydet}
+                                disabled={!duvarOlcusuHazir}
+                                className="flex-1 rounded-md bg-brand px-2 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-40"
+                              >
+                                {t('yer3d.getir')}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                        {GETIR_PERSPEKTIF && !duvarOlcuKipi && duvarlar.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSihirbazAdim(0)
+                              setYerSira(null)
+                              setYerNokta([])
+                              setGetirBekliyor(true)
+                              duvarOlcusuneBasla()
+                            }}
+                            className="mt-1 w-full text-center text-[12px] font-medium text-neutral-500 underline underline-offset-2 hover:text-brand dark:text-neutral-400"
+                          >
+                            {t('getir.baskaDuvar')}
+                          </button>
                         )}
                       </>
                     ) : (

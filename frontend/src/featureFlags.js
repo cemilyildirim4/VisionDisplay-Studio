@@ -74,3 +74,9 @@ export const OTO_EKSEN_V1 = false
  * geliyor (bkz. MekanDene.jsx, MekanDeneOto.jsx, OTO_EKSEN_V1).
  */
 export const MEKAN_DENE_ACIK = false
+
+/*
+ * "Tasarımı ekrana getir" tasarımı ölçüsü girilmiş bir duvara PERSPEKTİFLİ
+ * koyuyor (duvarın 4 köşesi + en/boy). Kapatılırsa eski düz getirme döner.
+ */
+export const GETIR_PERSPEKTIF = true
