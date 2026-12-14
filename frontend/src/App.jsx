@@ -18229,7 +18229,16 @@ function SayiKutusu({ etiket, deger, onChange, min = 1, max = 99, adim = 1, biri
     const bos = taslak.trim() === ''
     setTaslak(null)
     if (!Number.isFinite(v) || bos) return
+    /*
+     * SINIRIN ALTI YAZILINCA EN KÜÇÜK DEĞER GİRİLİYOR (Rabia'nın isteği).
+     * Kutu eski değerine dönüyordu; kullanıcı uyarıdaki sayıyı elle
+     * yazmak zorunda kalıyordu. Artık o sayı kendiliğinden giriliyor,
+     * uyarı da neden o sayı olduğunu söylemek için duruyor. Sıra önemli:
+     * onChange uyarıyı siliyor, uyarı ondan SONRA yazılıyor.
+     */
     if (v < min - 1e-9) {
+      /* Yukarı yuvarlanıyor: 3,843 → 3,85; aşağı yuvarlanırsa yine sığmaz. */
+      onChange(Math.ceil(min * 100 - 1e-6) / 100)
       onAltSinir?.(min)
       return
     }
