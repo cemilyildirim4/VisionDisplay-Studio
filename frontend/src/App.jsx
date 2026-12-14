@@ -8932,6 +8932,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * duruyor — baştan başlamak fotoğrafı değiştirmek değil.
    */
   const sihirbaziBaslat = () => {
+    refDegisimRef.current = null
     /* 1) Referans */
     /* Duvar ölçüleri de fotoğrafa ait: fotoğraf gidince onlar da gidiyor. */
     setDuvarlar([])
@@ -9052,6 +9053,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       })
       return
     }
+    /* Referans "Değiştir" ile açıldıysa 2. adımın "Devam"ı akışı bitiriyor. */
+    if (sihirbazAdim === 2 && referansDegisiminiBitir()) return
     setSihirbazAdim((a) => {
       /* 2. adıma geçerken işaretleme kipi kapanmıyor: kullanıcı uzunluğu
          yazarken noktaları hâlâ düzeltebilsin. 3. adımda kapanıyor. */
@@ -9122,6 +9125,63 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     setRefNokta(tuvalNoktalari.map(tuvalOrana))
     setRefMesaj(null)
     if (olcuKutu) setRefEskidi(true)
+  }
+
+  /*
+   * ═══════════════════════════════════════════════════════════════════
+   * REFERANSI DEĞİŞTİRMEK TASARIMI BOZMUYOR.
+   *
+   * "Değiştir" sihirbazı 1. adımdan açıyordu; referans bitince akış
+   * yerleştirme adımlarına devam ediyor ve kurulmuş tasarım (ekranlar,
+   * sütun/satır, yön, yerleşim) o adımların içinde değişebiliyordu.
+   * Rabia yanlış girdiği referansı düzeltince bütün tasarımı bozulmuş
+   * buldu. Kural: referans değişince yalnızca ölçeğe bağlı ölçüler
+   * yeniden hesaplanır, kullanıcının kurduğu şey olduğu gibi kalır.
+   *
+   * "Değiştir"e basıldığı an tasarımın fotoğrafı alınıyor; yeni referans
+   * onaylanınca (2. adımdan "Devam") tasarım geri konuyor ve kullanıcı
+   * kaldığı yere dönüyor — yerleştirme adımları yeniden açılmıyor.
+   * ═══════════════════════════════════════════════════════════════════
+   */
+  const refDegisimRef = useRef(null)
+  const referansiDegistir = () => {
+    refDegisimRef.current = {
+      cols, rows, orientation, screenType, curveAmount, lSolCols, lYon,
+      sabitEkranlar, width, height, yerlesimBitti, yer3d, yerlesmisIdler, tasarimAcik,
+      yerKose: { ...yerKoseRef.current },
+      yerDuzlem: { ...yerDuzlemRef.current },
+      adim: sihirbazAdim,
+    }
+    setRefNokta([])
+    setRefKipi(true)
+    setSihirbazAdim(1)
+  }
+  /* Yeni referans onaylandı: tasarımı geri koy, kaldığı yere dön. */
+  const referansDegisiminiBitir = () => {
+    const k = refDegisimRef.current
+    refDegisimRef.current = null
+    if (!k) return false
+    setRefKipi(false)
+    setCols(k.cols)
+    setRows(k.rows)
+    setOrientation(k.orientation)
+    setScreenType(k.screenType)
+    setCurveAmount(k.curveAmount)
+    setLSolCols(k.lSolCols)
+    setLYon(k.lYon)
+    setSabitEkranlar(k.sabitEkranlar)
+    setWidth(k.width)
+    setHeight(k.height)
+    setYerlesimBitti(k.yerlesimBitti)
+    setYer3d(k.yer3d)
+    setYerlesmisIdler(k.yerlesmisIdler)
+    setTasarimAcik(k.tasarimAcik)
+    yerKoseRef.current = k.yerKose
+    yerDuzlemRef.current = k.yerDuzlem
+    for (const [id, q] of Object.entries(k.yerKose)) if (q) dortgeniYaz(id, q)
+    /* 1–2 referans adımlarıydı; oradan açılmışsa akışı kapat. */
+    setSihirbazAdim(k.adim === 1 || k.adim === 2 ? 0 : k.adim)
+    return true
   }
 
   /** Referansı sıfırla ve işaretleme kipini aç. */
@@ -15660,11 +15720,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                     </span>
                     <button
                       type="button"
-                      onClick={() => {
-                        setRefNokta([])
-                        setRefKipi(true)
-                        setSihirbazAdim(1)
-                      }}
+                      onClick={referansiDegistir}
                       className="shrink-0 text-[13px] font-medium text-brand transition-opacity hover:opacity-80"
                     >
                       {t('yer.degistir')}
