@@ -672,7 +672,14 @@ export default function Birlesim2D({
             (d.t * 180) / Math.PI
           }deg)`
           /* Gövde yalnızca gerçek derinlik varsa; bir pikselin altı görünmez. */
-          const govdeVar = derinlikPx >= 1
+          /*
+           * KAVİSLİ EKRANDA DÜZ GÖVDE YOK.
+           * Kavisli ekranın görüntüsü kendi içinde bükülüyor (Screen, type);
+           * arkasındaki gövde ise düz bir dikdörtgendi ve görüntünün eğilen
+           * üst/alt kenarından siyah olarak görünüyordu (Rabia'nın gördüğü).
+           */
+          const kavisli = p.e.type === 'curved' || p.e.type === 'curvedIn'
+          const govdeVar = derinlikPx >= 1 && !kavisli
           /*
            * YAN YÜZ YALNIZCA TASARIMIN İKİ UCUNDA.
            *
