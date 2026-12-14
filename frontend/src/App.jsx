@@ -2901,6 +2901,19 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const fitToWall = () => {
     const m = selectedModel
     if (!m) return
+    /*
+     * BİRDEN ÇOK EKRAN VARSA HEPSİ BİRLİKTE SIĞIYOR.
+     *
+     * Düğme yalnızca seçili ekranı kalan paya dolduruyordu; öteki ekran
+     * olduğu gibi kalıyor, iki ekran farklı boyda çıkıyordu. Rabia'nın
+     * isteği: düğme bütün ekranları aynı şekilde duvara sığdırsın. Duvarın
+     * eni ekran sayısına bölünüyor, her ekran aynı dizilime iniyor
+     * (bkz. duvariPaylastir — yön kuralı da aynı).
+     */
+    if (ekranParcalari.length > 1) {
+      duvariPaylastir(ekranParcalari.length)
+      return
+    }
     const kalanEn = Math.max(0, (Number(width) || 0) - digerlerininEni)
     const { yatay, dikey } = yerlesimSecenekleri(m, kalanEn, Number(height) || 0)
     /*
@@ -3418,7 +3431,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const dizilimKarsilastirma = (() => {
     const m = selectedModel
     if (!m) return null
-    const enM = Math.max(0, (Number(width) || 0) - digerlerininEni)
+    /* Çoklu ekranda düğme duvarı ekranlara eşit bölüyor; kutu da öyle hesaplıyor. */
+    const adet = Math.max(1, ekranParcalari.length)
+    const enM = (Number(width) || 0) / adet
     const boyM = Number(height) || 0
     if (!(enM > 0) || !(boyM > 0)) return null
     const s = yerlesimSecenekleri(m, enM, boyM)
@@ -3436,7 +3451,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       resH: d.rows * kpH,
     })
     return {
-      duvarEnCm: enM * 100,
+      duvarEnCm: (Number(width) || 0) * 100,
       duvarBoyCm: boyM * 100,
       yatay: ayrinti(s.yatay, gW, gH, pW, pH),
       dikey: ayrinti(s.dikey, gH, gW, pH, pW),
@@ -3453,6 +3468,10 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     setOrientation(yon === 'dikey' ? 'portrait' : 'landscape')
     setCols(d.cols)
     setRows(d.rows)
+    /* Kart da düğme gibi bütün ekranlara uygulanıyor. */
+    setSabitEkranlar((l) =>
+      l.map((e) => ({ ...e, ayar: { ...(e.ayar || {}), cols: d.cols, rows: d.rows } })),
+    )
   }
   /*
    * SINIR DUVARDAN GELİYOR.
