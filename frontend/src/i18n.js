@@ -513,6 +513,12 @@ const dict = {
   'conf.layoutGrid': { tr: 'Dizilim', en: 'Layout', ar: 'تخطيط' },
   'conf.layoutPixels': { tr: 'Piksel', en: 'Pixels', ar: 'بكسل' },
   'conf.maxCapacity': { tr: 'Maksimum Kapasite', en: 'Maximum Capacity', ar: 'أقصى سعة' },
+  'dizilim.baslik': { tr: 'Yatay / Dikey', en: 'Landscape / Portrait', ar: 'أفقي / عمودي' },
+  'dizilim.duvar': { tr: 'Duvar', en: 'Wall', ar: 'الجدار' },
+  'dizilim.enCok': { tr: 'En çok LED', en: 'Most LEDs', ar: 'أكثر LED' },
+  'dizilim.esit': { tr: 'Eşit', en: 'Equal', ar: 'متساوٍ' },
+  'dizilim.en': { tr: 'En', en: 'W', ar: 'العرض' },
+  'dizilim.boy': { tr: 'Boy', en: 'H', ar: 'الارتفاع' },
 
   // ---------- S-Kutu ----------
   'sbox.heading': { tr: 'S-Kutu Yedekliliği', en: 'S-Box Redundancy', ar: 'تكرار S-Box' },

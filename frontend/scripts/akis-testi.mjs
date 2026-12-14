@@ -155,12 +155,12 @@ const panelOlcusu = (s) =>
     }
     const adet = [eksenSayisi('Sütun'), eksenSayisi('Satır')].filter((n) => n > 0)
     const metin = (acik.innerText || '').replace(/\s+/g, ' ')
-    const m = metin.match(/([\d.,]+) × ([\d.,]+) m/)
+    const m = metin.match(/En ([\d.,]+) × Boy ([\d.,]+) cm/)
     if (!m || adet.length < 2) {
       return { sutun: null, satir: null, tani: 'adet=' + JSON.stringify(adet) + ' metin=' + metin.slice(0, 160) }
     }
-    /* "2,88" -> 2880 mm. Binlik ayirac nokta, ondalik virgul. */
-    const mm = (x) => Math.round(Number(x.split('.').join('').replace(',', '.')) * 1000)
+    /* Panel santim yaziyor: "288" -> 2880 mm. Binlik ayirac nokta, ondalik virgul. */
+    const mm = (x) => Math.round(Number(x.split('.').join('').replace(',', '.')) * 10)
     const enMm = mm(m[1])
     const boyMm = mm(m[2])
     return {

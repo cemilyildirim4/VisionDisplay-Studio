@@ -144,7 +144,10 @@ const olcum = await s.evaluate(() => {
      * yerleşimi hesaplayıp çok LED alanı kendisi seçiyor. Seçim panele
      * geri sızarsa bu satır yakalar.
      */
-    acikYonYok: !/Yatay|Dikey/.test(metin(acikGovde)),
+    /* Yöneticiye özel Yatay/Dikey karşılaştırma kutusu bilerek orada; onun dışı denetleniyor. */
+    acikYonYok: !/Yatay|Dikey/.test(
+      metin(acikGovde).replace(metin(acikGovde?.querySelector('[data-dizilim-karsilastirma]')), ''),
+    ),
     toplamSatiri: (toplamSatiri || '').trim().slice(0, 90),
     kapaliMetinler: kapali.map((li) => metin(li).slice(0, 80)),
     tasma,

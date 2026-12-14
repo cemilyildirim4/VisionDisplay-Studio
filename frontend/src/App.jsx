@@ -3405,6 +3405,55 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const digerlerininEni = ekranParcalari
     .filter((x) => x.id !== aktifEkranId)
     .reduce((t, x) => t + (x.wm || 0), 0)
+
+  /*
+   * YATAY / DİKEY KARŞILAŞTIRMASI — YALNIZCA YÖNETİCİYE.
+   *
+   * "Duvara sığdır" iki dizilimi de arka planda hesaplayıp LED'i çok olanı
+   * uyguluyor; kullanıcı hesabı görmüyor. Yönetici ise hangisinin neden
+   * seçildiğini, iki dizilimin ölçüsünü ve piksel farkını görmek istiyor.
+   * Hesap düğmeyle AYNI kaynaktan (sol paneldeki Duvar, ötekilerin eni
+   * düşülmüş) — kutu ile düğme ayrışırsa yazan ile uygulanan farklı çıkar.
+   */
+  const dizilimKarsilastirma = (() => {
+    const m = selectedModel
+    if (!m) return null
+    const enM = Math.max(0, (Number(width) || 0) - digerlerininEni)
+    const boyM = Number(height) || 0
+    if (!(enM > 0) || !(boyM > 0)) return null
+    const s = yerlesimSecenekleri(m, enM, boyM)
+    if (!s) return null
+    const gW = m.widthMm || 500
+    const gH = m.heightMm || 500
+    const pW = m.pixelWidth || 0
+    const pH = m.pixelHeight || 0
+    /* Dikeyde kabin 90° dönüyor: ölçü de piksel de yer değiştiriyor. */
+    const ayrinti = (d, kW, kH, kpW, kpH) => ({
+      ...d,
+      enCm: (d.cols * kW) / 10,
+      boyCm: (d.rows * kH) / 10,
+      resW: d.cols * kpW,
+      resH: d.rows * kpH,
+    })
+    return {
+      duvarEnCm: enM * 100,
+      duvarBoyCm: boyM * 100,
+      yatay: ayrinti(s.yatay, gW, gH, pW, pH),
+      dikey: ayrinti(s.dikey, gH, gW, pH, pW),
+      /*
+       * Eşitlikte düğme yatayı uyguluyor (bkz. fitToWall) ama kutuda
+       * "en çok LED" yazmak yanlış olur; eşitlik ayrıca gösteriliyor.
+       */
+      kazanan: s.dikey.piksel === s.yatay.piksel ? 'esit' : s.dikey.piksel > s.yatay.piksel ? 'dikey' : 'yatay',
+    }
+  })()
+  const dizilimUygula = (yon) => {
+    const d = dizilimKarsilastirma?.[yon]
+    if (!d) return
+    setOrientation(yon === 'dikey' ? 'portrait' : 'landscape')
+    setCols(d.cols)
+    setRows(d.rows)
+  }
   /*
    * SINIR DUVARDAN GELİYOR.
    *
@@ -9925,6 +9974,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
 
   /* Metre yazımı: "2,88". Panelde ve özet satırında aynı biçim. */
   const mYazi = (v) => (v || 0).toLocaleString(sayiYeri(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  /* Santim yazımı: "192" ya da "37,5". Sol panelde en/boy santimle yazıyor. */
+  const cmYazi = (v) => (Math.round((v || 0) * 10) / 10).toLocaleString(sayiYeri(), { maximumFractionDigits: 1 })
 
   /*
    * TASARIMDAKİ DİLİMLER — fotoğraf olmadan da.
@@ -14585,10 +14636,67 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                             Metre ve piksel ALTTA tek satırda: kullanıcı kabin
                             sayısını değil kurulacak ekranın ölçüsünü soruyor.
                           */}
+                          {/* En ve boy SANTİMLE (Rabia'nın isteği); metre küsuratı okunmuyordu. */}
                           <div className="mt-1 text-[13.5px] tabular-nums text-neutral-600 dark:text-neutral-300">
-                            {mYazi(e.enM)} × {mYazi(e.boyM)} m
+                            {t('dizilim.en')} {cmYazi(e.enM * 100)} × {t('dizilim.boy')} {cmYazi(e.boyM * 100)} cm
                             {e.resW > 0 && ` · ${fmt(e.resW)} × ${fmt(e.resH)} ${t('birim.piksel')}`}
                           </div>
+
+                          {/* Yatay/dikey karşılaştırması — yalnızca yönetici görüyor. */}
+                          {isAdmin && !kioskVar && dizilimKarsilastirma && (
+                            <div data-dizilim-karsilastirma className="mt-2 rounded-lg border border-neutral-300 p-1.5 dark:border-[#39414f]">
+                              <div className="mb-1 flex items-baseline justify-between gap-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
+                                <span>{t('dizilim.baslik')}</span>
+                                <span className="font-normal normal-case tracking-normal tabular-nums">
+                                  {t('dizilim.duvar')} {cmYazi(dizilimKarsilastirma.duvarEnCm)} × {cmYazi(dizilimKarsilastirma.duvarBoyCm)} cm
+                                </span>
+                              </div>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                {['yatay', 'dikey'].map((yon) => {
+                                  const d = dizilimKarsilastirma[yon]
+                                  const secili = (yon === 'dikey') === portrait && d.cols === cols && d.rows === rows
+                                  const kazanan = dizilimKarsilastirma.kazanan === yon
+                                  return (
+                                    <button
+                                      key={yon}
+                                      type="button"
+                                      onClick={() => dizilimUygula(yon)}
+                                      className={`rounded-md border px-1.5 py-1 text-left text-[12.5px] tabular-nums transition-colors ${
+                                        secili
+                                          ? 'border-brand bg-brand/10'
+                                          : 'border-neutral-300 hover:border-brand dark:border-[#39414f]'
+                                      }`}
+                                    >
+                                      <div className="flex items-center justify-between gap-1 font-semibold text-neutral-800 dark:text-neutral-100">
+                                        <span>{t(yon === 'yatay' ? 'conf.layoutHorizontal' : 'conf.layoutVertical')}</span>
+                                        {kazanan && (
+                                          <span className="rounded bg-emerald-600 px-1 text-[10.5px] font-semibold text-white">
+                                            {t('dizilim.enCok')}
+                                          </span>
+                                        )}
+                                        {dizilimKarsilastirma.kazanan === 'esit' && (
+                                          <span className="rounded bg-neutral-200 px-1 text-[10.5px] font-semibold text-neutral-600 dark:bg-[#2a313d] dark:text-neutral-300">
+                                            {t('dizilim.esit')}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="text-neutral-600 dark:text-neutral-300">
+                                        {d.cols} × {d.rows} = {fmt(d.cols * d.rows)} {t('birim.kabin')}
+                                      </div>
+                                      <div className="text-neutral-600 dark:text-neutral-300">
+                                        {cmYazi(d.enCm)} × {cmYazi(d.boyCm)} cm
+                                      </div>
+                                      {d.resW > 0 && (
+                                        <div className="text-neutral-500 dark:text-neutral-400">
+                                          {fmt(d.resW)} × {fmt(d.resH)} px
+                                        </div>
+                                      )}
+                                    </button>
+                                  )
+                                })}
+                              </div>
+                            </div>
+                          )}
                         </div>
 
                         {/* ---- İçerik ---- */}
