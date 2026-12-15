@@ -482,8 +482,17 @@ export default function Birlesim2D({
    * küçültmüyor, duvarla birebir aynı ölçekte kalıyorlar.
    */
   const ZAYIF_PERSPEKTIF = 1.2
+  /*
+   * MEKÂNDA KAMERA GERÇEKÇİ UZAKLIKTA.
+   * Mekânda kamera tasarımın yayılımının ~0,35 katına kadar yaklaşıyordu:
+   * 150°'lik hafif açılı iki ekran bile 90° gibi bükülmüş, dış kenarları
+   * ortadan çok uzun görünüyordu (Rabia: "bozuk"). Mekânı gezen biri
+   * ekrana en az yayılımının ~2,5 katı uzaktan bakıyor; açı yine okunuyor
+   * ama abartılmıyor. Mekânın odası/binası da bu uzaklıkla tutarlı.
+   */
+  const SAHNE_UZAKLIK = 2.5
   const D = perspektifli
-    ? Math.max(Dham, enYakinDonuk / 0.5)
+    ? Math.max(Dham, enYakinDonuk / 0.5, yayilim * SAHNE_UZAKLIK, boyPx * SAHNE_UZAKLIK)
     : Math.max(Dham, enYakinDonuk / 0.5, yayilim * ZAYIF_PERSPEKTIF, boyPx * ZAYIF_PERSPEKTIF)
 
   /*
