@@ -67,6 +67,13 @@ export function lKoseGeometri({
   odaDerinlikM,
   /* Salon ile AYNI kaçış noktası; ayrışırsa ekran duvarla hizalanmaz. */
   kacisKaymasi = 0,
+  /*
+   * GÖZ YÜKSEKLİĞİ (m). Salon kaçış noktasını tuvalin ortasından değil
+   * zeminden 1,6 m yukarıdan kuruyor (bkz. Salon.jsx GOZ_M); verilmezse
+   * köşe ekranının kenarları odanın kenarlarıyla aynı noktada birleşmiyor
+   * ve yan duvardaki kanat duvardan farklı bir açıyla duruyordu.
+   */
+  gozM = null,
 }) {
   if (!(tuvalW > 0) || !(tuvalH > 0) || !(pxPerM > 0)) return null
   if (!(duvarWm > 0) || !(duvarHm > 0)) return null
@@ -84,7 +91,7 @@ export function lKoseGeometri({
   const k = Math.max(tuvalW / duvarW, tuvalH / duvarH) * 1.06
   if (!(k > 1)) return null
   const kx = cx + (Number(kacisKaymasi) || 0)
-  const ky = cy
+  const ky = gozM > 0 ? cy + duvarH / 2 - Math.min(gozM, duvarHm * 0.8) * m : cy
 
   const D = odaDerinlikM > 0 ? odaDerinlikM : duvarWm * VARSAYILAN_ODA_DERINLIGI_ORANI
   const f = (D * k) / (k - 1)

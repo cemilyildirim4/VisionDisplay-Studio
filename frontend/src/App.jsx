@@ -4699,7 +4699,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     }
     const PAY = 8
     const sigiyor = (deger) => {
-      const g = lKoseGeometri({ ...olcu, kacisKaymasi: deger })
+      const g = lKoseGeometri({ ...olcu, kacisKaymasi: deger, gozM: scene === SALON_ID ? 1.6 : null })
       if (!g) return false
       const h = [...g.on.koseler, ...g.yan.koseler]
       const xs = h.map((q) => q.x)
@@ -4751,6 +4751,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       boyM: lEkran.rows * chM,
       /* Fotoğrafta kamerayı çeviremiyoruz: kare sabit, dönüş yalnızca çizimde. */
       kacisKaymasi: lCizimMekan ? lKacisKaymasi : 0,
+      /* Salon göz hizasından bakıyor: kaçış noktası aynı olsun. */
+      gozM: scene === SALON_ID ? 1.6 : null,
     })
   })()
 
