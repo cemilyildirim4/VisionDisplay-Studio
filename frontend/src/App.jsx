@@ -4810,7 +4810,38 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * yapmaz. Ekranın kendi köşesi duruyor (bkz. lKoseGeo), yalnızca duvarın
    * katlanması kalktı.
    */
-  const fotoDuvarKosesi = null
+  /*
+   * İKİ EKRANLI L'DE DUVAR KÖŞEDEN DÖNÜYOR — EKRAN BOYU KADAR.
+   *
+   * Yukarıdaki karar tek parça L için duruyor. İki ekranlı L'de ise 1. ekran
+   * mekânın yan duvarına oturuyor (bkz. lCokluMekan); fotoğraflı mekânda
+   * (AVM, şehir meydanı) orada duvar yoktu ve ekran havada asılı duruyordu.
+   * Rabia: "görseldeki duvarlara uygun, ekran boyutu kadar". Yan yüz
+   * fotoğrafın KENDİ duvar dokusuyla dolduruluyor (DuvarKose); boyu duvarın
+   * boyu, derinliği ekranın eni + ön duvardaki kadar küçük bir pay.
+   */
+  const fotoDuvarKosesi = (() => {
+    if (!lCokluMekan || !lFotoDuvarMekan || !lEkran || lKose === 'orta') return null
+    if (!(cizimOlcek > 0) || !(tuvalBoyut.w > 0)) return null
+    const sol = lEkran.solCols || Math.max(1, Math.ceil(lEkran.cols / 2))
+    const sag = Math.max(1, lEkran.cols - sol)
+    const yanM = (lKose === 'sol' ? sol : sag) * cwM
+    if (!(yanM > 0)) return null
+    /* Ön duvarda ekranın yanında kalan pay kadar (en az 4 cm). */
+    const pay = Math.max(0.04, (mekanDuvarHm - lEkran.rows * chM) / 2)
+    const derinlikM = yanM + pay
+    const koseler = cepheYanYuzu({
+      tuvalW: tuvalBoyut.w,
+      tuvalH: tuvalBoyut.h,
+      pxPerM: cizimOlcek,
+      duvarWm: mekanDuvarWm,
+      duvarHm: mekanDuvarHm,
+      kose: lKose,
+      derinlikM,
+    })
+    if (!koseler) return null
+    return { koseler, derinlikM, duvarWm: mekanDuvarWm, kose: lKose }
+  })()
 
   const sahneOlcekVarsayilan = panoOlcek || fotoOlcek || salonOlcegi || cepheOlcegi
 
