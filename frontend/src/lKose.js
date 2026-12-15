@@ -74,6 +74,13 @@ export function lKoseGeometri({
    * ve yan duvardaki kanat duvardan farklı bir açıyla duruyordu.
    */
   gozM = null,
+  /*
+   * KANATLAR ARASI AÇI (derece). 90 = yan kanat arka duvara dik (oda
+   * köşesi). 120 gibi geniş bir açıda yan kanat köşeden hem öne hem dışa
+   * doğru gidiyor; duvar da o açıyla kırılıyor (Rabia: "duvar da ona göre
+   * şekil alsın").
+   */
+  kirilmaDerece = 90,
 }) {
   if (!(tuvalW > 0) || !(tuvalH > 0) || !(pxPerM > 0)) return null
   if (!(duvarWm > 0) || !(duvarHm > 0)) return null
@@ -95,8 +102,12 @@ export function lKoseGeometri({
 
   const D = odaDerinlikM > 0 ? odaDerinlikM : duvarWm * VARSAYILAN_ODA_DERINLIGI_ORANI
   const f = (D * k) / (k - 1)
+  /* Kırılma: φ = 180° − açı. 90°'de φ = 90°, kanat doğrudan öne gidiyor. */
+  const phi = ((180 - Math.max(30, Math.min(179, Number(kirilmaDerece) || 90))) * Math.PI) / 180
+  const sinPhi = Math.max(0.02, Math.sin(phi))
+  const cosPhi = Math.cos(phi)
   /* Kanat odadan derinse kamera düzlemini geçer; o kadarına izin yok. */
-  const yanDerinlik = Math.min(yanM, f * 0.85)
+  const yanDerinlik = Math.min(yanM, (f * 0.85) / sinPhi)
 
   const hPx = boyM * m
   const ust = cy - hPx / 2
@@ -117,9 +128,11 @@ export function lKoseGeometri({
   const xa = solMu ? xk + onM * m : xk - onM * m
 
   /* Yan duvardaki bir nokta: derinlik d, arka duvar düzlemindeki yüksekliği y. */
+  /* Kanat boyunca d metre: öne sin φ·d, dışa cos φ·d. */
   const yanNokta = (d, y) => {
-    const s = f / (f - d)
-    return { x: kx + (xk - kx) * s, y: ky + (y - ky) * s }
+    const s = f / (f - sinPhi * d)
+    const X = xk + (solMu ? -1 : 1) * cosPhi * d * m
+    return { x: kx + (X - kx) * s, y: ky + (y - ky) * s }
   }
 
   const onPx = onM * m
@@ -603,6 +616,10 @@ export function cepheYanYuzu({
   derinlikM,
   kacisKaymasi = 0,
   odaDerinlikM,
+  /* Kanatlar arası açı (bkz. lKoseGeometri). */
+  kirilmaDerece = 90,
+  /* Göz yüksekliği (m) — Salon için (bkz. lKoseGeometri). */
+  gozM = null,
 }) {
   if (!(tuvalW > 0) || !(tuvalH > 0) || !(pxPerM > 0)) return null
   if (!(duvarWm > 0) || !(duvarHm > 0) || !(derinlikM > 0)) return null
@@ -620,17 +637,21 @@ export function cepheYanYuzu({
   const k = Math.max(tuvalW / duvarW, tuvalH / duvarH) * 1.06
   if (!(k > 1)) return null
   const kx = cx + (Number(kacisKaymasi) || 0)
-  const ky = cy
+  const ky = gozM > 0 ? tabanY - Math.min(gozM, duvarHm * 0.8) * m : cy
   const D = odaDerinlikM > 0 ? odaDerinlikM : duvarWm
   const f = (D * k) / (k - 1)
-  const d = Math.min(derinlikM, f * 0.85)
+  const phi = ((180 - Math.max(30, Math.min(179, Number(kirilmaDerece) || 90))) * Math.PI) / 180
+  const sinPhi = Math.max(0.02, Math.sin(phi))
+  const cosPhi = Math.cos(phi)
+  const d = Math.min(derinlikM, (f * 0.85) / sinPhi)
 
   const ortaMi = kose === 'orta'
   const solMu = kose !== 'sag'
   const xk = ortaMi ? cx : solMu ? duvarSol : duvarSag
   const nokta = (derinlik, y) => {
-    const s = f / (f - derinlik)
-    return { x: kx + (xk - kx) * s, y: ky + (y - ky) * s }
+    const s = f / (f - sinPhi * derinlik)
+    const X = xk + (solMu ? -1 : 1) * cosPhi * derinlik * m
+    return { x: kx + (X - kx) * s, y: ky + (y - ky) * s }
   }
 
   /* Köşe kenarı (derinlik 0) ve yakın uç (derinlik d), yukarıdan aşağıya. */

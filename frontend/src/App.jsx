@@ -4366,6 +4366,23 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * kalacağı değerle sınırlanıyor. Sınır devreye girdiğinde ekran artık birebir
    * ölçekte değil; ama görünmeyen bir ekranın ölçeği de bir işe yaramıyor.
    */
+  /*
+   * AÇILI KANAT KADRAJA SIĞSIN.
+   * İki ekranlı L'de yan kanat köşeden öne ve (90°'den geniş açıda) dışa
+   * gidiyor; mekân yalnızca duvara göre ölçeklendiği için kanat tuvalden
+   * taşıyordu. Ölçek hesabında duvar iki yandan kanadın taşma payı kadar
+   * geniş sayılıyor: mekân biraz uzaklaşıyor, her şey kadrajda kalıyor.
+   */
+  const kanatTasmaM = (() => {
+    if (!cokluAktif || ekranParcalari.length !== 2) return 0
+    if ((grup?.lYon || 'ice') !== 'ice') return 0
+    const aci =
+      grup?.tip === 'l' ? 90 : grup?.tip === 'acili' && grup.eklemler?.length === 1 ? Number(grup.eklemler[0]?.aci) : 0
+    if (!(aci >= 60 && aci <= 179)) return 0
+    const yanM = ekranParcalari[0].wm || 0
+    const phi = ((180 - aci) * Math.PI) / 180
+    return yanM * (Math.max(0, Math.cos(phi)) + 0.5 * Math.sin(phi))
+  })()
   const fotoOlcek = (() => {
     /*
      * HAZIR FOTOĞRAFLI MEKÂNLAR (AVM koridoru, şehir meydanı) ÖLÇEĞİ
@@ -4398,7 +4415,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      * zaten yalnızca duvarı esnetiyor, çevresi yerinde kalıyor.
      */
     if (fotoSahne?.duvarKutu && mekanDuvarWm > 0 && mekanDuvarHm > 0) {
-      return mekanOlcegi(tuvalBoyut.w, tuvalBoyut.h, mekanDuvarWm, mekanDuvarHm)
+      /* Açılı kanat kadraja sığsın (bkz. kanatTasmaM). */
+      return mekanOlcegi(tuvalBoyut.w, tuvalBoyut.h, mekanDuvarWm + 2 * kanatTasmaM, mekanDuvarHm)
     }
     if (!fotoSahne?.dosya || !(ekranWm > 0) || !(ekranHm > 0)) return null
     const yer = fotoYerlesim(fotoSahne, tuvalBoyut.w, tuvalBoyut.h)
@@ -4479,12 +4497,12 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    */
   const salonOlcegi =
     scene === SALON_ID
-      ? salonOlcek(tuvalBoyut.w, tuvalBoyut.h, mekanDuvarWm, mekanDuvarHm)
+      ? salonOlcek(tuvalBoyut.w, tuvalBoyut.h, mekanDuvarWm + 2 * kanatTasmaM, mekanDuvarHm)
       : null
   /* CEPHE ölçeği — salonunkiyle aynı kural, bkz. Cephe.jsx */
   const cepheOlcegi =
     scene === CEPHE_ID
-      ? cepheOlcek(tuvalBoyut.w, tuvalBoyut.h, mekanDuvarWm, mekanDuvarHm)
+      ? cepheOlcek(tuvalBoyut.w, tuvalBoyut.h, mekanDuvarWm + 2 * kanatTasmaM, mekanDuvarHm)
       : null
   /*
    * AKTİF L EKRANI — tek ekranda da çoklu ekranda da.
@@ -4518,14 +4536,23 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     (scene === SALON_ID || scene === CEPHE_ID || !!fotoSahne?.duvarKutu) &&
     scene !== 'ozel' &&
     cokluAktif &&
-    /* L tipi düğmesi grubu 'açılı' + tek 90° eklem olarak saklıyor. */
+    /*
+     * L tipi düğmesi grubu 'açılı' + tek eklem olarak saklıyor. Açı 90°
+     * olmak zorunda değil: 120° gibi geniş açıda da duvar o açıyla kırılıyor.
+     */
     (grup?.tip === 'l' ||
-      (grup?.tip === 'acili' && grup.eklemler?.length === 1 && Math.abs((grup.eklemler[0]?.aci ?? 0) - 90) < 1)) &&
+      (grup?.tip === 'acili' &&
+        grup.eklemler?.length === 1 &&
+        (grup.eklemler[0]?.aci ?? 0) >= 60 &&
+        (grup.eklemler[0]?.aci ?? 0) <= 179)) &&
     (grup.lYon || 'ice') === 'ice' &&
     ekranParcalari.length === 2 &&
     ekranParcalari.every((x) => (x.type || 'flat') === 'flat') &&
     ekranParcalari[0].rows === ekranParcalari[1].rows &&
     (ekranParcalari[0].orientation || 'landscape') === (ekranParcalari[1].orientation || 'landscape')
+
+  /* İki ekranlı L'nin kanatlar arası açısı; tek parça L hep 90°. */
+  const lKirilma = lCokluMekan && grup?.tip === 'acili' ? Number(grup.eklemler[0]?.aci) || 90 : 90
 
   const lEkran = (() => {
     if (lCokluMekan) {
@@ -4699,7 +4726,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     }
     const PAY = 8
     const sigiyor = (deger) => {
-      const g = lKoseGeometri({ ...olcu, kacisKaymasi: deger, gozM: scene === SALON_ID ? 1.6 : null })
+      const g = lKoseGeometri({ ...olcu, kacisKaymasi: deger, gozM: scene === SALON_ID ? 1.6 : null, kirilmaDerece: lKirilma })
       if (!g) return false
       const h = [...g.on.koseler, ...g.yan.koseler]
       const xs = h.map((q) => q.x)
@@ -4753,6 +4780,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       kacisKaymasi: lCizimMekan ? lKacisKaymasi : 0,
       /* Salon göz hizasından bakıyor: kaçış noktası aynı olsun. */
       gozM: scene === SALON_ID ? 1.6 : null,
+      kirilmaDerece: lKirilma,
     })
   })()
 
@@ -4787,6 +4815,34 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       kose: lKose,
       derinlikM: yanM * 1.35,
       kacisKaymasi: lKacisKaymasi,
+      kirilmaDerece: lKirilma,
+    })
+  })()
+
+  /*
+   * SALONDA AÇILI DUVAR.
+   * 90°'de yan kanat odanın kendi sol/sağ duvarına oturuyor. Başka bir
+   * açıda (ör. 120°) orada duvar yok; kanat havada kalıyordu. Köşeden
+   * kanat boyunca, tavandan zemine, odanın duvar renginde bir duvar
+   * çiziliyor — duvar tasarımın açısıyla kırılıyor.
+   */
+  const salonKoseYuzu = (() => {
+    if (scene !== SALON_ID || !lCokluMekan || Math.abs(lKirilma - 90) < 1) return null
+    if (!lEkran || !(salonOlcegi > 0) || lKose === 'orta') return null
+    const sol = lEkran.solCols || Math.max(1, Math.ceil(lEkran.cols / 2))
+    const sag = Math.max(1, lEkran.cols - sol)
+    const yanM = (lKose === 'sol' ? sol : sag) * cwM
+    return cepheYanYuzu({
+      tuvalW: tuvalBoyut.w,
+      tuvalH: tuvalBoyut.h,
+      pxPerM: salonOlcegi,
+      duvarWm: mekanDuvarWm,
+      duvarHm: mekanDuvarHm,
+      kose: lKose,
+      derinlikM: yanM + 0.04,
+      kacisKaymasi: lKacisKaymasi,
+      kirilmaDerece: lKirilma,
+      gozM: 1.6,
     })
   })()
 
@@ -4838,6 +4894,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       duvarHm: mekanDuvarHm,
       kose: lKose,
       derinlikM,
+      kirilmaDerece: lKirilma,
     })
     if (!koseler) return null
     return { koseler, derinlikM, duvarWm: mekanDuvarWm, kose: lKose }
@@ -13612,6 +13669,25 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             />
           )}
 
+          {/* Salonda açılı duvar: kanadın arkasında, odanın duvar renginde. */}
+          {salonKoseYuzu && !lKoseKipi && !refKipi && (
+            <svg
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              width={tuvalBoyut.w}
+              height={tuvalBoyut.h}
+            >
+              <polygon points={salonKoseYuzu.map((q) => q.x + ',' + q.y).join(' ')} fill="#e6e9ef" />
+              <line
+                x1={salonKoseYuzu[lKose === 'sol' ? 1 : 0].x}
+                y1={salonKoseYuzu[lKose === 'sol' ? 1 : 0].y}
+                x2={salonKoseYuzu[lKose === 'sol' ? 2 : 3].x}
+                y2={salonKoseYuzu[lKose === 'sol' ? 2 : 3].y}
+                stroke="rgba(43, 52, 66, 0.12)"
+                strokeWidth="1"
+              />
+            </svg>
+          )}
           {lKoseCizimi && !lKoseKipi && !refKipi && (
             <LKoseEkran
               /*
