@@ -13437,7 +13437,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             duvarın perspektifini izler. Bu, ölçünün doğruluğunu gözle
             denetlemenin tek pratik yolu.
           */}
-          {izgaraAcik && duvarDunya && scene === 'ozel' && ozelSahne && (
+          {izgaraAcik && !yer3dAcik && duvarDunya && scene === 'ozel' && ozelSahne && (
             <Suspense fallback={null}>
               <DuvarIzgara dunya={duvarDunya} tuvalW={tuvalBoyut.w} tuvalH={tuvalBoyut.h} />
             </Suspense>
@@ -13583,7 +13583,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             İşaretleme sürerken çizilmiyor: o sırada tuvale yapılan tıklama
             ölçü noktalarına gitmeli.
           */}
-          {scene === 'ozel' && !refKipi && !lKoseKipi && (
+          {scene === 'ozel' && !refKipi && !lKoseKipi && !yer3dAcik && (
             <EkEkranlar
               /*
                 Sabit ekranlar zaten yalnızca KENDİ dört köşesi (oran) olanlar
@@ -13735,7 +13735,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             göre taranan bölge ekranla ilgisiz bir yere düşüyor ve ikinci bir
             tasarım gibi görünüyor.
           */}
-          {duvarTuval && koseMutlak && !lTipiVar && !refKipi && scene === 'ozel' && ozelSahne && (
+          {duvarTuval && koseMutlak && !lTipiVar && !refKipi && !yer3dAcik && scene === 'ozel' && ozelSahne && (
             <TasmaKatmani
               tasarim={koseMutlak}
               duvar={duvarTuval}
@@ -13753,7 +13753,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             kullanıcı aynı tasarımı iki kere görüyor. Köşenin kendi gövdesi
             ayrı bir iş (bkz. LKoseEkran).
           */}
-          {PANEL.kabinGovdesi && duvarDunya && !tasarimGizli && kabinYuzleri && !lTipiVar && !refKipi && scene === 'ozel' && ozelSahne && (
+          {PANEL.kabinGovdesi && duvarDunya && !tasarimGizli && kabinYuzleri && !lTipiVar && !refKipi && !yer3dAcik && scene === 'ozel' && ozelSahne && (
             <KalinlikKatmani
               yuzler={kabinYuzleri.yuzler}
               on={kabinYuzleri.on}
@@ -13977,6 +13977,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             de bir sapma varsa nerede olduğu görünüyor. Fareyi hiç görmüyor.
           */}
           {alanTuval &&
+            !yer3dAcik &&
             !alanKipi &&
             /*
              * ÖLÇÜM BİTİNCE İZ KALMIYOR.
@@ -14032,6 +14033,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             dolayısıyla ekran alanın dışına çıkamıyor.
           */}
           {alanTuval &&
+            !yer3dAcik &&
             !alanKipi &&
             !refKipi &&
             !lKoseKipi &&
