@@ -66,6 +66,14 @@ const BINDIRME = 0.6
 /* Kasa: ışık alan yan yüzde açık, gölgede kalan arka yüzde koyu. */
 const KASA_YAN = '#39414c'
 const KASA_ARKA = '#15181d'
+/*
+ * KÖŞE DUVARI — içe açılan çoklu ekran mekânda bir köşeye oturuyor.
+ * L içe (ve benzeri içbükey) tasarım gerçekte bir oda köşesine kurulur;
+ * mekânda düz duvarın önünde açık kitap gibi havada duruyordu (Rabia).
+ * Her kanadın arkasına duvar renginde bir yüzey çiziliyor, iki yüzey
+ * köşede buluşuyor. false yapılınca eski görünüm döner.
+ */
+const KOSE_DUVARI = true
 
 /*
  * ÇİZİMİN GERÇEK SINIRI ÖLÇÜLEREK BULUNUYOR.
@@ -297,6 +305,18 @@ export default function Birlesim2D({
     d.mx = (ax + x) / 2
     d.mz = (az + z) / 2
   }
+
+  /*
+   * İÇBÜKEY Mİ — eklem, iki ucu birleştiren çizginin ARKASINDA mı.
+   * Arka yön dilimde (−sin t, cos t); kirişte de aynı dönüşle (−cz, cx).
+   */
+  const kirisX = x
+  const kirisZ = z
+  const kirisBoy = Math.hypot(kirisX, kirisZ) || 1
+  const icbukey =
+    dilimler.length > 1 &&
+    dilimler.slice(1).some((d) => (d.ax * -kirisZ + d.az * kirisX) / kirisBoy > kirisBoy * 0.05)
+  const koseDuvari = KOSE_DUVARI && cerceve && icbukey
 
   /*
    * ARKA YÜZ KÖŞEDE GÖNYELİ.
@@ -710,8 +730,32 @@ export default function Birlesim2D({
               -derinlikPx / 2
             }px) rotateY(90deg)`,
           })
+          /* Köşe duvarı: kanadın arkasında, üstten/alttan ve dış uçlardan taşan yüzey. */
+          const duvarPayY = p.h * 0.18
+          const duvarUc = kirisBoy * 0.14
+          const duvarL = i === 0 ? duvarUc : 0
+          const duvarR = i === dilimler.length - 1 ? duvarUc : 0
+          /* Yüze göre hafif gölge: iki duvar aynı renkte olunca köşe okunmuyor. */
+          const duvarTon = Math.round(232 + 14 * Math.sin(d.t))
           return (
             <Fragment key={(p.e.id ?? 'e') + '-' + i}>
+            {koseDuvari && (
+              <div
+                aria-hidden="true"
+                data-kose-duvari="1"
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: boyPx - p.h - duvarPayY,
+                  width: d.w + duvarL + duvarR,
+                  height: p.h + duvarPayY * 2,
+                  marginLeft: -(d.w / 2 + duvarL),
+                  background: `rgb(${duvarTon}, ${duvarTon + 1}, ${duvarTon + 3})`,
+                  transform: `${yerlesim} translateZ(${-(derinlikPx + 2)}px)`,
+                  pointerEvents: 'none',
+                }}
+              />
+            )}
             {govdeVar && (
               <>
                 {/* Arka yüz: ön yüzün derinlik kadar geriye itilmiş kopyası. */}
