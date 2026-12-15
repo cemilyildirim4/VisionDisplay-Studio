@@ -73,7 +73,9 @@ const KASA_ARKA = '#15181d'
  * Her kanadın arkasına duvar renginde bir yüzey çiziliyor, iki yüzey
  * köşede buluşuyor. false yapılınca eski görünüm döner.
  */
-const KOSE_DUVARI = true
+/* KAPALI: Rabia "arkasına duvar eklemiş gibi" dedi; yerine ekranlar mekânın
+   kendi duvarlarına oturuyor (bkz. App.jsx lCokluMekan). */
+const KOSE_DUVARI = false
 
 /*
  * ÇİZİMİN GERÇEK SINIRI ÖLÇÜLEREK BULUNUYOR.

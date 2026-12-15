@@ -4501,7 +4501,38 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * giriliyor (leftCols / rightCols). Daha önce burada sütun sayısı ikiye
    * bölünüyordu; kullanıcı 4 + 2 dediyse ekranda yine 3 + 3 çiziliyordu.
    */
+  /*
+   * ═══════════════════════════════════════════════════════════════════
+   * İKİ EKRANLI L MEKÂNIN KENDİ DUVARLARINA OTURUYOR.
+   *
+   * L tipi tek ekranda bir kanat yan duvara, öteki arka duvara oturuyordu
+   * (lKoseGeometri). İki ayrı ekrandan kurulan L ise mekânda düz duvarın
+   * önünde açık kitap gibi duruyordu. Rabia: "bir ekran sola, diğeri
+   * ortaya". İçe açılan iki ekranlı L de aynı köşe çizimine veriliyor:
+   * 1. ekran sol duvarda, 2. ekran arka duvarda, mekânın kendi duvarları.
+   * Şart: iki ekran da düz, aynı satırda ve aynı yönde (yoksa tek bir
+   * köşe şeridi olarak çizilemez; eski çizim kalıyor).
+   * ═══════════════════════════════════════════════════════════════════
+   */
+  const lCokluMekan =
+    (scene === SALON_ID || scene === CEPHE_ID || !!fotoSahne?.duvarKutu) &&
+    scene !== 'ozel' &&
+    cokluAktif &&
+    /* L tipi düğmesi grubu 'açılı' + tek 90° eklem olarak saklıyor. */
+    (grup?.tip === 'l' ||
+      (grup?.tip === 'acili' && grup.eklemler?.length === 1 && Math.abs((grup.eklemler[0]?.aci ?? 0) - 90) < 1)) &&
+    (grup.lYon || 'ice') === 'ice' &&
+    ekranParcalari.length === 2 &&
+    ekranParcalari.every((x) => (x.type || 'flat') === 'flat') &&
+    ekranParcalari[0].rows === ekranParcalari[1].rows &&
+    (ekranParcalari[0].orientation || 'landscape') === (ekranParcalari[1].orientation || 'landscape')
+
   const lEkran = (() => {
+    if (lCokluMekan) {
+      const a = Math.max(1, ekranParcalari[0].cols || 1)
+      const b = Math.max(1, ekranParcalari[1].cols || 1)
+      return { cols: a + b, rows: Math.max(1, ekranParcalari[0].rows || 1), solCols: a, sagCols: b }
+    }
     const kanatlar = (toplam, sol, sag) => {
       const s = Math.max(1, Math.min(toplam - 1, Number(sol) || Math.ceil(toplam / 2)))
       const g = Math.max(1, Number(sag) || toplam - s)
@@ -4652,7 +4683,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      * Sığmıyorsa dönüş, sığan en yakın değere çekiliyor. Kullanıcı sürüklemeye
      * devam edebiliyor ama ekran kesilmiyor.
      */
-    const sol = Math.max(1, Math.ceil(lEkran.cols / 2))
+    /* Kanat sütunları girilmişse onlar (4 + 2 ise 4 + 2 çizilsin). */
+    const sol = lEkran.solCols || Math.max(1, Math.ceil(lEkran.cols / 2))
     const sag = Math.max(1, lEkran.cols - sol)
     const olcu = {
       tuvalW: tuvalBoyut.w,
@@ -4702,7 +4734,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const lKoseGeo = (() => {
     if (!lDuvarMekan || !lEkran) return null
     if (!(lOlcek > 0) || !(tuvalBoyut.w > 0)) return null
-    const sol = Math.max(1, Math.ceil(lEkran.cols / 2))
+    /* Kanat sütunları girilmişse onlar (4 + 2 ise 4 + 2 çizilsin). */
+    const sol = lEkran.solCols || Math.max(1, Math.ceil(lEkran.cols / 2))
     const sag = Math.max(1, lEkran.cols - sol)
     const onCols = lKose === 'sol' ? sag : sol
     const yanCols = lKose === 'sol' ? sol : sag
@@ -4739,7 +4772,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    */
   const cepheKoseYuzu = (() => {
     if (scene !== CEPHE_ID || !lEkran || !(cepheOlcegi > 0)) return null
-    const sol = Math.max(1, Math.ceil(lEkran.cols / 2))
+    /* Kanat sütunları girilmişse onlar (4 + 2 ise 4 + 2 çizilsin). */
+    const sol = lEkran.solCols || Math.max(1, Math.ceil(lEkran.cols / 2))
     const sag = Math.max(1, lEkran.cols - sol)
     const yanM = (lKose === 'sol' ? sol : sag) * cwM
     return cepheYanYuzu({
@@ -13253,7 +13287,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                 138 px/m; düz çizim ise 206 px/m ile çiziliyordu — panelde
                 yazan ölçekle ekranda görünen ölçü tutmuyordu.
               */
-              ekranGizle={(tasarimGizli && !olcuTamam) || olcuAraciAcik || yer3dAcik}
+              ekranGizle={(tasarimGizli && !olcuTamam) || olcuAraciAcik || yer3dAcik || (lCokluMekan && !!lKoseCizimi)}
               uc3dKatman={
                 uc3dKatmanVar
                   ? ({ koseler, genislik, yukseklik }) => (
@@ -13559,8 +13593,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
               tuvalH={tuvalBoyut.h}
               cols={lEkran?.cols || cols}
               rows={lEkran?.rows || rows}
-              content={content}
-              contentUrl={contentUrl}
+              /* İki ekranlı L'de ortak görsel 1. ekranınki. */
+              content={lCokluMekan ? ekranParcalari[0]?.content || content : content}
+              contentUrl={lCokluMekan ? ekranParcalari[0]?.contentUrl || contentUrl : contentUrl}
               model={previewModel}
             />
           )}
