@@ -438,57 +438,19 @@ function eklemVarsayilanAcisi(tip, j, uyeSayisi, aciliAci = 180) {
 }
 
 /*
- * ═══════════════════════════════════════════════════════════════════════
- * GÖRSEL EKRANA UYUYOR MU — TEK SATIRLIK UYARI.
+ * ÖNERİLEN GÖRSEL BOYUTU — içeriğin altında tek satır bilgi.
  *
- * Görsel varsayılan olarak ekranın dört köşesine ESNETİLİYOR. Oranlar
- * yakınsa kimse farkı görmüyor; 16:9 bir fotoğraf dikey bir ekrana
- * konunca ise insanlar eziliyor ve kullanıcı bunun kendi seçimi mi yoksa
- * program hatası mı olduğunu bilmiyordu. Oran %12den fazla tutmuyorsa
- * içeriğin altında ekranın gerçek piksel ölçüsünü söyleyen bir uyarı
- * çıkıyor — hazırlanacak görselin doğru boyutu bu.
- *
- * KAYDIRMA KALDIRILDI. Kırpılan görselin hangi kısmının görüneceğini
- * sürükleyerek seçmek için önce kartta bir önizleme kutusu, sonra açılır
- * bir pencere vardı. Kullanılmıyor ve yan panelde yer kaplıyordu; kırpma
- * artık hep ortadan. Geriye bir cümlelik uyarı ve sonundaki tek bağlantı
- * kaldı: kırparak doldur / esnet.
- * ═══════════════════════════════════════════════════════════════════════
+ * Oran tutmayınca uyarı ve "Kırparak doldur" bağlantısı çıkıyordu; Rabia
+ * kaldırttı: uyarı yok, kırpma yok, hazırlanacak görselin piksel ölçüsü hep
+ * yazıyor. Görsel ekrana her zaman esnetilerek oturuyor.
  */
-function GorselUyumu({ t, url, resW, resH, kirp, onKirp, onEsnet }) {
-  const [dogal, setDogal] = useState(null)
-  useEffect(() => {
-    setDogal(null)
-    if (!url) return undefined
-    let gecerli = true
-    const im = new Image()
-    im.onload = () => {
-      if (gecerli && im.naturalWidth > 0) setDogal({ w: im.naturalWidth, h: im.naturalHeight })
-    }
-    im.src = url
-    return () => {
-      gecerli = false
-    }
-  }, [url])
-
-  if (!url || !(resW > 0) || !(resH > 0) || !(dogal?.w > 0) || !(dogal?.h > 0)) return null
-  const ekranOran = resW / resH
-  const gorselOran = dogal.w / dogal.h
-  /* Oran farkı %12nin altındaysa ezilme gözle görülmüyor: susuyoruz. */
-  if (!kirp && Math.abs(gorselOran / ekranOran - 1) < 0.12) return null
-
+function OnerilenGorsel({ t, resW, resH }) {
+  if (!(resW > 0) || !(resH > 0)) return null
   return (
-    <p className="m-0 mt-1 text-[11.5px] leading-snug text-amber-600 dark:text-amber-400">
-      {t('kirp.uyari')
+    <p data-onerilen-gorsel="" className="m-0 mt-1 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
+      {t('icerik.onerilen')
         .replace('{0}', String(Math.round(resW)))
-        .replace('{1}', String(Math.round(resH)))}{' '}
-      <button
-        type="button"
-        onClick={kirp ? onEsnet : onKirp}
-        className="font-semibold underline underline-offset-2 transition-colors hover:text-amber-700 dark:hover:text-amber-300"
-      >
-        {kirp ? t('kirp.esnet') : t('kirp.doldur')}
-      </button>
+        .replace('{1}', String(Math.round(resH)))}
     </p>
   )
 }
@@ -1894,22 +1856,6 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * ekranlar havuzdan seçiyor ve hiçbir adres kendiliğinden bırakılmıyor.
    */
   const [icerikHavuzu, setIcerikHavuzu] = useState([])
-  /*
-   * ═══════════════════════════════════════════════════════════════════
-   * KIRPILARAK DOLDURULAN GÖRSELLER.
-   *
-   * Varsayılan esnetme: görsel ekranın dört köşesine çekiliyor, oranı
-   * tutmuyorsa eziliyor. Kullanıcı istediğinde o ekranın görseli oranı
-   * korunarak büyütülüp kırpılıyor. Burada hangi ekranın kırpıldığı ve
-   * görselin hangi kısmının göründüğü duruyor: { ekranId: {x, y} },
-   * x/y 0 ile 1 arasında (0 sol/üst, 1 sağ/alt).
-   *
-   * Ayar ekranın kaydına değil ayrı bir haritaya yazılıyor: kayıt yolu
-   * (taslak, teklif, PDF) kırpmayı bilmiyor ve bilmesi de gerekmiyor —
-   * kırpma bir GÖRÜNÜM ayarı, ürünün bir özelliği değil.
-   * ═══════════════════════════════════════════════════════════════════
-   */
-  const [icerikKirpma, setIcerikKirpma] = useState({})
   /*
    * "Bölünmüş": bu ekran içeriği, aynı içeriği bölünmüş seçen ÖTEKİ
    * ekranlarla paylaşıyor (bkz. icerikBolme.js). Tek başınaysa etkisi yok.
@@ -3423,9 +3369,6 @@ function App({ theme, onToggleTheme: temaDegistir }) {
            görseli göstermesin. */
         content: e.content || 'led',
         contentUrl: e.contentUrl || null,
-        /* Kırparak doldurma: bkz. icerikKirpma. */
-        kirp: !!icerikKirpma[e.id],
-        kirpKaydir: icerikKirpma[e.id] || null,
         /*
          * PAYLAŞIM KÜMESİ — görsel yalnızca bu küme boyunca yayılıyor.
          * Kümede olmayan ekran görseli kendi tamamında gösteriyor ve
@@ -10343,7 +10286,6 @@ function App({ theme, onToggleTheme: temaDegistir }) {
         boyM: spec?.H || 0,
         resW: spec?.resW || 0,
         resH: spec?.resH || 0,
-        /* Görsele uyan duvarı önerebilmek için (bkz. GorselUyumu). */
         kabinEnM: (ekranModeli?.widthMm || 0) / 1000,
         kabinBoyM: (ekranModeli?.heightMm || 0) / 1000,
         sut,
@@ -13164,13 +13106,6 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                * ekranlar parça gösterirken tekrar izlenimi veriyordu.
                */
               /*
-               * Tek ekran dalında kırpma, kartta kullanılan ANAHTARIN
-               * aynısıyla okunuyor (bkz. GorselUyumu). Çoklu ekranda her
-               * ekran kendi ayarını şeritten alıyor (bkz. icerikProplari).
-               */
-              kirp={!!icerikKirpma[ekranOzetleri[0]?.id]}
-              kirpKaydir={icerikKirpma[ekranOzetleri[0]?.id] || null}
-              /*
                * ═══════════════════════════════════════════════════════
                * ELDEKİ EKRANIN İÇERİĞİ DE KÜMEDEN OKUNUYOR.
                *
@@ -13642,8 +13577,6 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                * zaman aynı değer olmuyor (biri null, öteki undefined) ve
                * ayar yazıldığı hâlde çizime geçmiyordu.
                */
-              kirp={!!icerikKirpma[ekranOzetleri[0]?.id]}
-              kirpKaydir={icerikKirpma[ekranOzetleri[0]?.id] || null}
               /* Ekranın kendi kaydında tip yoksa panelden gelen değerler. */
               model={previewModel}
               resolution={resolution}
@@ -15127,58 +15060,11 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                             </button>
                           </div>
 
-                          {/*
-                            Görsel ekranın oranına uymuyorsa uyarı ve
-                            "Kırparak doldur" (bkz. GorselUyumu).
-                          */}
-                          <GorselUyumu
+                          {/* Hazırlanacak görselin ölçüsü. Bölünmüş görselde bütün ekranların toplamı. */}
+                          <OnerilenGorsel
                             t={t}
-                            url={icerikHavuzuTam.find((h) => h.id === e.havuzId)?.url || null}
-                            /*
-                             * BÖLÜNMÜŞ GÖRSEL BÜTÜN EKRANLARA YAYILIYOR:
-                             * karşılaştırılan ölçü tek ekran değil, ekranların
-                             * toplamı (bkz. tasarimDilimleri → sw, sh).
-                             */
                             resW={e.resW * (tasarimDilimleri.get(e.id)?.sw || 1)}
                             resH={e.resH * (tasarimDilimleri.get(e.id)?.sh || 1)}
-                            kirp={!!icerikKirpma[e.id]}
-                            /*
-                             * ═══════════════════════════════════════════
-                             * KIRPMA GÖRSELİN AYARI, TEK EKRANIN DEĞİL.
-                             *
-                             * Ayar yalnızca o anda seçili ekrana yazılıyordu.
-                             * "Her ekran ayrı" seçiliyken aynı görseli
-                             * gösteren iki ekrandan birinde "Kırparak doldur"
-                             * denince öteki esnetilmiş kalıyor ve yan yana
-                             * duran iki ekran AYNI görseli farklı gösteriyordu
-                             * — kullanıcının gördüğü hata buydu. Uyarı da
-                             * yalnızca seçili ekranın kartında çıktığı için
-                             * ötekinin ayarı gözden kaçıyor.
-                             *
-                             * Karar görselin kendisine ait: "bu görsel bu
-                             * orana kırpılarak mı sığsın". Bu yüzden bağlantı
-                             * aynı görseli gösteren BÜTÜN ekranlara yazıyor.
-                             * Farklı görseli olan ekran etkilenmiyor.
-                             * ═══════════════════════════════════════════
-                             */
-                            onKirp={() =>
-                              setIcerikKirpma((m) => {
-                                const yeni = { ...m }
-                                for (const x of ekranOzetleri) {
-                                  if (x.havuzId === e.havuzId) yeni[x.id] = { x: 0.5, y: 0.5 }
-                                }
-                                return yeni
-                              })
-                            }
-                            onEsnet={() =>
-                              setIcerikKirpma((m) => {
-                                const kalan = { ...m }
-                                for (const x of ekranOzetleri) {
-                                  if (x.havuzId === e.havuzId) delete kalan[x.id]
-                                }
-                                return kalan
-                              })
-                            }
                           />
 
                           {/*
