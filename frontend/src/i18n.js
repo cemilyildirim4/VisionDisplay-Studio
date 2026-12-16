@@ -618,6 +618,7 @@ const dict = {
   'oda.olculer': { tr: 'Ölçüleri göster', en: 'Show dimensions', ar: 'إظهار المقاسات' },
   'oda.sifirla': { tr: 'Baştan başla', en: 'Start over', ar: 'البدء من جديد' },
   'oda.karsidan': { tr: 'Karşıdan', en: 'Front view', ar: 'من الأمام' },
+  'oda.uzaktan': { tr: 'Uzaktan', en: 'From afar', ar: 'من بعيد' },
   'oda.koseden': { tr: 'Çaprazdan', en: 'Angled view', ar: 'بزاوية' },
   'sanal.duvar': { tr: 'Duvar', en: 'Wall', ar: 'الجدار' },
   'sanal.duvarEn': { tr: 'Genişlik', en: 'Width', ar: 'العرض' },

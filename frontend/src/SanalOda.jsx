@@ -153,7 +153,14 @@ function Oda({ en, boy, derin, ayar }) {
   const supurgelik = Math.min(0.08, boy * 0.04)
   return (
     <group>
-      <mesh position={[0, boy / 2, -DUVAR_KALINLIK / 2]} castShadow receiveShadow>
+      {/* Tıklamayı durduruyor: arkadan bakarken duvarın ardındaki ekran tutulmasın. */}
+      <mesh
+        position={[0, boy / 2, -DUVAR_KALINLIK / 2]}
+        castShadow
+        receiveShadow
+        onPointerDown={(e) => e.stopPropagation()}
+        onPointerOver={(e) => e.stopPropagation()}
+      >
         <boxGeometry args={[en, boy, DUVAR_KALINLIK]} />
         <meshStandardMaterial color={duvarRengi} roughness={0.95} />
       </mesh>
@@ -296,6 +303,12 @@ function Olcu({ a, b, metin, renk = OLCU_RENGI }) {
 }
 
 function Olculer({ en, boy, derin, k, b, yer, solVar, tavanVar }) {
+  /* Duvarın arkasından bakınca boşluk ölçüleri duvarın içinden görünmesin. */
+  const [arkada, setArkada] = useState(false)
+  useFrame(({ camera }) => {
+    const a = camera.position.z < -DUVAR_KALINLIK
+    if (a !== arkada) setArkada(a)
+  })
   const sol = -en / 2
   const x0 = sol + k.x
   const x1 = x0 + b.x
@@ -327,8 +340,8 @@ function Olculer({ en, boy, derin, k, b, yer, solVar, tavanVar }) {
   ].filter((p) => p.v > 0.015)
   return (
     <group>
-      {l.map((p) => <Olcu key={p.ad} a={p.a} b={p.b} metin={m(p.v)} />)}
-      {!yatik && k.z > 0.03 && <Olcu a={[x1 + 0.03, k.y, 0]} b={[x1 + 0.03, k.y, k.z]} metin={m(k.z)} />}
+      {!arkada && l.map((p) => <Olcu key={p.ad} a={p.a} b={p.b} metin={m(p.v)} />)}
+      {!arkada && !yatik && k.z > 0.03 && <Olcu a={[x1 + 0.03, k.y, 0]} b={[x1 + 0.03, k.y, k.z]} metin={m(k.z)} />}
       {/* Duvarın kendi ölçüsü: dışında; o yanda duvar/tavan varsa iç kenarda. */}
       <Olcu a={[sol, ustY, onZ]} b={[en / 2, ustY, onZ]} metin={m(en)} renk={gri} />
       <Olcu a={[solX, 0, onZ]} b={[solX, boy, onZ]} metin={m(boy)} renk={gri} />
@@ -402,13 +415,15 @@ function Sahne({
     } else {
       camera.position.set(hx, hy, yer === 'asili' ? Math.max(u, derin + 0.5) : u)
     }
+    /* Uzaktan: aynı yön, iki buçuk kat uzaktan. */
+    if (gorunum === 'uzak') camera.position.sub(new Vector3(hx, hy, hz)).multiplyScalar(2.5).add(new Vector3(hx, hy, hz))
     camera.updateProjectionMatrix()
     const c = kontrolRef.current
     if (c) {
       c.target.set(hx, hy, hz)
       c.update()
     }
-    setEnUzak(camera.position.distanceTo({ x: hx, y: hy, z: hz }) * 1.35)
+    setEnUzak(camera.position.distanceTo({ x: hx, y: hy, z: hz }) * (gorunum === 'uzak' ? 2 : 5))
     merkezRef.current = { x: hx, y: hy, z: hz, uzak: Math.hypot(camera.position.x - hx, camera.position.y - hy, camera.position.z - hz) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gorunum, sayac, en, boy, derin, yer, oran, !!kap, ayar.tavan, ayar.koseTaraf, gorunum === 'izleme' && !tutRef.current ? orta : null])
@@ -416,7 +431,7 @@ function Sahne({
   /*
    * ODA KADRAJDAN KAÇMIYOR. Bakılan nokta kurulan merkezden ancak
    * yakınlaştıkça ayrılabiliyor (tekerlek farenin gösterdiği yere gidiyor);
-   * uzaklaşınca kendiliğinden ortaya dönüyor. Zeminin altına da inilmiyor.
+   * uzaklaşınca kendiliğinden ortaya dönüyor.
    */
   useFrame(() => {
     const c = kontrolRef.current
@@ -435,7 +450,6 @@ function Sahne({
         camera.position.z += dz
       }
     }
-    if (ayar.zemin && camera.position.y < 0.06) camera.position.y = 0.06
   })
 
   /* SÜRÜKLEME: fareden ışın, ekranın durduğu düzlemle kesişim. */
@@ -528,11 +542,9 @@ function Sahne({
         zoomToCursor
         minDistance={0.5}
         maxDistance={enUzak}
-        /* Dönüş sınırlı: duvar hep görünür kalsın, tepeden ya da yandan boşluğa bakılmasın. */
-        minPolarAngle={yer === 'zemin' ? 0.2 : 1.05}
-        maxPolarAngle={yer === 'tavan' ? Math.PI - 0.35 : Math.PI / 2 + 0.2}
-        minAzimuthAngle={-0.85}
-        maxAzimuthAngle={0.85}
+        /* Dönüş serbest: her yönden, arkadan ve alttan da bakılabiliyor (Rabia). */
+        minPolarAngle={0}
+        maxPolarAngle={Math.PI}
         rotateSpeed={0.6}
       />
     </>
@@ -753,6 +765,7 @@ export default function SanalOda({
             {[
               ['karsi', 'oda.karsidan'],
               ['kose', 'oda.koseden'],
+              ['uzak', 'oda.uzaktan'],
               ...(yatik ? [] : [['izleme', 'sanal.mesafedenBak']]),
             ].map(([g, ad]) => (
               <button

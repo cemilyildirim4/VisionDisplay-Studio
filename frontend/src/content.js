@@ -173,7 +173,8 @@ export function ledDotSize(cellW, cellH) {
  * görünür. Diyot aralarındaki koyu boşluk görüntüyü söndürdüğü için burada
  * bir miktar telafi de yapılır — aksi halde fotoğraf soluk kalıyor.
  */
-export const LED_LIT_FILTER = 'saturate(1.3) brightness(1.18) contrast(1.06)'
+export const LED_CANLILIK = { doygunluk: 1.3, parlaklik: 1.18, karsitlik: 1.06 }
+export const LED_LIT_FILTER = `saturate(${LED_CANLILIK.doygunluk}) brightness(${LED_CANLILIK.parlaklik}) contrast(${LED_CANLILIK.karsitlik})`
 
 /**
  * Panel yüzeyindeki cam parlaması — üstten gelen ışığın yansıması.

@@ -7,7 +7,7 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { USDZExporter } from 'three/examples/jsm/exporters/USDZExporter.js'
 import * as THREE from 'three'
 import { useLang } from './useLang.js'
-import { curveDepthFor, DEFAULT_CONTENT_SRC } from './content.js'
+import { curveDepthFor, DEFAULT_CONTENT_SRC, LED_CANLILIK } from './content.js'
 import { videoSrcFor, createVideoElement } from './videoContent.js'
 import { birlesimDilimleri } from './birlesimOlcu.js'
 /* AR yerleştirme akışının görünen parçaları kamera ekranıyla ORTAK — bkz. ArYerlestirme.jsx */
@@ -77,6 +77,29 @@ const L_YARIM_ACI = Math.PI / 4
  * Tüm kabinler tek bir BufferGeometry'de birleştiriliyor (Instances bir kutuyu
  * paylaştığı için kabin başına farklı büküm veremezdi).
  */
+/*
+ * GÖRSEL TASARIM EKRANINDAKİYLE AYNI CANLILIKTA.
+ *
+ * Tasarım ekranı yayındaki görsele LED_LIT_FILTER uyguluyor (doygunluk,
+ * parlaklık, karşıtlık); 3B'de ham görsel çiziliyordu ve yanında soluk
+ * kalıyordu. CSS süzgecinin aynı hesabı burada, aynı sayılarla (sRGB'ye
+ * çevrildikten sonra) yapılıyor.
+ */
+const sayi = (v) => Number(v).toFixed(4)
+function ledCanlilik(shader) {
+  const { doygunluk, parlaklik, karsitlik } = LED_CANLILIK
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <colorspace_fragment>',
+    `#include <colorspace_fragment>
+    {
+      vec3 c = gl_FragColor.rgb;
+      c = clamp(mix(vec3(dot(c, vec3(0.213, 0.715, 0.072))), c, ${sayi(doygunluk)}), 0.0, 1.0);
+      c = clamp(c * ${sayi(parlaklik)}, 0.0, 1.0);
+      gl_FragColor.rgb = clamp((c - 0.5) * ${sayi(karsitlik)} + 0.5, 0.0, 1.0);
+    }`,
+  )
+}
+
 function esnekKabinGovdesi({ cabH, cabD, rows, R, aci, konkav }) {
   const totalH = rows * cabH
   const yAlt = -totalH / 2
@@ -452,7 +475,7 @@ function IcerikMalzemesi({ texture, uvOffset = 0, uvRepeat = 1, uvOffsetY = 0, u
     return undefined
   }, [dilim, texture])
 
-  if (dilim) return <meshBasicMaterial map={dilim} toneMapped={false} />
+  if (dilim) return <meshBasicMaterial map={dilim} toneMapped={false} onBeforeCompile={ledCanlilik} />
   /*
    * İÇERİK YOKSA KAPALI LED.
    *
@@ -743,7 +766,7 @@ function KupKapak({ kup, cabD, genel }) {
       <mesh position={[0, cabD / 2 + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[en, derin]} />
         {doku ? (
-          <meshBasicMaterial map={doku} toneMapped={false} />
+          <meshBasicMaterial map={doku} toneMapped={false} onBeforeCompile={ledCanlilik} />
         ) : (
           <meshStandardMaterial color="#0a0a0a" roughness={0.6} />
         )}
