@@ -328,7 +328,7 @@ function modelFormHatalari(form, seriesList) {
 }
 
 const inputCls =
-  'w-full max-w-full border border-neutral-300 rounded-lg px-2.5 py-2 min-h-[44px] text-sm text-neutral-800 focus:outline-none focus:border-brand'
+  'w-full max-w-full border border-neutral-300 dark:border-[#39414f] dark:bg-[#121821] dark:text-neutral-100 rounded-lg px-2.5 py-2 min-h-[44px] text-sm text-neutral-800 focus:outline-none focus:border-brand'
 
 function Banner({ message }) {
   if (!message) return null
@@ -1309,7 +1309,7 @@ export default function AdminPanel() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f7f9fc] dark:bg-[#0b0f16] text-[#1c1c2b] dark:text-neutral-100 font-sans">
+    <div className="min-h-screen bg-[#f7f9fc] dark:bg-[#0b0f16] text-[#1c1c2b] dark:text-neutral-100 font-sans dark:[color-scheme:dark]">
       <ConfirmDialog
         open={!!confirm}
         title={confirm?.title}
