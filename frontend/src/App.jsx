@@ -15094,8 +15094,13 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                           <GorselUyumu
                             t={t}
                             url={icerikHavuzuTam.find((h) => h.id === e.havuzId)?.url || null}
-                            resW={e.resW}
-                            resH={e.resH}
+                            /*
+                             * BÖLÜNMÜŞ GÖRSEL BÜTÜN EKRANLARA YAYILIYOR:
+                             * karşılaştırılan ölçü tek ekran değil, ekranların
+                             * toplamı (bkz. tasarimDilimleri → sw, sh).
+                             */
+                            resW={e.resW * (tasarimDilimleri.get(e.id)?.sw || 1)}
+                            resH={e.resH * (tasarimDilimleri.get(e.id)?.sh || 1)}
                             kirp={!!icerikKirpma[e.id]}
                             /*
                              * ═══════════════════════════════════════════
