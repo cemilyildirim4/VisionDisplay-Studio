@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -207,7 +207,7 @@ const Mekan3D = guvenliLazy(() => import('./Mekan3D.jsx'))
 /* Fotoğraf çözümlemesi ağır: ana pakete girmiyor, açılınca çekiliyor. */
 const MekanDene = guvenliLazy(() => import('./MekanDene.jsx'))
 /* Sanal mekân three.js'e dayanıyor; ana pakete girmiyor, açılınca çekiliyor. */
-const SanalMekan = guvenliLazy(() => import('./SanalMekan.jsx'))
+const SanalMekan = guvenliLazy(() => (SANAL_ODA ? import('./SanalOda.jsx') : import('./SanalMekan.jsx')))
 const DuvarIzgara = guvenliLazy(() => import('./DuvarIzgara.jsx'))
 
 /*

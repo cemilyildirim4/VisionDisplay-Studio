@@ -80,3 +80,10 @@ export const MEKAN_DENE_ACIK = false
  * koyuyor (duvarın 4 köşesi + en/boy). Kapatılırsa eski düz getirme döner.
  */
 export const GETIR_PERSPEKTIF = true
+
+/*
+ * SANAL MEKÂN BAŞTAN YAPILDI (bkz. SanalOda.jsx): aydınlık ortam, oda parçası
+ * ekleme, duvar rengi, sıfır dayama, tavana takma. false yapılınca eski koyu
+ * pencere (SanalMekan.jsx) geri geliyor.
+ */
+export const SANAL_ODA = true
