@@ -59,6 +59,7 @@ export default function LKoseEkran({
   const kabinH = geo.on.hPx / Math.max(1, rows)
   const diyot = !yayinda ? ledDotSize(kabinW, kabinH) : null
 
+  /* karart: 0 = ön yüz ışığı, 1 = yan yüz gölgesi; yayda ikisinin arası. */
   const kanatCiz = (kanat, ad, karart) => {
     const d = koseDonusumu(kanat.wPx, kanat.hPx, kanat.koseler)
     if (!d) return null
@@ -88,7 +89,7 @@ export default function LKoseEkran({
           backgroundPosition: `${-kanat.kaydir}px 0px`,
           backgroundRepeat: 'no-repeat',
           filter: karart
-            ? `brightness(${YAN_KARARTMA})${yayinda ? ' ' + LED_LIT_FILTER : ''}`
+            ? `brightness(${1 - (1 - YAN_KARARTMA) * karart})${yayinda ? ' ' + LED_LIT_FILTER : ''}`
             : yayinda
               ? LED_LIT_FILTER
               : undefined,
@@ -116,8 +117,10 @@ export default function LKoseEkran({
       style={{ width: tuvalW, height: tuvalH, pointerEvents: 'none' }}
     >
       {/* Düpedüz dururken hiçbir kanat karartılmıyor (bkz. icBukeyKose). */}
-      {kanatCiz(geo.yan, 'yan', geo.karartma !== false)}
-      {kanatCiz(geo.on, 'on', false)}
+      {kanatCiz(geo.yan, 'yan', geo.karartma !== false ? 1 : 0)}
+      {kanatCiz(geo.on, 'on', 0)}
+      {/* Yuvarlak köşe: kanatların arasındaki yay (bkz. lKose.js). */}
+      {geo.yay?.map((d, i) => kanatCiz(d, `yay${i}`, geo.karartma !== false ? d.oran : 0))}
     </div>
   )
 }

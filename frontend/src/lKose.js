@@ -54,6 +54,51 @@ export const VARSAYILAN_ODA_DERINLIGI_ORANI = 1
  *          ya da geçersiz girdide null. `kaydir`, kanadın içerik şeridindeki
  *          yatay başlangıcı (px) — içerik iki kanatta kesintisiz aksın diye.
  */
+/*
+ * YUVARLAK KÖŞE — tasarım ekranındaki yayın aynısı (bkz. birlesimOlcu.js).
+ *
+ * payM: her kanadın ucundan yaya giren uzunluk. Yüzeyin boyu değişmiyor;
+ * yay köşeyi içeriden kestiği için düz kısımlar köşeden 'teget' kadar
+ * uzakta başlıyor. kayma = kanat ucunun keskin köşeye göre ötelenmesi.
+ */
+export function koseYayOlcusu(payM, kirilmaDerece = 90) {
+  const aci = Math.max(30, Math.min(179, Number(kirilmaDerece) || 90))
+  const phi = ((180 - aci) * Math.PI) / 180
+  if (!(payM > 0) || !(phi > 0)) return null
+  const R = (2 * payM) / phi
+  const teget = R * Math.tan(phi / 2)
+  return { phi, R, teget, kayma: teget - payM }
+}
+
+/* Yayın dilim sayısı: çift olmalı (duvar dokusu ortada aynalanıyor). */
+const YAY_DILIM = 16
+
+/*
+ * Yay boyunca dilimler. a0/a1: yayın başından (ön duvar) itibaren açı oranı.
+ * Dilimler yan komşusunun altına biraz giriyor; aksi hâlde aralarında kıl
+ * payı çizgiler görünüyor.
+ */
+function yayDilimleri({ yay, solMu, xk, m, f, kx, ky, ust, alt }) {
+  const yon = solMu ? 1 : -1
+  const nokta = (o, y) => {
+    const q = o * yay.phi
+    const u = yay.teget - yay.R * Math.sin(q)
+    const z = yay.R * (1 - Math.cos(q))
+    const s = f / (f - Math.min(z, f * 0.85))
+    return { x: kx + (xk + yon * u * m - kx) * s, y: ky + (y - ky) * s }
+  }
+  return Array.from({ length: YAY_DILIM }, (_, i) => {
+    const a0 = i / YAY_DILIM
+    const a1 = Math.min(1, (i + 1.25) / YAY_DILIM)
+    const [sol, sag] = solMu ? [a1, a0] : [a0, a1]
+    return {
+      a0,
+      a1,
+      koseler: [nokta(sol, ust), nokta(sag, ust), nokta(sag, alt), nokta(sol, alt)],
+    }
+  })
+}
+
 export function lKoseGeometri({
   tuvalW,
   tuvalH,
@@ -81,6 +126,8 @@ export function lKoseGeometri({
    * şekil alsın").
    */
   kirilmaDerece = 90,
+  /* Yuvarlak köşede her kanattan yaya giren uzunluk (m); 0 = köşeli. */
+  kosePayM = 0,
 }) {
   if (!(tuvalW > 0) || !(tuvalH > 0) || !(pxPerM > 0)) return null
   if (!(duvarWm > 0) || !(duvarHm > 0)) return null
@@ -190,6 +237,55 @@ export function lKoseGeometri({
       },
       toplamWpx,
       kose: 'orta',
+    }
+  }
+
+  /* Köşe yuvarlaksa iki düz kanat + aradaki yay (bkz. koseYayOlcusu). */
+  const yay = koseYayOlcusu(Math.min(kosePayM, onM * 0.45, yanM * 0.45), kirilmaDerece)
+  if (yay) {
+    const pay = Math.min(kosePayM, onM * 0.45, yanM * 0.45)
+    /* Düz kanatlar yayın altına 1 cm giriyor: dikişte aralık kalmasın. */
+    const bindir = Math.min(0.01, pay * 0.3)
+    const x0 = xk + (solMu ? 1 : -1) * (yay.teget - bindir) * m
+    const x1 = xk + (solMu ? 1 : -1) * (yay.kayma + onM) * m
+    const d0 = yay.teget - bindir
+    const d1 = Math.min(yay.kayma + yanM, (f * 0.85) / sinPhi)
+    const onW = (onM - pay + bindir) * m
+    const yanW = (yanM - pay + bindir) * m
+    const onSol = solMu ? x0 : x1
+    const onSag = solMu ? x1 : x0
+    const yanSol = solMu ? d1 : d0
+    const yanSag = solMu ? d0 : d1
+    const dilimler = yayDilimleri({ yay, solMu, xk, m, f, kx, ky, ust, alt })
+    const boy = 2 * pay * m
+    return {
+      on: {
+        koseler: [
+          { x: onSol, y: ust },
+          { x: onSag, y: ust },
+          { x: onSag, y: alt },
+          { x: onSol, y: alt },
+        ],
+        wPx: onW,
+        hPx,
+        kaydir: solMu ? toplamWpx - onW : 0,
+      },
+      yan: {
+        koseler: [yanNokta(yanSol, ust), yanNokta(yanSag, ust), yanNokta(yanSag, alt), yanNokta(yanSol, alt)],
+        wPx: yanW,
+        hPx,
+        kaydir: solMu ? 0 : toplamWpx - yanW,
+      },
+      yay: dilimler.map((d) => ({
+        koseler: d.koseler,
+        wPx: (d.a1 - d.a0) * boy,
+        hPx,
+        /* İçerikteki yeri: sol köşede yay sağdan sola, sağ köşede soldan sağa. */
+        kaydir: solMu ? (yanM + pay) * m - d.a1 * boy : (onM - pay) * m + d.a0 * boy,
+        oran: (d.a0 + Math.min(1, d.a0 + 1 / YAY_DILIM)) / 2,
+      })),
+      toplamWpx,
+      kose: solMu ? 'sol' : 'sag',
     }
   }
 
@@ -603,6 +699,48 @@ export function icBukeyKose({
     donenSol: solSekil >= sagSekil,
     /* Düpedüz dururken hiçbir kanat karartılmıyor. */
     karartma: sekilliMi,
+  }
+}
+
+/*
+ * DUVARIN YUVARLAK KÖŞESİ — ekranın oturduğu yay, tavandan tabana.
+ * Dilim dizisi döner (bkz. yayDilimleri); hesap cepheYanYuzu ile aynı.
+ */
+export function duvarYayi({
+  tuvalW,
+  tuvalH,
+  pxPerM,
+  duvarWm,
+  duvarHm,
+  kose = 'sol',
+  kacisKaymasi = 0,
+  kirilmaDerece = 90,
+  gozM = null,
+  kosePayM = 0,
+}) {
+  const yay = koseYayOlcusu(kosePayM, kirilmaDerece)
+  if (!yay || kose === 'orta') return null
+  if (!(tuvalW > 0) || !(tuvalH > 0) || !(pxPerM > 0) || !(duvarWm > 0) || !(duvarHm > 0)) return null
+  const m = pxPerM
+  const cx = tuvalW / 2
+  const cy = tuvalH / 2
+  const tabanY = cy + (duvarHm * m) / 2
+  const k = Math.max(tuvalW / (duvarWm * m), tuvalH / (duvarHm * m)) * 1.06
+  if (!(k > 1)) return null
+  const solMu = kose !== 'sag'
+  return {
+    teget: yay.teget,
+    dilimler: yayDilimleri({
+      yay,
+      solMu,
+      xk: cx + ((solMu ? -1 : 1) * duvarWm * m) / 2,
+      m,
+      f: (duvarWm * k) / (k - 1),
+      kx: cx + (Number(kacisKaymasi) || 0),
+      ky: gozM > 0 ? tabanY - Math.min(gozM, duvarHm * 0.8) * m : cy,
+      ust: cy - (duvarHm * m) / 2,
+      alt: tabanY,
+    }),
   }
 }
 

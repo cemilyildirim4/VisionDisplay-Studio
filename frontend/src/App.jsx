@@ -36,7 +36,7 @@ import {
   EN_AZ_PIKSEL,
 } from './referansOlcek.js'
 import { durusDortgeni, faredenDurus, durusaOturt, kutuGovdesi } from './durusKutusu.js'
-import { birlesimKapladigi } from './birlesimOlcu.js'
+import { birlesimKapladigi, KOSE_PAYI } from './birlesimOlcu.js'
 import { kupOlculeri, kupCizimKutusu, KUP_CIZIM_PAYI } from './Kup2D.jsx'
 import ReferansSecici from './ReferansSecici.jsx'
 import OlcuSihirbazi from './OlcuSihirbazi.jsx'
@@ -45,6 +45,7 @@ import { KIOSK_MODELLERI, kioskModeli, kioskEkranOlcusu } from './kioskModelleri
 import { KioskSimge, govdeSinirlari } from './KioskGovde.jsx'
 import Onay from './Onay.jsx'
 import LKoseEkran from './LKoseEkran.jsx'
+import DuvarYayi from './DuvarYayi.jsx'
 import EkEkranlar from './EkEkranlar.jsx'
 /* Sağ panelde ne görünüyor — tek yerden açma/kapama (hiçbiri silinmedi). */
 import { PANEL } from './panelOzellikleri.js'
@@ -129,7 +130,7 @@ function SekilTus({ onClick, etiket, yol }) {
     </button>
   )
 }
-import { lKoseGeometri, lKoseYanKanat, cepheYanYuzu, icBukeyKose } from './lKose.js'
+import { lKoseGeometri, lKoseYanKanat, cepheYanYuzu, icBukeyKose, duvarYayi, koseYayOlcusu } from './lKose.js'
 /* Alan içine yerleştirme ve sığdırma — ikisi de hazır (bkz. homografi.js). */
 import { dortgenNoktasi, sigdirDortgen, koseDonusumu } from './homografi.js'
 
@@ -4580,6 +4581,17 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   })()
 
   /*
+   * KÖŞE BİÇİMİ MEKÂNDA DA GEÇERLİ. Köşeli/Yuvarlak seçimi yalnızca tasarım
+   * ekranında çiziliyordu; mekânda köşe hep keskindi. Yayın payı tasarım
+   * ekranındakiyle aynı oran (bkz. birlesimOlcu KOSE_PAYI). 0 = köşeli.
+   */
+  const lKosePayM =
+    lCokluMekan && lEkran && lKoseSecim !== 'orta' && (grup?.eklemler?.[0]?.kose || 'yuvarlak') === 'yuvarlak'
+      ? Math.min(lEkran.solCols, lEkran.sagCols) * cwM * KOSE_PAYI
+      : 0
+  const lYayKayma = koseYayOlcusu(lKosePayM, lKirilma)?.kayma || 0
+
+  /*
    * MEKÂN DENEMESİNİN KANATLARI.
    *
    * "Kendi mekânında dene" tasarımı fotoğrafa gerçek perspektifle
@@ -4726,7 +4738,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     }
     const PAY = 8
     const sigiyor = (deger) => {
-      const g = lKoseGeometri({ ...olcu, kacisKaymasi: deger, gozM: scene === SALON_ID ? 1.6 : null, kirilmaDerece: lKirilma })
+      const g = lKoseGeometri({ ...olcu, kacisKaymasi: deger, gozM: scene === SALON_ID ? 1.6 : null, kirilmaDerece: lKirilma, kosePayM: lKosePayM })
       if (!g) return false
       const h = [...g.on.koseler, ...g.yan.koseler]
       const xs = h.map((q) => q.x)
@@ -4781,8 +4793,26 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       /* Salon göz hizasından bakıyor: kaçış noktası aynı olsun. */
       gozM: scene === SALON_ID ? 1.6 : null,
       kirilmaDerece: lKirilma,
+      kosePayM: lKosePayM,
     })
   })()
+
+  /* Mekânın duvarı da aynı yayla dönüyor: ekran boşta kalmasın. */
+  const lDuvarYayi =
+    lKosePayM > 0 && lKoseGeo && lDuvarMekan
+      ? duvarYayi({
+          tuvalW: tuvalBoyut.w,
+          tuvalH: tuvalBoyut.h,
+          pxPerM: lOlcek,
+          duvarWm: mekanDuvarWm,
+          duvarHm: mekanDuvarHm,
+          kose: lKose,
+          kacisKaymasi: lCizimMekan ? lKacisKaymasi : 0,
+          gozM: scene === SALON_ID ? 1.6 : null,
+          kirilmaDerece: lKirilma,
+          kosePayM: lKosePayM,
+        })
+      : null
 
   /*
    * KAMERANIN DÖNÜŞÜ — yalnızca L tipinde ve çizilmiş mekânda.
@@ -4839,7 +4869,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       duvarWm: mekanDuvarWm,
       duvarHm: mekanDuvarHm,
       kose: lKose,
-      derinlikM: yanM + 0.04,
+      derinlikM: yanM + lYayKayma + 0.04,
       kacisKaymasi: lKacisKaymasi,
       kirilmaDerece: lKirilma,
       gozM: 1.6,
@@ -4885,7 +4915,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     if (!(yanM > 0)) return null
     /* Ön duvarda ekranın yanında kalan pay kadar (en az 4 cm). */
     const pay = Math.max(0.04, (mekanDuvarHm - lEkran.rows * chM) / 2)
-    const derinlikM = yanM + pay
+    const derinlikM = yanM + lYayKayma + pay
     const koseler = cepheYanYuzu({
       tuvalW: tuvalBoyut.w,
       tuvalH: tuvalBoyut.h,
@@ -4897,7 +4927,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       kirilmaDerece: lKirilma,
     })
     if (!koseler) return null
-    return { koseler, derinlikM, duvarWm: mekanDuvarWm, kose: lKose }
+    return { koseler, derinlikM, duvarWm: mekanDuvarWm, kose: lKose, yay: lDuvarYayi }
   })()
 
   const sahneOlcekVarsayilan = panoOlcek || fotoOlcek || salonOlcegi || cepheOlcegi
@@ -13687,6 +13717,16 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                 strokeWidth="1"
               />
             </svg>
+          )}
+          {/* Çizilmiş mekânda duvarın yuvarlak köşesi (fotoğraflıda DuvarKose çiziyor). */}
+          {lCizimMekan && lDuvarYayi && !lKoseKipi && !refKipi && (
+            <DuvarYayi
+              dilimler={lDuvarYayi.dilimler}
+              tuvalW={tuvalBoyut.w}
+              tuvalH={tuvalBoyut.h}
+              solMu={lKose !== 'sag'}
+              cephe={scene === CEPHE_ID}
+            />
           )}
           {lKoseCizimi && !lKoseKipi && !refKipi && (
             <LKoseEkran

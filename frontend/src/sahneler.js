@@ -152,6 +152,8 @@ export const SAHNELER = [
      * duruyor (bkz. DuvarDilim).
      */
     duvarKaide: false,
+    /* Süpürgeliğin duvarKutu altında kalan boyu (kaynak piksel): yan duvarda da sürüyor (bkz. DuvarKose). */
+    supurgelikPx: 10,
     maskeli: false, // fotografta kendi LED yuzeyi yok
     /*
      * MEKÂNIN GERÇEK ÖLÇÜLERİ (yaklaşık).

@@ -29,6 +29,12 @@ export function cepheOlcek(tuvalW, tuvalH, duvarWm, duvarHm) {
   return mekanOlcegi(tuvalW, tuvalH, duvarWm, duvarHm)
 }
 
+/* Dörtgenin dikey kenarlarında a–b oranları arasında kalan şerit (0 üst, 1 alt). */
+const serit = ([su, gu, ga, sa], a, b) => {
+  const n = (u, v, k) => `${u.x + (v.x - u.x) * k},${u.y + (v.y - u.y) * k}`
+  return [n(su, sa, a), n(gu, ga, a), n(gu, ga, b), n(su, sa, b)].join(' ')
+}
+
 export default function Cephe({
   wPx,
   hPx,
@@ -332,12 +338,17 @@ export default function Cephe({
           cephenin altında kalsın, üstüne binmesin.
         */}
         {yanYuz && (
-          <polygon
-            points={yanYuz.map((p) => `${p.x},${p.y}`).join(' ')}
-            fill="url(#cephe-yuzey)"
-            /* Yan yüz ışığı daha az alıyor: köşeyi okutan şey bu fark. */
-            opacity="0.82"
-          />
+          <>
+            {/* Kaldırıma düşen gölge yan yüzün dibinde de sürüyor. */}
+            <polygon points={serit(yanYuz, 1, 1 + (kaldirimH * 0.45) / duvarH)} fill="#5c626a" opacity="0.28" />
+            {/* Opak: yarı saydamken arkasındaki ufuk çizgisi görünüyordu. */}
+            <polygon points={serit(yanYuz, 0, 1)} fill="url(#cephe-yuzey)" />
+            {/* Çatı şeridi ve zemin bandı (basamak) ön yüzdekiyle aynı oranda. */}
+            <polygon points={serit(yanYuz, 0, 0.022)} fill="#ffffff" opacity="0.75" />
+            <polygon points={serit(yanYuz, 0.97, 1)} fill="#c3cad3" opacity="0.7" />
+            {/* Yan yüz ışığı daha az alıyor: köşeyi okutan şey bu fark. */}
+            <polygon points={serit(yanYuz, 0, 1)} fill="#2b3442" opacity="0.12" />
+          </>
         )}
         {/* CEPHE — ekranın monte edildiği yüzey */}
         <rect x={sol} y={ust} width={duvarW} height={duvarH} fill="url(#cephe-yuzey)" />

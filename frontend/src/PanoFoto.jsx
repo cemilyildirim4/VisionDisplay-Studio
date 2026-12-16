@@ -226,7 +226,13 @@ export default function PanoFoto({
             boyadığı için önce çizilse üstünü kapatırlardı.
           */}
           {dilimliDuvar && duvarKosesi && (
-            <DuvarKose sahne={sahne} kutu={sahne.duvarKutu} yuz={duvarKosesi} />
+            <DuvarKose
+              sahne={sahne}
+              kutu={sahne.duvarKutu}
+              yuz={duvarKosesi}
+              tuvalH={tuvalH}
+              duvarHpx={duvarHmEtiket * pxPerM}
+            />
           )}
           {/*
             MEKÂNIN GERÇEK ÖLÇÜLERİ.

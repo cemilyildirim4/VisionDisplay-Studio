@@ -62,7 +62,7 @@ const EN_COK_DILIM = 12
  * panelin düz kalması. İki komşunun küçüğüne göre alınıyor ki kısa bir
  * ekran baştan sona yaya dönüşmesin.
  */
-const KOSE_PAYI = 0.12
+export const KOSE_PAYI = 0.12
 
 /**
  * Zincirin dilimleri: [{ i (parça sırası), w (en), t (açı), u0 (parçanın
