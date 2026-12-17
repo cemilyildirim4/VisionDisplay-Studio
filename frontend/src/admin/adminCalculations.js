@@ -69,3 +69,21 @@ export function btuText(watts) {
   if (!Number.isFinite(w) || w <= 0) return '—'
   return `${fmtNum(w * 3.412, 0)} BTU/saat`
 }
+
+/** Duvarı tuvale sığdırır; 1. ekran önizlemesindeki dolulukla aynı fikir. */
+export function fitPreview({ wallW, wallH, boxW, boxH, pad = 56 }) {
+  const ww = Number(wallW)
+  const wh = Number(wallH)
+  const bw = Number(boxW)
+  const bh = Number(boxH)
+  if (!(ww > 0) || !(wh > 0) || !(bw > 40) || !(bh > 40)) return null
+  const availW = Math.max(40, bw - pad * 2)
+  const availH = Math.max(40, bh - pad * 2)
+  const pxPerM = Math.min(availW / ww, availH / wh)
+  if (!(pxPerM > 0)) return null
+  return {
+    pxPerM,
+    wallPxW: ww * pxPerM,
+    wallPxH: wh * pxPerM,
+  }
+}

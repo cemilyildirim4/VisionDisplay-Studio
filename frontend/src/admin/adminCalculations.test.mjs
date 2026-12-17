@@ -1,6 +1,7 @@
 import {
   actualScreenM,
   calculationsReadyError,
+  fitPreview,
   gridFromScreen,
   metersToMm,
   modulesAlong,
@@ -51,6 +52,10 @@ kontrol(
     hasMiniPc: false,
   }) === null,
 )
+
+const preview = fitPreview({ wallW: 5, wallH: 3, boxW: 800, boxH: 480, pad: 40 })
+kontrol('önizleme duvarı tuvale sığar', preview && preview.wallPxW <= 720 && preview.wallPxH <= 400)
+kontrol('önizleme oranı duvarla aynı', Math.abs(preview.wallPxW / preview.wallPxH - 5 / 3) < 0.001)
 
 if (hata) {
   console.error(`\n${hata} test başarısız.`)

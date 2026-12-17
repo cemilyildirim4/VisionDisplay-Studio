@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { API_URL, apiFetch } from '../apiClient.js'
 import { money, normalizeProduct } from './campaignForm.js'
 import { HARDWARE_LABELS, pickDefaultCabin } from './campaignSimulate.js'
+import LedHesapGorseli from './LedHesapGorseli.jsx'
 import {
   actualScreenM,
   btuText,
@@ -143,8 +144,21 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
         <h2 className="text-sm font-semibold m-0">LED ekran hesabı</h2>
         <p className="text-xs text-neutral-500 dark:text-neutral-400 m-0 mt-1">
           Duvar ve LED ekran ölçüleriyle mevcut motorun 5 kalemini (panel, PSU, alıcı kart, patch, işlemci)
-          sayısal kontrol edin. Mini PC seçilirse o satır da eklenir. Görsel veya teklif kaydı oluşmaz.
+          sayısal kontrol edin. Mini PC seçilirse o satır da eklenir. Üstteki görsel 1. ekran hesabının
+          büyüğüdür; teklif kaydı oluşmaz.
         </p>
+      </div>
+
+      <div className="px-5 pt-4">
+        <LedHesapGorseli
+          wallW={wallW}
+          wallH={wallH}
+          screenW={actual.widthM || screenW}
+          screenH={actual.heightM || screenH}
+          cols={grid.cols}
+          rows={grid.rows}
+          overflow={fits === false}
+        />
       </div>
 
       <div className="px-5 py-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
