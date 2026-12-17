@@ -254,30 +254,35 @@ public class CampaignsController : ControllerBase
 
             foreach (var reward in tier.Rewards)
             {
-                var kind = (reward.ProductKind ?? "").Trim().ToLowerInvariant();
-                if (!CampaignProductKinds.All.Contains(kind))
-                    return "Geçersiz ürün türü.";
-                if (kind != CampaignProductKinds.CampaignProduct)
-                    return "Ödül ürünü Kampanya Ürünleri kataloğundan seçilmelidir.";
-                if (reward.ProductId <= 0)
-                    return "Geçersiz ürün kimliği.";
-
-                var product = await _products.FindAsync(kind, reward.ProductId);
-                if (product is null)
-                    return "Ödül ürünü katalogda bulunamadı.";
-                if (!product.IsActive)
-                    return $"Ödül ürünü pasif: {product.Name}.";
-
                 var type = (reward.RewardType ?? "").Trim();
-                if (string.Equals(type, CampaignRewardTypes.Gift, StringComparison.OrdinalIgnoreCase))
+                var isGift = string.Equals(type, CampaignRewardTypes.Gift, StringComparison.OrdinalIgnoreCase);
+                var isDiscount = string.Equals(type, CampaignRewardTypes.Discount, StringComparison.OrdinalIgnoreCase);
+                if (!isGift && !isDiscount)
+                    return "Ödül türü Gift veya Discount olmalıdır.";
+
+                var kind = (reward.ProductKind ?? "").Trim().ToLowerInvariant();
+                if (isGift || reward.ProductId > 0)
+                {
+                    if (!CampaignProductKinds.All.Contains(kind))
+                        return "Geçersiz ürün türü.";
+                    if (kind != CampaignProductKinds.CampaignProduct)
+                        return "Ödül ürünü Kampanya Ürünleri kataloğundan seçilmelidir.";
+                    if (reward.ProductId <= 0)
+                        return "Geçersiz ürün kimliği.";
+
+                    var product = await _products.FindAsync(kind, reward.ProductId);
+                    if (product is null)
+                        return "Ödül ürünü katalogda bulunamadı.";
+                    if (!product.IsActive)
+                        return $"Ödül ürünü pasif: {product.Name}.";
+                }
+
+                if (isGift)
                 {
                     if (reward.DiscountType is not null || reward.DiscountValue is not null)
                         return "Hediye ödülünde indirim tipi/değeri olamaz.";
                     continue;
                 }
-
-                if (!string.Equals(type, CampaignRewardTypes.Discount, StringComparison.OrdinalIgnoreCase))
-                    return "Ödül türü Gift veya Discount olmalıdır.";
                 if (string.Equals(reward.DiscountType, CampaignDiscountTypes.Percentage, StringComparison.OrdinalIgnoreCase))
                 {
                     if (reward.DiscountValue is null or < 0 or > 100)

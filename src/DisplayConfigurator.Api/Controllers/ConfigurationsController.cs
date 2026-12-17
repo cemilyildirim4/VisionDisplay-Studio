@@ -150,6 +150,7 @@ public class ConfigurationsController : ControllerBase
         [FromQuery] int cols,
         [FromQuery] int rows,
         [FromQuery] bool hasMiniPc = false,
+        [FromQuery] int? miniPcId = null,
         [FromQuery] string? connectionType = null)
     {
         try
@@ -161,6 +162,7 @@ public class ConfigurationsController : ControllerBase
                 Cols = cols,
                 Rows = rows,
                 HasMiniPc = hasMiniPc,
+                MiniPcId = hasMiniPc ? miniPcId : null,
                 ConnectionType = connectionType,
             };
             var result = await _configurationService.PreviewAsync(dto);

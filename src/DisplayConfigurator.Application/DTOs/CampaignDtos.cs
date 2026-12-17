@@ -189,9 +189,12 @@ public class CampaignEvaluateResultDto
     public CampaignTier? NextTier { get; set; }
     public decimal? AmountToNextTier { get; set; }
     public string? NextRewardLabel { get; set; }
+    public string? NextProductName { get; set; }
+    public string? NextProductImageUrl { get; set; }
     public string? UpsellMessage { get; set; }
     public IReadOnlyList<CampaignRewardOption> EligibleRewards { get; set; } = [];
     public IReadOnlyList<CampaignRewardChoiceDto> RewardChoices { get; set; } = [];
+    public IReadOnlyList<CampaignRewardChoiceDto> NextRewardChoices { get; set; } = [];
 }
 
 public class CampaignVersionDto

@@ -10,6 +10,7 @@ import { useSession } from '../SessionContext.jsx'
 import HardwareCatalogSection from './HardwareCatalogSection.jsx'
 import LaborMultiplierSection from './LaborMultiplierSection.jsx'
 import CampaignsSection from './CampaignsSection.jsx'
+import AdminCalculationsPanel from './AdminCalculationsPanel.jsx'
 import ExcelAktarim from './ExcelAktarim.jsx'
 import { mmYazi } from '../birim.js'
 import { turkiyeTarihSaat } from '../turkiyeSaati.js'
@@ -52,6 +53,7 @@ const TAB_GROUPS = [
       { key: 'series', label: 'Seriler' },
       { key: 'hardware', label: 'Donanım' },
       { key: 'labor', label: 'İşçilik Çarpanı' },
+      { key: 'calculations', label: 'Hesaplamalar' },
     ],
   },
   {
@@ -2054,6 +2056,10 @@ export default function AdminPanel() {
               </div>
             </div>
           </>
+        )}
+
+        {tab === 'calculations' && (
+          <AdminCalculationsPanel oturumDustu={oturumDustu} />
         )}
 
         {tab === 'campaigns' && (

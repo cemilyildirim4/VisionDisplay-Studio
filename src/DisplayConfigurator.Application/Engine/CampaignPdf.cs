@@ -61,7 +61,25 @@ public static class CampaignPdf
         var baseTotal = CampaignCalculator.NetSubtotal(hardwareSubtotal, laborCost);
         if (campaign is null || IsGift(campaign))
             return baseTotal;
+        /*
+         * Ürünsüz (teklif) indirimi nihai fiyattan düşülür. Katalog SKU
+         * indirimi LED toplamına karışmaz; o satır fiyat kutusunda ayrıca durur.
+         */
+        if (string.IsNullOrWhiteSpace(campaign.ProductName) && campaign.DiscountAmount > 0)
+            return CampaignCalculator.RoundMoney(Math.Max(0m, baseTotal - campaign.DiscountAmount));
         return baseTotal;
+    }
+
+    /// <summary>Müşteri fiyat kutusunda hediye (üstte) ve alınan indirim.</summary>
+    public static IReadOnlyList<(string Label, string Value)> ClientPriceHighlights(PdfCampaignReward? reward)
+    {
+        var lines = new List<(string, string)>();
+        if (reward is null) return lines;
+        if (IsGift(reward) && !string.IsNullOrWhiteSpace(reward.ProductName))
+            lines.Add(("Hediye ürün", reward.ProductName));
+        if (!IsGift(reward) && reward.DiscountAmount > 0)
+            lines.Add(("Aldığınız indirim", DiscountLabel(reward)));
+        return lines;
     }
 
     public static IReadOnlyList<(string Label, string Value)> ClientLines(PdfCampaignReward reward)
@@ -72,8 +90,9 @@ public static class CampaignPdf
             ("Kademe", string.IsNullOrWhiteSpace(reward.TierName)
                 ? CampaignCalculator.FormatUsdMoney(reward.BasePrice)
                 : $"{reward.TierName} ({CampaignCalculator.FormatUsdMoney(reward.BasePrice)})"),
-            ("Ürün", reward.ProductName),
         };
+        if (!string.IsNullOrWhiteSpace(reward.ProductName))
+            lines.Add(("Ürün", reward.ProductName));
         if (IsGift(reward))
         {
             lines.Add(("Durum", GiftBadge));

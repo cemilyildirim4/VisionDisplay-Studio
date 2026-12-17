@@ -117,6 +117,9 @@ export function normalizeProduct(kind, item) {
     category: item.category || '',
     description: item.description || '',
     featured: !!item.featured,
+    widthMm: Number(item.widthMm) || 0,
+    heightMm: Number(item.heightMm) || 0,
+    pixelPitchMm: Number(item.pixelPitchMm) || 0,
   }
 }
 
@@ -148,7 +151,7 @@ export function campaignGiveawaySummary(form, catalog) {
       const listPrice = product?.price ?? 0
       rows.push({
         tierName: tier.name || 'Kademe',
-        productName: product?.name || 'Ürün seçilmedi',
+        productName: product?.name || (reward.rewardType === REWARD_DISCOUNT ? 'Teklif indirimi' : 'Ürün seçilmedi'),
         listPrice,
         giveaway: product ? rewardGiveaway(reward, listPrice) : null,
         rewardType: reward.rewardType,
@@ -227,8 +230,8 @@ export function toApiPayload(form) {
       rewards: (tier.rewards || []).map((reward) => {
         const gift = reward.rewardType !== REWARD_DISCOUNT
         return {
-          productKind: reward.productKind,
-          productId: Number(reward.productId),
+          productKind: gift || Number(reward.productId) > 0 ? reward.productKind : REWARD_PRODUCT_KIND,
+          productId: gift ? Number(reward.productId) : Number(reward.productId) || 0,
           rewardType: gift ? REWARD_GIFT : REWARD_DISCOUNT,
           discountType: gift ? null : reward.discountType,
           discountValue: gift ? null : Number(reward.discountValue),
@@ -277,20 +280,25 @@ export function validateCampaign(form, catalog = {}) {
     if (rewards.length === 0) errors.push(`${label}: en az bir ödül alternatifi tanımlayın.`)
     rewards.forEach((reward, ri) => {
       const rlabel = `${label} / ödül ${ri + 1}`
-      if (!reward.productKind || !reward.productId) {
-        errors.push(`${rlabel}: ürün seçilmeden ödül kaydedilemez.`)
+      if (reward.rewardType !== REWARD_GIFT && reward.rewardType !== REWARD_DISCOUNT) {
+        errors.push(`${rlabel}: hediye ürünü veya indirim seçin.`)
         return
       }
-      if (TECHNICAL_PRODUCT_KINDS.includes(reward.productKind)) {
+      const needsProduct = reward.rewardType === REWARD_GIFT
+      if (needsProduct && (!reward.productKind || !reward.productId)) {
+        errors.push(`${rlabel}: hediye ürünü seçilmeden ödül kaydedilemez.`)
+        return
+      }
+      if (reward.productKind && TECHNICAL_PRODUCT_KINDS.includes(reward.productKind)) {
         errors.push(`${rlabel}: ödül Kampanya Ürünleri kataloğundan seçilmelidir.`)
         return
       }
-      if (reward.productKind !== REWARD_PRODUCT_KIND) {
+      if (needsProduct && reward.productKind !== REWARD_PRODUCT_KIND) {
         errors.push(`${rlabel}: geçersiz ürün türü.`)
         return
       }
       const product = findProduct(catalog, reward.productKind, reward.productId)
-      if (!product) {
+      if (needsProduct && !product) {
         errors.push(`${rlabel}: seçilen ürün katalogda bulunamadı.`)
         return
       }
@@ -303,7 +311,7 @@ export function validateCampaign(form, catalog = {}) {
         if (reward.discountType === DISCOUNT_PERCENT) {
           if (raw > 100) errors.push(`${rlabel}: yüzdesel indirim 100'ü aşamaz.`)
         } else if (reward.discountType === DISCOUNT_FIXED) {
-          if (raw > product.price) {
+          if (product && raw > product.price) {
             errors.push(`${rlabel}: indirim tutarı ürün fiyatını (${money(product.price, form.currency)}) aşamaz.`)
           }
         } else {

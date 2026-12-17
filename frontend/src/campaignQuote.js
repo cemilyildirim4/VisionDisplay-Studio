@@ -10,16 +10,19 @@ export function formatUsdMoney(amount) {
   return `$${n.toLocaleString('tr-TR')}`
 }
 
-export function formatUpsellMessage({ qualified, currentBaseUsd, remainingUsd, nextRewardLabel }) {
+export function formatUpsellMessage({ qualified, currentBaseUsd, remainingUsd, nextRewardLabel, quoteTotalUsd }) {
   if (remainingUsd == null || Number(remainingUsd) <= 0) return null
   const remain = formatUsdMoney(remainingUsd)
   const raw = (nextRewardLabel || '').trim()
   if (!raw) return null
   const next = raw.toLocaleUpperCase('tr-TR').includes('HEDİYE') ? raw : `${raw} HEDİYE`
+  const quote = Number.isFinite(Number(quoteTotalUsd)) && quoteTotalUsd != null
+    ? `Teklif tutarınız ${formatUsdMoney(quoteTotalUsd)}. `
+    : ''
   if (qualified && currentBaseUsd != null) {
-    return `Şu an ${formatUsdMoney(currentBaseUsd)} kampanyasına hak kazandınız! Teklifinize ${remain} daha eklerseniz ${next} fırsatını yakalayabilirsiniz.`
+    return `${quote}Şu an ${formatUsdMoney(currentBaseUsd)} kampanyasına hak kazandınız! Teklifinize ${remain} daha eklerseniz ${next} fırsatını yakalayabilirsiniz.`
   }
-  return `Teklifinize ${remain} daha eklerseniz ${next} fırsatını yakalayabilirsiniz.`
+  return `${quote}Teklifinize ${remain} daha eklerseniz ${next} fırsatını yakalayabilirsiniz.`
 }
 
 export function quoteCampaignBlocked(sourceStatus, isAdmin, confirmAccepted = false) {
@@ -79,5 +82,80 @@ export function displayUpsell(preview) {
     currentBaseUsd: currentBase,
     remainingUsd: preview.amountToNextTier,
     nextRewardLabel: preview.nextRewardLabel,
+    quoteTotalUsd: preview.netSubtotal,
   })
+}
+
+function giftFromLabel(name, imageUrl, rewardType = 'Gift') {
+  const n = (name || '').trim()
+  if (!n && !imageUrl) return null
+  return { productName: n, productImageUrl: imageUrl || null, rewardType }
+}
+
+/** En yakın üst kademeye kalan tutar üzerinden ilerleme. Hedef = mevcut + kalan. */
+export function nextTierProgress(preview) {
+  if (!preview) return null
+  const current = Number(preview.netSubtotal)
+  if (!Number.isFinite(current) || current < 0) return null
+  const remaining = preview.amountToNextTier == null ? null : Number(preview.amountToNextTier)
+  if (remaining == null || !Number.isFinite(remaining) || remaining <= 0) return null
+  const target = current + remaining
+  const percent = target > 0 ? Math.min(100, Math.max(0, (current / target) * 100)) : 0
+  return { current, target, remaining, percent, complete: false }
+}
+
+export function currentTierProgress(preview) {
+  if (!preview?.qualified) return null
+  const current = Number(preview.netSubtotal)
+  if (!Number.isFinite(current) || current < 0) return null
+  const base = Number(preview.tier?.basePrice)
+  const target = Number.isFinite(base) && base > 0 ? Math.max(base, current) : current
+  return { current, target, remaining: 0, percent: 100, complete: true }
+}
+
+export function campaignProgress(preview) {
+  return nextTierProgress(preview) || currentTierProgress(preview)
+}
+
+export function nextGiftChoice(preview) {
+  if (!preview) return null
+  const choices = Array.isArray(preview.nextRewardChoices) ? preview.nextRewardChoices : []
+  const gift = choices.find((c) => c.rewardType === 'Gift') || choices[0]
+  if (gift) return gift
+  return giftFromLabel(
+    preview.nextProductName || preview.nextRewardLabel,
+    preview.nextProductImageUrl,
+  )
+}
+
+export function wonGiftChoice(preview, rewardOptionId) {
+  if (!preview?.qualified) return null
+  const choices = Array.isArray(preview.rewardChoices) && preview.rewardChoices.length > 0
+    ? preview.rewardChoices
+    : (preview.eligibleRewards || []).map((r) => ({ ...r, productName: r.productName || '' }))
+  const selectedId = rewardOptionId || preview.selectedReward?.id || null
+  const selected = choices.find((c) => c.id === selectedId) || preview.selectedReward
+  if (selected) {
+    return {
+      ...selected,
+      productName: selected.productName || preview.productName || '',
+      productImageUrl: selected.productImageUrl || preview.productImageUrl || null,
+      rewardType: selected.rewardType || preview.rewardType || 'Gift',
+    }
+  }
+  return giftFromLabel(preview.productName, preview.productImageUrl, preview.rewardType || 'Gift')
+}
+
+export function catalogChoices(preview, { next = false } = {}) {
+  if (!preview) return []
+  if (next) {
+    const listed = Array.isArray(preview.nextRewardChoices) ? preview.nextRewardChoices : []
+    if (listed.length) return listed
+    const gift = nextGiftChoice(preview)
+    return gift ? [gift] : []
+  }
+  if (Array.isArray(preview.rewardChoices) && preview.rewardChoices.length > 0) {
+    return preview.rewardChoices
+  }
+  return preview.eligibleRewards || []
 }

@@ -33,7 +33,6 @@ export function useConfigurationPreview({ cabinId, cols, rows, hasMiniPc, enable
         const body = await res.json().catch(() => ({}))
         if (ac.signal.aborted) return
         if (!res.ok) {
-          setPreview(null)
           /*
            * "DONANIM EŞLEŞMEDİ." ARTIK UYDURULMUYOR.
            *
@@ -47,6 +46,9 @@ export function useConfigurationPreview({ cabinId, cols, rows, hasMiniPc, enable
            * Kural: yalnızca sunucunun KENDİ yazdığı sebep gösteriliyor.
            * Servise ulaşılamıyorsa bu bir donanım sorunu değil; önizleme
            * sessizce boş kalıyor, kullanıcı tasarımına devam ediyor.
+           *
+           * Mini PC evet/hayır geçişinde son başarılı önizleme silinmez;
+           * aksi halde kampanya kartı kaybolup geri gelir.
            */
           const sebep = body.detail || body.message || body.title
           setError(res.status === 400 && sebep ? sebep : null)
@@ -56,7 +58,6 @@ export function useConfigurationPreview({ cabinId, cols, rows, hasMiniPc, enable
         setError(null)
       } catch (e) {
         if (ac.signal.aborted) return
-        setPreview(null)
         /* Ağ/sunucu sorunu da donanım sorunu değil: bant çıkmıyor. */
         void e
         setError(null)

@@ -36,25 +36,31 @@ export function useCampaignQuote({
   }, [])
 
   useEffect(() => {
-    if (!enabled || !isAuthenticated) {
+    if (!isAuthenticated || !enabled) {
       setPreview(null)
+      setLoading(false)
       return
     }
     if (locked) {
       setPreview({ locked: true, qualified: false })
+      setLoading(false)
       return
     }
 
     const hw = Number(hardwareSubtotal)
     const labor = Number(laborCost)
+    /*
+     * Mini PC evet/hayır donanım önizlemesini yeniden çeker; o sırada
+     * tutarlar bir an tanımsız kalabilir. Önizlemeyi silmek kampanya
+     * kartını unmount eder (gel-git). Son geçerli kart durur.
+     */
     if (!Number.isFinite(hw) || !Number.isFinite(labor) || hw < 0 || labor < 0) {
-      setPreview(null)
       return
     }
 
+    setLoading(true)
     const ac = new AbortController()
     const timer = setTimeout(async () => {
-      setLoading(true)
       try {
         const res = await apiFetch(`${API_URL}/api/campaigns/quote-preview`, {
           method: 'POST',
@@ -70,10 +76,7 @@ export function useCampaignQuote({
         })
         const body = await res.json().catch(() => ({}))
         if (ac.signal.aborted) return
-        if (!res.ok) {
-          setPreview(null)
-          return
-        }
+        if (!res.ok) return
         setPreview(body)
         if (body.selectedReward?.id && body.selectedReward.id !== rewardRef.current) {
           rewardRef.current = body.selectedReward.id
@@ -84,7 +87,7 @@ export function useCampaignQuote({
         }
         previousTierRef.current = body.tier?.id ?? null
       } catch {
-        if (!ac.signal.aborted) setPreview(null)
+        /* Önceki kart kalsın; Mini PC geçişinde boşalma olmasın. */
       } finally {
         if (!ac.signal.aborted) setLoading(false)
       }

@@ -631,8 +631,13 @@ public class ProfessionalReportDocument : IDocument
 
         container.PaddingTop(12).Column(column =>
         {
-            if (!_isAdmin && _extras.PreviewImage is { Length: > 0 })
-                column.Item().Element(ComposeClientVisual);
+            if (!_isAdmin)
+            {
+                if (_extras.PreviewImage is { Length: > 0 })
+                    column.Item().Element(ComposeClientVisual);
+                else
+                    column.Item().Element(ComposeScreenVisual);
+            }
 
             if (_isAdmin && _config.HasUnmetHardwareRequirements)
             {
@@ -940,19 +945,45 @@ public class ProfessionalReportDocument : IDocument
 
     private void ComposeClientTotalPrice(IContainer container)
     {
+        var highlights = CampaignPdf.ClientPriceHighlights(_extras.Campaign);
         container.PaddingTop(14).Border(1.5f).BorderColor(BrandBlue)
-            .Background(Color.FromHex("#eef3f9")).Padding(12).Row(row =>
+            .Background(Color.FromHex("#eef3f9")).Padding(12).Column(column =>
             {
-                row.RelativeItem().AlignMiddle().Column(c =>
+                foreach (var (label, value) in highlights)
                 {
-                    c.Item().Text("NİHAİ TOPLAM SATIŞ FİYATI")
-                        .FontSize(8).Bold().FontColor(Colors.Grey.Darken1);
-                    c.Item().PaddingTop(2).Text("Total Amount / Price")
-                        .FontSize(7.5f).FontColor(Colors.Grey.Medium);
+                    var gift = label == "Hediye ürün";
+                    column.Item().PaddingBottom(8).Row(row =>
+                    {
+                        row.RelativeItem().AlignMiddle().Column(c =>
+                        {
+                            c.Item().Text(label.ToUpperInvariant())
+                                .FontSize(8).Bold().FontColor(Colors.Grey.Darken1);
+                            c.Item().PaddingTop(2).Text(value)
+                                .FontSize(gift ? 12 : 11).Bold().FontColor(gift ? BrandOrange : BrandBlue);
+                        });
+                        if (gift)
+                        {
+                            row.AutoItem().AlignMiddle()
+                                .Background(BrandOrange).PaddingHorizontal(8).PaddingVertical(3)
+                                .Text(CampaignPdf.GiftBadge).FontSize(8).Bold().FontColor(Colors.White);
+                        }
+                    });
+                    column.Item().PaddingBottom(8).LineHorizontal(1).LineColor(Color.FromHex("#c5d4e8"));
+                }
+
+                column.Item().Row(row =>
+                {
+                    row.RelativeItem().AlignMiddle().Column(c =>
+                    {
+                        c.Item().Text("NİHAİ TOPLAM SATIŞ FİYATI")
+                            .FontSize(8).Bold().FontColor(Colors.Grey.Darken1);
+                        c.Item().PaddingTop(2).Text("Total Amount / Price")
+                            .FontSize(7.5f).FontColor(Colors.Grey.Medium);
+                    });
+                    row.AutoItem().AlignRight().AlignMiddle()
+                        .Text($"${SalesTotal():N2}")
+                        .FontSize(20).Bold().FontColor(BrandBlue);
                 });
-                row.AutoItem().AlignRight().AlignMiddle()
-                    .Text($"${SalesTotal():N2}")
-                    .FontSize(20).Bold().FontColor(BrandBlue);
             });
     }
 

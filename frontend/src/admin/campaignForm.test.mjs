@@ -68,7 +68,7 @@ kontrol('teknik türler hediye varsayılanı değil', !TECHNICAL_PRODUCT_KINDS.i
   form.name = 'Yaz'
   form.tiers[0].basePrice = 1000
   const errors = validateCampaign(form, catalog)
-  kontrol('ürünsüz ödül reddedilir', errors.some((e) => /ürün seçilmeden/i.test(e)))
+  kontrol('ürünsüz hediye reddedilir', errors.some((e) => /hediye ürünü seçilmeden/i.test(e)))
 }
 
 {
@@ -136,6 +136,20 @@ kontrol('teknik türler hediye varsayılanı değil', !TECHNICAL_PRODUCT_KINDS.i
   form.tiers[0].rewards[0].productId = 11
   const errors = validateCampaign(form, catalog)
   kontrol('geçerli form kabul edilir', errors.length === 0, errors.join(' | '))
+}
+
+{
+  const form = blankCampaign()
+  form.name = 'Yaz'
+  form.tiers[0].basePrice = 1000
+  form.tiers[0].rewards[0].rewardType = REWARD_DISCOUNT
+  form.tiers[0].rewards[0].productId = ''
+  form.tiers[0].rewards[0].discountType = DISCOUNT_PERCENT
+  form.tiers[0].rewards[0].discountValue = 10
+  const errors = validateCampaign(form, catalog)
+  kontrol('indirimde hediye ürün zorunlu değil', errors.length === 0, errors.join(' | '))
+  const payload = toApiPayload(form)
+  kontrol('indirim gövdesinde ürün kimliği 0', payload.tiers[0].rewards[0].productId === 0)
 }
 
 {

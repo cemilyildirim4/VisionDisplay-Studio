@@ -618,42 +618,63 @@ export default function CampaignsSection({ oturumDustu, askConfirm }) {
                             <div key={reward.key} className="rounded-lg bg-neutral-50 dark:bg-[#1b2029] p-3">
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <Field
-                                  label="Kampanya ürünü"
-                                  hint="Hediye/indirim Kampanya Ürünleri kataloğundan seçilir; teknik donanım burada yoktur."
+                                  label="Ödül türü"
+                                  hint="Önce hediye ürünü mü indirim mi istediğinizi seçin. İkisi aynı anda uygulanmaz."
                                 >
-                                  <select
-                                    value={reward.productKind === REWARD_PRODUCT_KIND ? reward.productId : ''}
-                                    disabled={disabled}
-                                    onChange={(e) => setReward(ti, ri, {
-                                      productKind: REWARD_PRODUCT_KIND,
-                                      productId: e.target.value,
-                                    })}
-                                    className={inputCls}
-                                  >
-                                    <option value="">
-                                      {legacyTechnical ? 'Teknik katalog ürünü — kampanya ürünü seçin' : 'Seçin'}
-                                    </option>
-                                    {products.map((p) => (
-                                      <option key={p.id} value={p.id}>
-                                        {p.name}
-                                        {p.model ? ` (${p.model})` : ''} — {money(p.price, form.currency)}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </Field>
-                                <Field label="Ödül türü">
                                   <select
                                     value={reward.rewardType}
                                     disabled={disabled}
-                                    onChange={(e) => setReward(ti, ri, { rewardType: e.target.value })}
+                                    onChange={(e) => {
+                                      const rewardType = e.target.value
+                                      if (rewardType === REWARD_DISCOUNT) {
+                                        setReward(ti, ri, {
+                                          rewardType,
+                                          productKind: REWARD_PRODUCT_KIND,
+                                          productId: '',
+                                          discountType: reward.discountType || DISCOUNT_PERCENT,
+                                        })
+                                        return
+                                      }
+                                      setReward(ti, ri, {
+                                        rewardType: REWARD_GIFT,
+                                        discountType: DISCOUNT_PERCENT,
+                                        discountValue: '',
+                                      })
+                                    }}
                                     className={inputCls}
                                   >
-                                    <option value={REWARD_GIFT}>Hediye (müşteri 0 {form.currency})</option>
+                                    <option value={REWARD_GIFT}>Hediye ürünü (müşteri 0 {form.currency})</option>
                                     <option value={REWARD_DISCOUNT}>İndirim</option>
                                   </select>
                                 </Field>
+                                {reward.rewardType === REWARD_GIFT && (
+                                  <Field
+                                    label="Hediye ürünü"
+                                    hint="Kampanya Ürünleri kataloğundan seçilir; teknik donanım burada yoktur."
+                                  >
+                                    <select
+                                      value={reward.productKind === REWARD_PRODUCT_KIND ? reward.productId : ''}
+                                      disabled={disabled}
+                                      onChange={(e) => setReward(ti, ri, {
+                                        productKind: REWARD_PRODUCT_KIND,
+                                        productId: e.target.value,
+                                      })}
+                                      className={inputCls}
+                                    >
+                                      <option value="">
+                                        {legacyTechnical ? 'Teknik katalog ürünü — hediye ürünü seçin' : 'Seçin'}
+                                      </option>
+                                      {products.map((p) => (
+                                        <option key={p.id} value={p.id}>
+                                          {p.name}
+                                          {p.model ? ` (${p.model})` : ''} — {money(p.price, form.currency)}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </Field>
+                                )}
                                 {reward.rewardType === REWARD_DISCOUNT ? (
-                                  <div className="grid grid-cols-2 gap-2">
+                                  <div className="grid grid-cols-2 gap-2 sm:col-span-2">
                                     <Field label="İndirim tipi">
                                       <select
                                         value={reward.discountType}
@@ -678,33 +699,20 @@ export default function CampaignsSection({ oturumDustu, askConfirm }) {
                                       />
                                     </Field>
                                   </div>
-                                ) : (
-                                  <div>
-                                    <span className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">Aktif alternatif</span>
-                                    <label className="flex items-center gap-2 min-h-[44px]">
-                                      <input
-                                        type="checkbox"
-                                        checked={reward.isActive !== false}
-                                        disabled={disabled}
-                                        onChange={(e) => setReward(ti, ri, { isActive: e.target.checked })}
-                                      />
-                                      <span className="text-sm">Bu alternatif seçilebilir</span>
-                                    </label>
-                                  </div>
-                                )}
+                                ) : null}
                               </div>
-                              <ProductPreview product={product} currency={form.currency} />
-                              {reward.rewardType === REWARD_DISCOUNT && (
-                                <label className="flex items-center gap-2 min-h-[44px] mt-2">
-                                  <input
-                                    type="checkbox"
-                                    checked={reward.isActive !== false}
-                                    disabled={disabled}
-                                    onChange={(e) => setReward(ti, ri, { isActive: e.target.checked })}
-                                  />
-                                  <span className="text-sm">Bu alternatif seçilebilir</span>
-                                </label>
+                              {reward.rewardType === REWARD_GIFT && (
+                                <ProductPreview product={product} currency={form.currency} />
                               )}
+                              <label className="flex items-center gap-2 min-h-[44px] mt-2">
+                                <input
+                                  type="checkbox"
+                                  checked={reward.isActive !== false}
+                                  disabled={disabled}
+                                  onChange={(e) => setReward(ti, ri, { isActive: e.target.checked })}
+                                />
+                                <span className="text-sm">Bu alternatif seçilebilir</span>
+                              </label>
                               {!readOnly && tier.rewards.length > 1 && (
                                 <button
                                   type="button"

@@ -337,7 +337,7 @@ function SpecsBody({
     const depthM = has ? (model.depthMm || 0) / 1000 : 0
     return (
       <>
-      {(campaignPreview || campaignLocked) && (
+      {(campaignPreview || campaignLocked || campaignLoading) && (
         <div className="mb-4">
           <CampaignQuoteCard
             preview={campaignPreview}
@@ -391,7 +391,7 @@ function SpecsBody({
         </div>
       )}
 
-      {(campaignPreview || campaignLocked) && (
+      {(campaignPreview || campaignLocked || campaignLoading) && (
         <div className="mb-4">
           <CampaignQuoteCard
             preview={campaignPreview}

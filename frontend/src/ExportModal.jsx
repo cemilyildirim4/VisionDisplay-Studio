@@ -24,6 +24,8 @@ import { ACCEPTED_LOCKED_CODE, campaignQuotePayload } from './campaignQuote.js'
 function snapshotWebglCanvases(root) {
   const snaps = []
   for (const canvas of root.querySelectorAll('canvas')) {
+    /* 3B katman html2canvas klonunda boş kalır; düz yüz ayrı açılır. */
+    if (canvas.closest('[data-pdf-3d]')) continue
     try {
       const url = canvas.toDataURL('image/png')
       if (!url || url.length < 32) continue
@@ -89,16 +91,33 @@ function arkaPlanUrlListesi(bg) {
  */
 async function hazirlaPdfYakalamasi(root) {
   const restores = []
-  const webglVar = !!root.querySelector('[data-pdf-canvas-snap]')
-  if (!webglVar) {
-    for (const el of root.querySelectorAll('[data-pdf-yuz]')) {
-      if (getComputedStyle(el).visibility !== 'hidden') continue
+  /*
+   * 3B katman (Mekan3D) açıkken düz ekran opacity:0. html2canvas WebGL
+   * tuvalini kopyalayamaz; yakalama gri/boş JPEG olur ve PDF'e görsel
+   * düşmez. PDF için 3B gizlenir, düz tasarım yüzü zorunlu açılır.
+   */
+  for (const el of root.querySelectorAll('[data-pdf-3d]')) {
+    const prev = el.style.visibility
+    el.style.visibility = 'hidden'
+    restores.push(() => {
+      el.style.visibility = prev
+    })
+  }
+  for (const el of root.querySelectorAll('[data-pdf-yuz]')) {
+    if (getComputedStyle(el).visibility === 'hidden') {
       const prev = el.style.visibility
       el.style.visibility = 'visible'
       restores.push(() => {
         el.style.visibility = prev
       })
     }
+  }
+  for (const el of root.querySelectorAll('[data-tasarim-yuz], [data-birlesim-yuz]')) {
+    const prev = el.style.opacity
+    el.style.opacity = '1'
+    restores.push(() => {
+      el.style.opacity = prev
+    })
   }
 
   for (const img of root.querySelectorAll('img')) {
@@ -159,13 +178,27 @@ function yakalamaOlcegi(el) {
 }
 
 function jpegDataUrl(canvas, startQuality = 0.88) {
+  const limit = 5_500_000
   let quality = startQuality
-  let url = canvas.toDataURL('image/jpeg', quality)
-  while (url.length > 5_500_000 && quality > 0.28) {
+  let source = canvas
+  let url = source.toDataURL('image/jpeg', quality)
+  while (url.length > limit && quality > 0.28) {
     quality = Math.max(0.28, quality - 0.12)
-    url = canvas.toDataURL('image/jpeg', quality)
+    url = source.toDataURL('image/jpeg', quality)
   }
-  return url.length > 5_500_000 ? null : url
+  let shrink = 0
+  while (url.length > limit && shrink < 3) {
+    const next = document.createElement('canvas')
+    const f = 0.72
+    next.width = Math.max(320, Math.round(source.width * f))
+    next.height = Math.max(240, Math.round(source.height * f))
+    next.getContext('2d').drawImage(source, 0, 0, next.width, next.height)
+    source = next
+    quality = Math.max(0.4, quality)
+    url = source.toDataURL('image/jpeg', quality)
+    shrink++
+  }
+  return url.length > limit ? null : url
 }
 
 async function captureScreenPreview() {
@@ -186,7 +219,10 @@ async function captureScreenPreview() {
       logging: false,
       imageTimeout: 15000,
       cacheBust: true,
-      ignoreElements: (n) => n.hasAttribute?.('data-pdf-gizle'),
+      ignoreElements: (n) =>
+        n.hasAttribute?.('data-pdf-gizle')
+        || n.hasAttribute?.('data-pdf-3d')
+        || !!n.closest?.('[data-pdf-3d]'),
       onclone: (doc, cloned) => {
         const kok = cloned || doc
         kok.querySelectorAll?.('img')?.forEach((img) => img.removeAttribute('crossorigin'))
@@ -783,7 +819,7 @@ export default function ExportModal({
           indirme açılmaz (bkz. hazir → miniPcSecili).
         */}
         {onMiniPc && (
-          <div className="mb-3">
+          <div className="mb-4 rounded-xl border border-neutral-200 dark:border-[#2c333f] px-3.5 py-2.5">
             <MiniPcSecimi compact deger={summary.hasMiniPc} onChange={onMiniPc} />
           </div>
         )}
@@ -801,7 +837,7 @@ export default function ExportModal({
           Kullanıcı kimin adına rapor aldığını görsün diye özet satır olarak
           gösteriliyor, düzenlenmiyor.
         */}
-        {(campaignPreview || campaignLocked) && (
+        {(campaignPreview || campaignLocked || campaignLoading) && (
           <div className="mb-4">
             <CampaignQuoteCard
               compact

@@ -123,6 +123,12 @@ public class CampaignCalculatorTests
         Assert.Equal(
             "Şu an $20.000 kampanyasına hak kazandınız! Teklifinize $6.000 daha eklerseniz 55 inç ekran HEDİYE fırsatını yakalayabilirsiniz.",
             msg);
+        Assert.Equal(
+            "Teklif tutarınız $44.000. Şu an $20.000 kampanyasına hak kazandınız! Teklifinize $6.000 daha eklerseniz 55 inç ekran HEDİYE fırsatını yakalayabilirsiniz.",
+            CampaignCalculator.BuildUpsellMessage(true, 20000m, next, 6000m, "55 inç ekran", 44000m));
+        Assert.StartsWith(
+            "Teklif tutarınız $9.000.",
+            CampaignCalculator.BuildUpsellMessage(false, null, next, 41000m, "55 inç ekran", 9000m));
         Assert.Null(CampaignCalculator.BuildUpsellMessage(true, 65000m, null, 0m, "65 inç"));
     }
 

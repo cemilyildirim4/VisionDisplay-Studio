@@ -276,6 +276,8 @@ public class CampaignCalculationServiceTests
         Assert.Contains("55 inç ekran HEDİYE", result.UpsellMessage);
         Assert.Contains("$20.000", result.UpsellMessage);
         Assert.Contains("$6.000", result.UpsellMessage);
+        Assert.Contains("$44.000", result.UpsellMessage);
+        Assert.Contains("Teklif tutarınız", result.UpsellMessage);
     }
 
     [Fact]

@@ -1981,6 +1981,7 @@ export default function WallPreview({
               {birlesimKipi && !kupKipi && (
                 <div
                   data-birlesim-yuz
+                  data-tasarim-yuz
                   /*
                    * ALT KENAR DUVARIN TASARIM ÇİZGİSİNDE.
                    *

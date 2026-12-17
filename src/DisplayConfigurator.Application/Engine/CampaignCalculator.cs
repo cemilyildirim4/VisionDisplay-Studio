@@ -134,7 +134,8 @@ public static class CampaignCalculator
         decimal? currentTierBaseUsd,
         CampaignTier? nextTier,
         decimal remainingUsd,
-        string? nextRewardLabel)
+        string? nextRewardLabel,
+        decimal? quoteTotalUsd = null)
     {
         if (nextTier is null) return null;
         var remain = FormatUsdMoney(remainingUsd);
@@ -143,12 +144,15 @@ public static class CampaignCalculator
             : nextRewardLabel.Contains("HEDİYE", StringComparison.OrdinalIgnoreCase)
                 ? nextRewardLabel
                 : $"{nextRewardLabel} HEDİYE";
+        var quotePrefix = quoteTotalUsd is decimal quote
+            ? $"Teklif tutarınız {FormatUsdMoney(quote)}. "
+            : "";
         if (qualified && currentTierBaseUsd is decimal currentBase)
         {
-            return $"Şu an {FormatUsdMoney(currentBase)} kampanyasına hak kazandınız! Teklifinize {remain} daha eklerseniz {nextLabel} fırsatını yakalayabilirsiniz.";
+            return $"{quotePrefix}Şu an {FormatUsdMoney(currentBase)} kampanyasına hak kazandınız! Teklifinize {remain} daha eklerseniz {nextLabel} fırsatını yakalayabilirsiniz.";
         }
 
-        return $"Teklifinize {remain} daha eklerseniz {nextLabel} fırsatını yakalayabilirsiniz.";
+        return $"{quotePrefix}Teklifinize {remain} daha eklerseniz {nextLabel} fırsatını yakalayabilirsiniz.";
     }
 
     public static CampaignReward ComputeReward(

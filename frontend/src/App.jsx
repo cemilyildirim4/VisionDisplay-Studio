@@ -3216,7 +3216,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const campaignQuote = useCampaignQuote({
     hardwareSubtotal: hwPreview?.hardwareSubtotal,
     laborCost: hwPreview?.laborCost,
-    enabled: !!selectedModel?.id && hwPreview != null,
+    enabled: !!selectedModel?.id,
     isAuthenticated,
     sourceStatus: sourceQuoteStatus,
     isAdmin,

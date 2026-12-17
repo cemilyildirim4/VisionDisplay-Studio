@@ -198,7 +198,7 @@ public sealed class CampaignCalculationService : ICampaignCalculationService
         if (tier is null)
         {
             var emptyUpsell = await BuildUpsellAsync(false, null, nextTier, netUsd, campaign, rate);
-            return new CampaignEvaluateResultDto
+            var empty = new CampaignEvaluateResultDto
             {
                 NetSubtotal = net,
                 Currency = campaign.Currency,
@@ -212,6 +212,8 @@ public sealed class CampaignCalculationService : ICampaignCalculationService
                 NextRewardLabel = emptyUpsell.Label,
                 UpsellMessage = emptyUpsell.Message,
             };
+            await FillNextRewardsAsync(empty, nextTier);
+            return empty;
         }
 
         var eligible = tier.Rewards.Where(r => r.IsActive).ToList();
@@ -225,8 +227,20 @@ public sealed class CampaignCalculationService : ICampaignCalculationService
         CampaignReward? money = null;
         if (selected is not null)
         {
-            var product = await _products.FindAsync(selected.ProductKind, selected.ProductId);
-            if (product is null || !product.IsActive)
+            var quoteDiscount = string.Equals(selected.RewardType, CampaignRewardTypes.Discount, StringComparison.OrdinalIgnoreCase)
+                && selected.ProductId <= 0;
+            var product = quoteDiscount
+                ? null
+                : await _products.FindAsync(selected.ProductKind, selected.ProductId);
+            if (quoteDiscount)
+            {
+                listPrice = CampaignCalculator.RoundMoney(net);
+                money = CampaignCalculator.ComputeReward(selected, listPrice);
+                discount = money.Value.DiscountAmount;
+                gift = money.Value.GiftValue;
+                customer = money.Value.CustomerAmount;
+            }
+            else if (product is null || !product.IsActive)
             {
                 if (!softReward)
                     throw new CampaignException(product is null ? "Ödül ürünü katalogda bulunamadı." : "Ödül ürünü katalogda pasif.");
@@ -250,7 +264,7 @@ public sealed class CampaignCalculationService : ICampaignCalculationService
             throw new CampaignException("Bu kademe için bir ödül alternatifi seçin.");
 
         var upsell = await BuildUpsellAsync(true, tier, nextTier, netUsd, campaign, rate);
-        return new CampaignEvaluateResultDto
+        var result = new CampaignEvaluateResultDto
         {
             NetSubtotal = net,
             Currency = campaign.Currency,
@@ -279,6 +293,22 @@ public sealed class CampaignCalculationService : ICampaignCalculationService
             EligibleRewards = eligible,
             RewardChoices = choices,
         };
+        await FillNextRewardsAsync(result, nextTier);
+        return result;
+    }
+
+    private async Task FillNextRewardsAsync(CampaignEvaluateResultDto dto, CampaignTier? next)
+    {
+        if (next is null) return;
+        var choices = await MapChoicesAsync(next.Rewards.Where(r => r.IsActive));
+        dto.NextRewardChoices = choices;
+        var featured = choices.FirstOrDefault(c =>
+                string.Equals(c.RewardType, CampaignRewardTypes.Gift, StringComparison.OrdinalIgnoreCase))
+            ?? choices.FirstOrDefault();
+        dto.NextProductName = string.IsNullOrWhiteSpace(featured?.ProductName)
+            ? dto.NextRewardLabel
+            : featured.ProductName;
+        dto.NextProductImageUrl = featured?.ProductImageUrl;
     }
 
     private static CampaignRewardOption? PickReward(
@@ -358,7 +388,8 @@ public sealed class CampaignCalculationService : ICampaignCalculationService
         decimal? currentBaseUsd = current is null
             ? null
             : CampaignCalculator.ToUsd(current.BasePrice, campaign.Currency, rate);
-        var message = CampaignCalculator.BuildUpsellMessage(qualified, currentBaseUsd, next, remaining, label);
+        var message = CampaignCalculator.BuildUpsellMessage(
+            qualified, currentBaseUsd, next, remaining, label, netUsd);
         return (remaining, label, message);
     }
 

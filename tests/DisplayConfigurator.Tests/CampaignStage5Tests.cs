@@ -126,7 +126,9 @@ public class CampaignStage5Tests
         });
         Assert.False(below.Qualified);
         Assert.Equal(1000m, below.AmountToNextTier);
+        Assert.Equal("10k hediye", below.NextProductName);
         Assert.Contains("10k hediye", below.UpsellMessage);
+        Assert.Contains("Teklif tutarınız $9.000", below.UpsellMessage);
 
         var mid = await svc.PreviewForQuoteAsync(new CampaignEvaluateRequestDto
         {
@@ -138,6 +140,7 @@ public class CampaignStage5Tests
         Assert.Equal(6000m, mid.AmountToNextTier);
         Assert.Contains("$6.000", mid.UpsellMessage);
         Assert.Contains("50k indirim", mid.UpsellMessage);
+        Assert.Contains("Teklif tutarınız $44.000", mid.UpsellMessage);
 
         var top = await svc.PreviewForQuoteAsync(new CampaignEvaluateRequestDto
         {
@@ -309,11 +312,15 @@ public class CampaignStage5Tests
         Assert.Contains(giftClient, l => l.Value == CampaignPdf.GiftBadge);
         Assert.Contains(giftClient, l => l.Label == "Müşteri tutarı" && l.Value == "$0.00");
         Assert.DoesNotContain(giftClient, l => l.Label.Contains("iç", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(CampaignPdf.ClientPriceHighlights(gift), l => l.Label == "Hediye ürün" && l.Value == "10k hediye");
+        Assert.DoesNotContain(CampaignPdf.ClientPriceHighlights(gift), l => l.Label == "Aldığınız indirim");
 
         var discClient = CampaignPdf.ClientLines(discount);
         Assert.Contains(discClient, l => l.Label == "Liste fiyatı" && l.Value == "$100.00");
         Assert.Contains(discClient, l => l.Label == "İndirim" && l.Value.Contains("%10"));
         Assert.Contains(discClient, l => l.Label == "İndirimli fiyat" && l.Value == "$90.00");
+        Assert.Contains(CampaignPdf.ClientPriceHighlights(discount), l => l.Label == "Aldığınız indirim" && l.Value.Contains("%10"));
+        Assert.DoesNotContain(CampaignPdf.ClientPriceHighlights(discount), l => l.Label == "Hediye ürün");
 
         Assert.Contains(CampaignPdf.AdminLines(gift), l => l.Label == "Katalog değeri (iç)");
         Assert.True(CampaignPdf.ContainsCustomerSecret("Katalog değeri (iç)"));
