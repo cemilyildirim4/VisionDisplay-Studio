@@ -242,6 +242,7 @@ const dict = {
   'birim.panel': { tr: 'panel', en: 'panels', ar: 'لوحة' },
   'ekran.kaldir': { tr: 'Kaldır', en: 'Remove', ar: 'إزالة' },
   'duvar.tasarimdanKucuk': { tr: 'Duvar tasarımdan küçük olamaz — önce ekranı küçültün', en: 'The wall cannot be smaller than the design — shrink the screen first', ar: 'لا يمكن أن يكون الجدار أصغر من التصميم — صغّر الشاشة أولاً' },
+  'duvar.hepsine': { tr: 'Hepsine uygula', en: 'Apply to all', ar: 'تطبيق على الكل' },
   'duvar.tasarimBuyuk': { tr: 'Tasarım duvardan büyük', en: 'The design is larger than the wall', ar: 'التصميم أكبر من الجدار' },
   'ekran.duvarDolu': { tr: 'Duvar dolu — duvar ölçüsünü büyütün', en: 'The wall is full — increase the wall size', ar: 'الجدار ممتلئ — زد مقاس الجدار' },
   'duvar.buyut': { tr: 'Duvarı büyüt', en: 'Enlarge the wall', ar: 'كبّر الجدار' },

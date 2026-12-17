@@ -577,6 +577,12 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const [confirmAcceptedRevision, setConfirmAcceptedRevision] = useState(false)
   const kampanyaTaslakRef = useRef(null)
   const [height, setHeight] = useState(0)
+  /*
+   * ELDE DURAN EKRANIN KENDİ DUVARI ({ en, boy } m) — birden çok ekranda.
+   * Öteki ekranlarınki kendi kayıtlarında (ayar.duvar). width/height o
+   * zaman bütün duvarların toplamı (bkz. AYRI DUVARLAR).
+   */
+  const [aktifDuvar, setAktifDuvar] = useState(null)
 
   // Kabin/model listesi React Query üzerinden cache'lenir (bkz. hooks/useCabinets.js);
   // sekmeler arası geçişte veya modal tekrar açıldığında ağa tekrar istek atılmaz.
@@ -1974,6 +1980,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     setHasMiniPc(t.hasMiniPc === true ? true : t.hasMiniPc === false ? false : null)
     setScene(t.scene ?? 'none')
     setSabitEkranlar(taslakEkranlari(t))
+    setAktifDuvar(t.aktifDuvar?.en > 0 ? t.aktifDuvar : null)
     setLSolCols(t.lSolCols ?? null)
     setLYon(t.lYon ?? 'ice')
     /*
@@ -2876,6 +2883,10 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      * eni ekran sayısına bölünüyor, her ekran aynı dizilime iniyor
      * (bkz. duvariPaylastir — yön kuralı da aynı).
      */
+    if (ayriDuvar) {
+      herEkraniDuvarinaSigdir()
+      return
+    }
     if (ekranParcalari.length > 1) {
       duvariPaylastir(ekranParcalari.length)
       return
@@ -3310,7 +3321,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      * elde duran ekran, kartında görsel seçili olmasına rağmen tasarım
      * alanında simsiyah çiziliyordu.
      */
-    { id: aktifEkranId, sira: aktifSira, cols, rows, orientation, screenType, curveAmount, lSolCols, lYon, content, contentUrl },
+    { id: aktifEkranId, sira: aktifSira, cols, rows, orientation, screenType, curveAmount, lSolCols, lYon, content, contentUrl, duvar: aktifDuvar },
   ]
     .sort((a, b) => (a.sira || 0) - (b.sira || 0))
     .map((e) => {
@@ -3375,6 +3386,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
          * toplam genişlik hesabına girmiyor.
          */
         paylasim: paylasimKumesi(e.id)?.join(',') || null,
+        /* Ekranın kendi duvarı (bkz. AYRI DUVARLAR). */
+        duvar: e.duvar || null,
       }
     })
 
@@ -3407,6 +3420,52 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   /* Elde duran ekranın çözülmüş parçası (içerik kümeden gelmiş olabilir). */
   const aktifParca = ekranParcalari.find((x) => x.id === aktifEkranId) || null
 
+  /*
+   * ═══════════════════════════════════════════════════════════════════
+   * AYRI DUVARLAR — HER EKRANIN KENDİ DUVARI.
+   *
+   * Bütün ekranlar tek bir duvarı paylaşıyordu. Rabia: her ekranın ayrı
+   * duvar ölçüsü olsun. Duvar ölçüsü ekranın ayarında (ayar.duvar), elde
+   * duran ekranınki aktifDuvar'da. width/height artık bütün duvarların
+   * toplamı: en yan yana toplanıyor, boy en yükseği. Mekân, sanal mekân
+   * ve PDF toplamı kullanmaya devam ediyor; ekranın sınırları ve "Duvara
+   * sığdır" kendi duvarını.
+   *
+   * Küpte ve kendi fotoğrafında yok: küpün duvarı kutunun kendisi,
+   * fotoğrafta ölçü işaretlenen alandan geliyor.
+   * ═══════════════════════════════════════════════════════════════════
+   */
+  const ayriDuvar = ekranParcalari.length > 1 && grup?.tip !== 'kutu' && !(scene === 'ozel' && ozelSahne)
+  const ekranDuvari = (p) => (p?.duvar?.en > 0 && p?.duvar?.boy > 0 ? p.duvar : null)
+  const aktifDuvarOlcu = ayriDuvar ? ekranDuvari(aktifParca) : null
+  const duvarListesi = ayriDuvar ? ekranParcalari.map(ekranDuvari) : []
+  const duvarAnahtari = JSON.stringify(duvarListesi.map((x) => (x ? [x.en, x.boy] : null)))
+  useEffect(() => {
+    if (!ayriDuvar) return
+    /*
+     * EKSİK DUVAR TAMAMLANIYOR. Eski tasarımlarda duvar ortaktı: o duvar
+     * ekranlara eşit bölünüyor, toplam aynı kalıyor. Sonradan eklenen
+     * ekran ise bir komşusunun duvarını alıyor (bkz. ekranEkle).
+     */
+    const var_ = duvarListesi.find(Boolean)
+    const ornek = var_ || {
+      en: Math.max(0.1, Math.round(((Number(width) || 0) / ekranParcalari.length) * 100) / 100),
+      boy: Math.max(0.1, Number(height) || 0),
+    }
+    if (duvarListesi.some((x) => !x)) {
+      if (!aktifDuvarOlcu) setAktifDuvar({ ...ornek })
+      setSabitEkranlar((l) =>
+        l.map((e) => (e.ayar?.duvar?.en > 0 ? e : { ...e, ayar: { ...(e.ayar || {}), duvar: { ...ornek } } })),
+      )
+      return
+    }
+    const en = Math.round(duvarListesi.reduce((t, x) => t + x.en, 0) * 100) / 100
+    const boy = Math.max(...duvarListesi.map((x) => x.boy))
+    if (Math.abs(en - (Number(width) || 0)) > 1e-6) setWidth(en)
+    if (Math.abs(boy - (Number(height) || 0)) > 1e-6) setHeight(boy)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ayriDuvar, duvarAnahtari])
+
   /* Yan yana duran öteki ekranlar duvardan yer kaplıyor. */
   const digerlerininEni = ekranParcalari
     .filter((x) => x.id !== aktifEkranId)
@@ -3426,8 +3485,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     if (!m) return null
     /* Çoklu ekranda düğme duvarı ekranlara eşit bölüyor; kutu da öyle hesaplıyor. */
     const adet = Math.max(1, ekranParcalari.length)
-    const enM = (Number(width) || 0) / adet
-    const boyM = Number(height) || 0
+    /* Ayrı duvarda ekranın kendi duvarı. */
+    const enM = aktifDuvarOlcu ? aktifDuvarOlcu.en : (Number(width) || 0) / adet
+    const boyM = aktifDuvarOlcu ? aktifDuvarOlcu.boy : Number(height) || 0
     if (!(enM > 0) || !(boyM > 0)) return null
     const s = yerlesimSecenekleri(m, enM, boyM)
     if (!s) return null
@@ -3444,7 +3504,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       resH: d.rows * kpH,
     })
     return {
-      duvarEnCm: (Number(width) || 0) * 100,
+      duvarEnCm: (aktifDuvarOlcu ? aktifDuvarOlcu.en : Number(width) || 0) * 100,
       duvarBoyCm: boyM * 100,
       yatay: ayrinti(s.yatay, gW, gH, pW, pH),
       dikey: ayrinti(s.dikey, gH, gW, pH, pW),
@@ -6357,6 +6417,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     lYon,
     content,
     contentUrl: contentUrl || null,
+    duvar: aktifDuvar,
   })
 
   /*
@@ -6527,9 +6588,63 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     )
   }
 
+  /*
+   * HER EKRAN KENDİ DUVARINA. Yön bütün tasarımın ortak ayarı: hangisi
+   * seçilirse bütün ekranlarda o. Önce hepsinin duvarına sığan yön, sonra
+   * toplam LED'i çok olan (bkz. enIyiYerlesim).
+   */
+  const herEkraniDuvarinaSigdir = (tekDuvar = null) => {
+    const m = selectedModel || previewModel
+    if (!m) return
+    const liste = (tekDuvar ? [{ id: aktifEkranId, d: tekDuvar }] : ekranParcalari.map((p) => ({ id: p.id, d: ekranDuvari(p) })))
+      .filter((x) => x.d)
+      .map((x) => ({ ...x, s: yerlesimSecenekleri(m, x.d.en, x.d.boy) }))
+      .filter((x) => x.s)
+    if (!liste.length) return
+    const topla = (y) => ({
+      sigar: liste.every((x) => x.s[y].sigar),
+      piksel: liste.reduce((t, x) => t + x.s[y].piksel, 0),
+    })
+    /* Tek ekran eklenirken yön değişmiyor: duran ekranların boyu değişirdi. */
+    const yon = tekDuvar
+      ? orientation === 'portrait' ? 'dikey' : 'yatay'
+      : enIyiYerlesim({ yatay: topla('yatay'), dikey: topla('dikey') }) === 'dikey' ? 'dikey' : 'yatay'
+    setOrientation(yon === 'dikey' ? 'portrait' : 'landscape')
+    const yeni = new Map(liste.map((x) => [x.id, { ...x.s[yon] }]))
+    /*
+     * BİRLEŞİK EKRANLARIN SATIRI ORTAK (bkz. satır eşitleme etkisi): en
+     * alçak duvara sığan satır hepsine. Yoksa eşitleme yüksek duvardakinin
+     * satırını ötekilere yayıyor, alçak duvardaki ekran taşıyordu.
+     */
+    const uyeler = Array.isArray(grup?.uyeler) ? grup.uyeler.filter((id) => yeni.has(id)) : []
+    if (uyeler.length > 1) {
+      const ortak = Math.min(...uyeler.map((id) => yeni.get(id).rows))
+      for (const id of uyeler) yeni.get(id).rows = ortak
+    }
+    const a = yeni.get(aktifEkranId)
+    if (a) {
+      setCols(a.cols)
+      setRows(a.rows)
+    }
+    setSabitEkranlar((l) =>
+      l.map((e) => {
+        const k = yeni.get(e.id)
+        if (!k) return e
+        return { ...e, ayar: { ...(e.ayar || {}), cols: k.cols, rows: k.rows } }
+      }),
+    )
+  }
+
   const ekranEkle = () => {
     const kayit = ekranKaydi()
     if (!kayit) return
+    /* Yeni ekran elde durananın duvarıyla başlıyor; o da kendi duvarını koruyor. */
+    const duvarFoto = scene === 'ozel' && ozelSahne
+    const ilkDuvar = aktifDuvar?.en > 0 ? aktifDuvar : { en: Number(width) || 0, boy: Number(height) || 0 }
+    if (!duvarFoto && grup?.tip !== 'kutu' && ilkDuvar.en > 0 && ilkDuvar.boy > 0) {
+      kayit.ayar = { ...(kayit.ayar || {}), duvar: { ...ilkDuvar } }
+      setAktifDuvar({ ...ilkDuvar })
+    }
     setSabitEkranlar((l) => [...l, kayit])
     yeniEkranaBasla()
     /*
@@ -6552,7 +6667,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      *
      * Sayı: duran ekranlar + az önce sabitlenen + yeni açılan.
      */
-    if (scene !== 'ozel' || !ozelSahne) duvariPaylastir(sabitEkranlar.length + 2)
+    if (!duvarFoto && grup?.tip !== 'kutu' && ilkDuvar.en > 0 && ilkDuvar.boy > 0) herEkraniDuvarinaSigdir(ilkDuvar)
+    else if (!duvarFoto) duvariPaylastir(sabitEkranlar.length + 2)
   }
 
   /*
@@ -6612,6 +6728,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       if (ayar.rows > 0) setRows(ayar.rows)
       if (ayar.content) setContent(ayar.content)
       setContentUrl(ayar.contentUrl || null)
+      setAktifDuvar(ayar.duvar || null)
     }
     /* Seçilen ekranın kendi alanı ve alan içindeki yeri de geri geliyor. */
     setAlanKipi(false)
@@ -9274,7 +9391,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const referansiDegistir = () => {
     refDegisimRef.current = {
       cols, rows, orientation, screenType, curveAmount, lSolCols, lYon,
-      sabitEkranlar, width, height, yerlesimBitti, yer3d, yerlesmisIdler, tasarimAcik,
+      sabitEkranlar, width, height, aktifDuvar, yerlesimBitti, yer3d, yerlesmisIdler, tasarimAcik,
       yerKose: { ...yerKoseRef.current },
       yerDuzlem: { ...yerDuzlemRef.current },
       adim: sihirbazAdim,
@@ -9299,6 +9416,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     setSabitEkranlar(k.sabitEkranlar)
     setWidth(k.width)
     setHeight(k.height)
+    setAktifDuvar(k.aktifDuvar ?? null)
     setYerlesimBitti(k.yerlesimBitti)
     setYer3d(k.yer3d)
     setYerlesmisIdler(k.yerlesmisIdler)
@@ -11602,7 +11720,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const [sigdirOncesi, setSigdirOncesi] = useState(null)
   const sigdirOncesiniSakla = () =>
     setSigdirOncesi({
-      cols, rows, orientation, width, height, sabitEkranlar, yerlesmisIdler, yerSigdirilanIdler,
+      cols, rows, orientation, width, height, aktifDuvar, sabitEkranlar, yerlesmisIdler, yerSigdirilanIdler,
       yerKose: { ...yerKoseRef.current },
       yerDuzlem: { ...yerDuzlemRef.current },
     })
@@ -11614,6 +11732,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     setOrientation(k.orientation)
     setWidth(k.width)
     setHeight(k.height)
+    setAktifDuvar(k.aktifDuvar ?? null)
     setSabitEkranlar(k.sabitEkranlar)
     setYerlesmisIdler(k.yerlesmisIdler)
     setYerSigdirilanIdler(k.yerSigdirilanIdler)
@@ -12411,7 +12530,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * sınırı.
    */
   const duvarSinirli = !(scene === 'ozel' && ozelSahne) && cwM > 0 && chM > 0
-  const duvardaKalanEn = Math.max(0, (Number(width) || 0) - digerlerininEni)
+  const duvardaKalanEn = aktifDuvarOlcu ? aktifDuvarOlcu.en : Math.max(0, (Number(width) || 0) - digerlerininEni)
+  const duvardaBoy = aktifDuvarOlcu ? aktifDuvarOlcu.boy : Number(height) || 0
   /*
    * DUVARA SIĞACAK OLAN KİOSKUN TAMAMI.
    *
@@ -12426,13 +12546,16 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const rowsSinir = duvarSinirli
     ? Math.max(
         1,
-        Math.min(rowsMax, Math.floor((Number(height) || 0) / govdeBoyKat / chM + 1e-9)),
+        Math.min(rowsMax, Math.floor(duvardaBoy / govdeBoyKat / chM + 1e-9)),
       )
     : rowsMax
   /* Duvar elle küçültülünce tasarım dışarıda kalabiliyor: söylenmesi gerek. */
   const tasarimDuvardanBuyuk =
     duvarSinirli &&
-    ((Number(width) || 0) + 1e-6 < butunWm || (Number(height) || 0) + 1e-6 < butunHm)
+    (aktifDuvarOlcu
+      ? aktifDuvarOlcu.en + 1e-6 < (aktifParca?.gercekWm ?? aktifParca?.wm ?? 0) ||
+        aktifDuvarOlcu.boy + 1e-6 < (aktifParca?.hm ?? 0)
+      : (Number(width) || 0) + 1e-6 < butunWm || (Number(height) || 0) + 1e-6 < butunHm)
   /*
    * DUVARIN ALT SINIRI TASARIMA BAĞLI DEĞİL.
    *
@@ -12572,6 +12695,47 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const yukariYuvarla = (m) => Math.ceil((Number(m) || 0) * 100) / 100
   const duvarEnAzEn = duvarSinirli ? Math.max(widthMin, yukariYuvarla(butunWm)) : widthMin
   const duvarEnAzBoy = duvarSinirli ? Math.max(heightMin, yukariYuvarla(butunHm)) : heightMin
+  /* Ekran kartındaki duvar: ayrı duvarda ekranın kendisi, yoksa ortak duvar. */
+  const kartDuvarEnAz = aktifDuvarOlcu
+    ? Math.max(widthMin, yukariYuvarla(aktifParca?.gercekWm ?? aktifParca?.wm ?? 0))
+    : duvarEnAzEn
+  const kartDuvarBoyAz = aktifDuvarOlcu ? Math.max(heightMin, yukariYuvarla(aktifParca?.hm ?? 0)) : duvarEnAzBoy
+  const kartDuvarEn = aktifDuvarOlcu ? aktifDuvarOlcu.en : width
+  const kartDuvarBoy = aktifDuvarOlcu ? aktifDuvarOlcu.boy : height
+  const kartDuvarYaz = (alan, v) => {
+    setDuvarUyari(null)
+    if (aktifDuvarOlcu) setAktifDuvar((o) => ({ ...(o || aktifDuvarOlcu), [alan]: v }))
+    else if (alan === 'en') setWidth(v)
+    else setHeight(v)
+  }
+  const duvariHepsineUygula = () => {
+    if (!aktifDuvarOlcu) return
+    setSabitEkranlar((l) => l.map((e) => ({ ...e, ayar: { ...(e.ayar || {}), duvar: { ...aktifDuvarOlcu } } })))
+  }
+  /*
+   * SANAL MEKÂNDA TOPLAM DUVAR YAZILINCA her ekranın duvarı aynı oranda
+   * genişliyor, boyu yazılan boy oluyor; ekranın kendi ölçüsünden küçülmüyor.
+   */
+  const toplamDuvarYaz = (w, h) => {
+    if (!ayriDuvar || !(Number(width) > 0)) {
+      setWidth(w)
+      setHeight(h)
+      return
+    }
+    const k = w / Number(width)
+    const sigdir = (dv, p) => ({
+      en: Math.max(yukariYuvarla(p?.gercekWm ?? p?.wm ?? 0), Math.round(dv.en * k * 100) / 100),
+      boy: Math.max(yukariYuvarla(p?.hm ?? 0), h),
+    })
+    if (aktifDuvarOlcu) setAktifDuvar(sigdir(aktifDuvarOlcu, aktifParca))
+    setSabitEkranlar((l) =>
+      l.map((e) => {
+        const dv = e.ayar?.duvar
+        if (!(dv?.en > 0)) return e
+        return { ...e, ayar: { ...(e.ayar || {}), duvar: sigdir(dv, ekranParcalari.find((x) => x.id === e.id)) } }
+      }),
+    )
+  }
 
   /*
    * Duvar, ekrandan küçük kalamaz. Tek ekranda kabin sayısı duvara kırpılır.
@@ -12675,12 +12839,11 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                   ? 'l'
                   : null
             }
-            duvarEnAz={duvarEnAzEn}
-            duvarBoyAz={duvarEnAzBoy}
+            duvarEnAz={ayriDuvar ? widthMin : duvarEnAzEn}
+            duvarBoyAz={ayriDuvar ? heightMin : duvarEnAzBoy}
             onDuvar={(w, h) => {
               setDuvarUyari(null)
-              setWidth(w)
-              setHeight(h)
+              toplamDuvarYaz(w, h)
             }}
             onKapat={() => setSanalMekanAcik(false)}
           />
@@ -14514,101 +14677,11 @@ function App({ theme, onToggleTheme: temaDegistir }) {
           )}
 
           {/*
-            DUVAR EN ÜSTTE — kurulumun İLK kararı.
-            Ekranlar duvara göre diziliyor; ölçü panelin en altındayken
-            kullanıcı önce ekranı kurup sonra duvarı yazıyordu.
-
-            Tek kutu: duvar bütün ekranlar için ortak. Bir aralık ölçü
-            ekran kartında, her ekranda ayrı tutuluyordu; ekran değişince
-            sayı sessizce değişiyordu.
+            DUVAR EKRAN KARTINDA (bkz. "---- Duvar ----").
+            Panelin en üstündeydi ve bütün ekranlar için ortaktı. Her ekranın
+            kendi duvarı olunca yeri o ekranın kartı oldu; panel uzamadı,
+            çünkü üstteki bölüm kalktı.
           */}
-          {hasModel && (
-            <div className="mb-1">
-              <h2 className="text-[18px] font-bold tracking-tight m-0 mb-1">{t('wall.heading')}</h2>
-              {/*
-                GENİŞLİK VE YÜKSEKLİK TEK SATIRDA.
-
-                Etiketler denetimin ÜSTÜNDEYDİ, yani iki satır kaplıyordu.
-                İkisi de kendi etiketiyle aynı hizada; satır sarması kapalı
-                (flex-nowrap), dar panelde sayı kutusu birkaç piksel
-                daralıyor ama alt alta düşmüyor.
-              */}
-              {/* Dar panelde (telefon) alt alta: kutular büyüdüğü için yan yana sığmıyor. */}
-              <div className="flex flex-wrap lg:flex-nowrap items-center gap-x-5 gap-y-1">
-                <SayiKutusu
-                  sik
-                  etiket={t('wall.width')}
-                  deger={width}
-                  onChange={(v) => {
-                    setDuvarUyari(null)
-                    setWidth(v)
-                  }}
-                  onAltSinir={(enAz) => setDuvarUyari(enAz == null ? null : { yon: 'en', enAz })}
-                  min={duvarEnAzEn}
-                  altIpucu={t('duvar.tasarimdanKucuk')}
-                  max={40}
-                  adim={0.1}
-                  birim="m"
-                />
-                <SayiKutusu
-                  sik
-                  etiket={t('wall.height')}
-                  deger={height}
-                  onChange={(v) => {
-                    setDuvarUyari(null)
-                    setHeight(v)
-                  }}
-                  onAltSinir={(enAz) => setDuvarUyari(enAz == null ? null : { yon: 'boy', enAz })}
-                  min={duvarEnAzBoy}
-                  altIpucu={t('duvar.tasarimdanKucuk')}
-                  max={20}
-                  adim={0.1}
-                  birim="m"
-                />
-              </div>
-              {/*
-                YAZILAN DEĞER NEDEN GİRMEDİ.
-
-                Ekranların sığmayacağı bir ölçü yazılınca kutu eski değerine
-                dönüyor; sebebi burada yazıyor. Tek satır, iki kutu için
-                ortak: aynı anda ikisinden biri yazılabiliyor.
-              */}
-              {duvarUyari && (
-                <p className="m-0 mt-0.5 text-[12.5px] leading-snug text-red-600 dark:text-red-400">
-                  {t('wall.enAz').replace('{0}', sayiYaz(duvarUyari.enAz, 2))}
-                </p>
-              )}
-              {/* Duvar tasarımdan küçük: çizimde taşan kısım zaten görünüyor. */}
-              {tasarimDuvardanBuyuk && (
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <p className="m-0 text-[12.5px] leading-snug text-amber-600 dark:text-amber-400">
-                    {t('duvar.tasarimBuyuk')}
-                  </p>
-                  {/*
-                    DUVARI BÜYÜT — UYARININ YANINDA KENDİ ÇÖZÜMÜ.
-
-                    Tasarım duvarı aşınca kullanıcının elinde iki yol vardı:
-                    ekranı küçültmek ya da iki duvar kutusunu tek tek doğru
-                    sayıya getirmek. Düğme YALNIZCA küçük kalan kenarı
-                    büyütüyor (alt sınırlar zaten tasarımın ölçüsü), diğerine
-                    dokunmuyor.
-                  */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDuvarUyari(null)
-                      if (duvarEnAzEn > (Number(width) || 0) + 1e-9) setWidth(duvarEnAzEn)
-                      if (duvarEnAzBoy > (Number(height) || 0) + 1e-9) setHeight(duvarEnAzBoy)
-                    }}
-                    className="rounded-full border border-amber-500 px-2.5 py-0.5 text-[12.5px] font-semibold text-amber-700 transition-colors hover:bg-amber-50 dark:border-amber-400/70 dark:text-amber-300 dark:hover:bg-amber-400/10"
-                  >
-                    {t('duvar.buyut')}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
           {/*
             EKRANLAR — TEK SİSTEM, AKORDEON.
 
@@ -14780,8 +14853,14 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                         <span className="block truncate text-[13px] font-bold leading-tight text-neutral-900 dark:text-neutral-50">
                           {t('ekran.no').replace('{0}', String(e.sira))}
                         </span>
-                        <span className="block truncate text-[11.5px] font-medium leading-tight tabular-nums text-neutral-700 dark:text-neutral-200">
-                          {e.ayar.cols || 1}×{e.ayar.rows || 1}
+                        <span
+                          className="block truncate text-[11.5px] font-medium leading-tight tabular-nums text-neutral-700 dark:text-neutral-200"
+                          title={ayriDuvar && e.ayar.duvar?.en > 0 ? `${t('wall.heading')} ${sayiYaz(e.ayar.duvar.en, 2)} × ${sayiYaz(e.ayar.duvar.boy, 2)} m · ${e.ayar.cols || 1}×${e.ayar.rows || 1}` : undefined}
+                        >
+                          {/* Ayrı duvarda ekranın duvarı yazıyor; sütun × satır kartta. */}
+                          {ayriDuvar && e.ayar.duvar?.en > 0
+                            ? `${sayiYaz(e.ayar.duvar.en, 1)}×${sayiYaz(e.ayar.duvar.boy, 1)}`
+                            : `${e.ayar.cols || 1}×${e.ayar.rows || 1}`}
                         </span>
                       </button>
                     </li>
@@ -14854,6 +14933,99 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                       )}
                     </div>
                       <div className="flex flex-col gap-2 bg-neutral-100 px-2 py-1.5 dark:bg-[#1b2029]">
+                        {/* ---- Duvar ---- (bu ekranın; tek ekranda ortak duvar) */}
+                        <div data-duvar-satiri="">
+                          <div className="mb-1 flex items-center justify-between gap-2">
+                            <span className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
+                              {t('wall.heading')}
+                            </span>
+                            {/* Ayrı duvarda: bu ekranın duvarını öteki ekranlara da yaz. */}
+                            {ayriDuvar && (
+                              <button
+                                type="button"
+                                onClick={duvariHepsineUygula}
+                                className="text-[12.5px] font-semibold text-brand underline underline-offset-2 hover:opacity-80"
+                              >
+                                {t('duvar.hepsine')}
+                              </button>
+                            )}
+                          </div>
+                          {/*
+                            GENİŞLİK VE YÜKSEKLİK TEK SATIRDA.
+
+                            Etiketler denetimin ÜSTÜNDEYDİ, yani iki satır kaplıyordu.
+                            İkisi de kendi etiketiyle aynı hizada; satır sarması kapalı
+                            (flex-nowrap), dar panelde sayı kutusu birkaç piksel
+                            daralıyor ama alt alta düşmüyor.
+                          */}
+                          {/* Dar panelde (telefon) alt alta: kutular büyüdüğü için yan yana sığmıyor. */}
+                          <div className="flex flex-wrap lg:flex-nowrap items-center gap-x-5 gap-y-1">
+                            <SayiKutusu
+                              sik
+                              etiket={t('wall.width')}
+                              deger={kartDuvarEn}
+                              onChange={(v) => kartDuvarYaz('en', v)}
+                              onAltSinir={(enAz) => setDuvarUyari(enAz == null ? null : { yon: 'en', enAz })}
+                              min={kartDuvarEnAz}
+                              altIpucu={t('duvar.tasarimdanKucuk')}
+                              max={40}
+                              adim={0.1}
+                              birim="m"
+                            />
+                            <SayiKutusu
+                              sik
+                              etiket={t('wall.height')}
+                              deger={kartDuvarBoy}
+                              onChange={(v) => kartDuvarYaz('boy', v)}
+                              onAltSinir={(enAz) => setDuvarUyari(enAz == null ? null : { yon: 'boy', enAz })}
+                              min={kartDuvarBoyAz}
+                              altIpucu={t('duvar.tasarimdanKucuk')}
+                              max={20}
+                              adim={0.1}
+                              birim="m"
+                            />
+                          </div>
+                          {/*
+                            YAZILAN DEĞER NEDEN GİRMEDİ.
+
+                            Ekranların sığmayacağı bir ölçü yazılınca kutu eski değerine
+                            dönüyor; sebebi burada yazıyor. Tek satır, iki kutu için
+                            ortak: aynı anda ikisinden biri yazılabiliyor.
+                          */}
+                          {duvarUyari && (
+                            <p className="m-0 mt-0.5 text-[12.5px] leading-snug text-red-600 dark:text-red-400">
+                              {t('wall.enAz').replace('{0}', sayiYaz(duvarUyari.enAz, 2))}
+                            </p>
+                          )}
+                          {/* Duvar tasarımdan küçük: çizimde taşan kısım zaten görünüyor. */}
+                          {tasarimDuvardanBuyuk && (
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <p className="m-0 text-[12.5px] leading-snug text-amber-600 dark:text-amber-400">
+                                {t('duvar.tasarimBuyuk')}
+                              </p>
+                              {/*
+                                DUVARI BÜYÜT — UYARININ YANINDA KENDİ ÇÖZÜMÜ.
+
+                                Tasarım duvarı aşınca kullanıcının elinde iki yol vardı:
+                                ekranı küçültmek ya da iki duvar kutusunu tek tek doğru
+                                sayıya getirmek. Düğme YALNIZCA küçük kalan kenarı
+                                büyütüyor (alt sınırlar zaten tasarımın ölçüsü), diğerine
+                                dokunmuyor.
+                              */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDuvarUyari(null)
+                                  if (kartDuvarEnAz > (Number(kartDuvarEn) || 0) + 1e-9) kartDuvarYaz('en', kartDuvarEnAz)
+                                  if (kartDuvarBoyAz > (Number(kartDuvarBoy) || 0) + 1e-9) kartDuvarYaz('boy', kartDuvarBoyAz)
+                                }}
+                                className="rounded-full border border-amber-500 px-2.5 py-0.5 text-[12.5px] font-semibold text-amber-700 transition-colors hover:bg-amber-50 dark:border-amber-400/70 dark:text-amber-300 dark:hover:bg-amber-400/10"
+                              >
+                                {t('duvar.buyut')}
+                              </button>
+                            </div>
+                          )}
+                        </div>
                         {/* ---- Tür ---- */}
                         {/* Kioskta tür seçimi yok: gövdenin ekranı düzdür. */}
                         {!isVideoWall && !kioskVar && (
@@ -17669,7 +17841,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             orientation, curveAmount, resolution, sboxRedundancy, hasMiniPc, scene,
             ekranlar: sabitEkranlar, content,
             /* Birleşim ve kimlikler olmadan teklif düzenlenirken düzen dağılıyor. */
-            lSolCols, lYon, aktifEkranId, aktifSira, grup, icerikGruplari,
+            lSolCols, lYon, aktifEkranId, aktifSira, aktifDuvar, grup, icerikGruplari,
             sourceQuoteId, sourceQuoteStatus, sourceQuoteRevision,
             campaignId: campaignQuote.preview?.campaign?.id ?? null,
             rewardOptionId: campaignQuote.rewardOptionId,

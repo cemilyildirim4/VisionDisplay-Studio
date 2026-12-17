@@ -125,6 +125,8 @@ export function taslakOlustur(durum) {
      */
     aktifEkranId: durum.aktifEkranId ?? null,
     aktifSira: durum.aktifSira ?? 1,
+    /* Elde duran ekranın kendi duvarı (öteki ekranlarınki ayar.duvar). */
+    aktifDuvar: durum.aktifDuvar?.en > 0 ? { en: durum.aktifDuvar.en, boy: durum.aktifDuvar.boy } : null,
     grup: durum.grup ? { ...durum.grup } : null,
     icerikGruplari: Array.isArray(durum.icerikGruplari) ? durum.icerikGruplari : [],
     content: yuklenen ? 'led' : (durum.content ?? 'led'),
