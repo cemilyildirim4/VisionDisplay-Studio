@@ -100,3 +100,9 @@ export const YENI_EKRAN_KOPYA = true
  * ornekGorseliSec). false yapılınca eski Kız Kulesi görseli geri gelir.
  */
 export const ORNEK_KURE_SETI = true
+
+/*
+ * L TİPİ VARSAYILAN DURUŞ: sol ekran düz (karşı duvarda), sağ ekran sağ
+ * duvarda. false yapılınca köşe yine ortada, iki ekran eşit açıyla.
+ */
+export const L_SOL_DUZ = true

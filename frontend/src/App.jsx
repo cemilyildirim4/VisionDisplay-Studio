@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -3761,6 +3761,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * Açı, ekranların ÇİZİM yönünden okunuyor; Birlesim2D zinciri aynı
    * açılarla kuruyor, yani ekranın yüzü tam karşıya geliyor.
    */
+  /* L'de bakış sağ duvara bu oranda dönük: tam karşıdan bakınca sağ ekran çizgiye iniyordu. */
+  const L_YAN_GORUNUM = 0.2
   const varsayilanYaw = (() => {
     const uyeler = Array.isArray(grup?.uyeler) ? grup.uyeler : null
     if (!uyeler || uyeler.length < 2 || grup.tip === 'kutu') return 0
@@ -3784,7 +3786,13 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      * için orta da aynı; U'da iki uç kanat simetrik olduğu için orta yine
      * ortadaki ekranın açısı.
      */
-    const hedef = (acilar[0] + acilar[n - 1]) / 2
+    /*
+     * L TİPİNDE SOL EKRAN KARŞIDA (L_SOL_DUZ): sol ekran düz, sağ ekran sağ
+     * duvarda — gerçek bir oda köşesi gibi. Dışa dönükte sağ ekran arkaya
+     * kaçıp görünmez olurdu; orada ve öteki şekillerde bakış simetrik.
+     */
+    const hedef =
+      L_SOL_DUZ && yerlesimSekli(grup, grup.tip) === 'l' && (grup.lYon || 'ice') === 'ice' ? acilar[0] + (acilar[n - 1] - acilar[0]) * L_YAN_GORUNUM : (acilar[0] + acilar[n - 1]) / 2
     /*
      * EK AÇI YOK — BAKIŞ SİMETRİK.
      *
@@ -4651,10 +4659,11 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * (işaretlenen çizgi), dolayısıyla bu seçim tahmin değil.
    *
    * Çizilmiş ve hazır mekânlarda köşe duvarın kenarında ve seçim zaten bir
-   * YERLEŞİM kararı; orada otomatik bir şey yok, varsayılan sol köşe.
+   * YERLEŞİM kararı; orada otomatik bir şey yok. Varsayılan SAĞ köşe:
+   * sol ekran karşı duvarda düz, sağ ekran sağ duvarda (L_SOL_DUZ).
    */
   const lKoseOtomatik = (() => {
-    if (scene !== 'ozel' || !ozelSahne || lKoseNokta.length !== 2) return 'sol'
+    if (scene !== 'ozel' || !ozelSahne || lKoseNokta.length !== 2) return L_SOL_DUZ ? 'sag' : 'sol'
     const orta = (lKoseNokta[0].x + lKoseNokta[1].x) / 2
     return orta > 0.5 ? 'sag' : 'sol'
   })()
