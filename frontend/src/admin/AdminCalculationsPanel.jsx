@@ -7,6 +7,7 @@ import {
   actualScreenM,
   btuText,
   calculationsReadyError,
+  capToWall,
   fmtNum,
   gridFromScreen,
   powerPair,
@@ -80,19 +81,24 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
     }
   }, [oturumDustu])
 
+  useEffect(() => {
+    setScreenW((prev) => capToWall(prev, wallW))
+    setScreenH((prev) => capToWall(prev, wallH))
+  }, [wallW, wallH])
+
   const cabin = useMemo(
     () => cabins.find((c) => String(c.id) === String(cabinId)) || null,
     [cabins, cabinId],
   )
   const grid = useMemo(
-    () => gridFromScreen(screenW, screenH, cabin),
-    [screenW, screenH, cabin],
+    () => gridFromScreen(screenW, screenH, cabin, wallW, wallH),
+    [screenW, screenH, cabin, wallW, wallH],
   )
   const actual = useMemo(
     () => actualScreenM(grid.cols, grid.rows, cabin),
     [grid.cols, grid.rows, cabin],
   )
-  const fits = screenFitsWall(screenW, screenH, wallW, wallH)
+  const fits = screenFitsWall(actual.widthM || screenW, actual.heightM || screenH, wallW, wallH)
 
   const run = async () => {
     const ready = calculationsReadyError({
@@ -144,8 +150,8 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
         <h2 className="text-sm font-semibold m-0">LED ekran hesabı</h2>
         <p className="text-xs text-neutral-500 dark:text-neutral-400 m-0 mt-1">
           Duvar ve LED ekran ölçüleriyle mevcut motorun 5 kalemini (panel, PSU, alıcı kart, patch, işlemci)
-          sayısal kontrol edin. Mini PC seçilirse o satır da eklenir. Üstteki görsel 1. ekran hesabının
-          büyüğüdür; teklif kaydı oluşmaz.
+          sayısal kontrol edin. Mini PC seçilirse o satır da eklenir. Duvar LED’in üst sınırıdır;
+          kalan pay mm olarak görünür. Teklif kaydı oluşmaz.
         </p>
       </div>
 
@@ -172,11 +178,27 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
         </label>
         <label className="block">
           <span className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">LED ekran genişliği (m)</span>
-          <input type="number" min="0.1" step="0.01" className={inputCls} value={screenW} onChange={(e) => setScreenW(e.target.value)} />
+          <input
+            type="number"
+            min="0.1"
+            step="0.01"
+            max={Number(wallW) > 0 ? wallW : undefined}
+            className={inputCls}
+            value={screenW}
+            onChange={(e) => setScreenW(capToWall(e.target.value, wallW))}
+          />
         </label>
         <label className="block">
           <span className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">LED ekran yüksekliği (m)</span>
-          <input type="number" min="0.1" step="0.01" className={inputCls} value={screenH} onChange={(e) => setScreenH(e.target.value)} />
+          <input
+            type="number"
+            min="0.1"
+            step="0.01"
+            max={Number(wallH) > 0 ? wallH : undefined}
+            className={inputCls}
+            value={screenH}
+            onChange={(e) => setScreenH(capToWall(e.target.value, wallH))}
+          />
         </label>
         <label className="block sm:col-span-2">
           <span className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">LED panel modeli</span>

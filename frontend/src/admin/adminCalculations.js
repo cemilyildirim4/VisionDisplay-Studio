@@ -16,12 +16,53 @@ export function modulesAlong(screenM, moduleMm) {
   return clampGrid(Math.ceil(screenMm / mod))
 }
 
-export function gridFromScreen(screenWidthM, screenHeightM, cabin) {
-  const wMm = Number(cabin?.widthMm) || 0
-  const hMm = Number(cabin?.heightMm) || 0
+/** Duvara sığan en çok panel; en az 1. */
+export function modulesAlongFit(limitM, moduleMm) {
+  const limitMm = metersToMm(limitM)
+  const mod = Math.max(1, Number(moduleMm) || 1)
+  if (limitMm <= 0) return 1
+  return clampGrid(Math.max(1, Math.floor(limitMm / mod)))
+}
+
+export function gridFromScreen(screenWidthM, screenHeightM, cabin, wallW, wallH) {
+  const wMm = Number(cabin?.widthMm) || 500
+  const hMm = Number(cabin?.heightMm) || 500
+  const ww = Number(wallW)
+  const wh = Number(wallH)
+  const capW = ww > 0 ? Math.min(Number(screenWidthM), ww) : Number(screenWidthM)
+  const capH = wh > 0 ? Math.min(Number(screenHeightM), wh) : Number(screenHeightM)
+  let cols = modulesAlong(capW, wMm)
+  let rows = modulesAlong(capH, hMm)
+  if (ww > 0) cols = Math.min(cols, modulesAlongFit(ww, wMm))
+  if (wh > 0) rows = Math.min(rows, modulesAlongFit(wh, hMm))
+  return { cols, rows }
+}
+
+export function capToWall(value, wall) {
+  const n = Number(value)
+  const w = Number(wall)
+  if (!Number.isFinite(n) || n <= 0) return value
+  if (!Number.isFinite(w) || !(w > 0)) return value
+  if (n > w) return String(w)
+  return value
+}
+
+/** Ortalanmış LED ile duvar arasında kalan pay (mm). */
+export function wallGapsMm(wallW, wallH, screenW, screenH) {
+  const ww = Number(wallW)
+  const wh = Number(wallH)
+  const sw = Number(screenW)
+  const sh = Number(screenH)
+  if (![ww, wh, sw, sh].every((n) => Number.isFinite(n) && n > 0)) return null
+  const leftoverW = Math.max(0, Math.round((ww - sw) * 1000))
+  const leftoverH = Math.max(0, Math.round((wh - sh) * 1000))
+  const leftMm = Math.floor(leftoverW / 2)
+  const topMm = Math.floor(leftoverH / 2)
   return {
-    cols: modulesAlong(screenWidthM, wMm || 500),
-    rows: modulesAlong(screenHeightM, hMm || 500),
+    leftMm,
+    rightMm: leftoverW - leftMm,
+    topMm,
+    bottomMm: leftoverH - topMm,
   }
 }
 
@@ -56,6 +97,12 @@ export function fmtNum(n, digits = 2) {
   const v = Number(n)
   if (!Number.isFinite(v)) return '—'
   return v.toLocaleString('tr-TR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+
+export function fmtMm(n) {
+  const v = Number(n)
+  if (!Number.isFinite(v)) return '—'
+  return `${Math.round(v).toLocaleString('tr-TR')} mm`
 }
 
 export function powerPair(watts) {

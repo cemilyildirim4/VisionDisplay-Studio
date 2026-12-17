@@ -1,10 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { LED_GRADIENT, ledDotSize } from '../content.js'
 import LedDotsCanvas from '../LedDotsCanvas.jsx'
-import { varlik } from '../varlik.js'
-import { fitPreview, fmtNum } from './adminCalculations.js'
-
-const HUMAN_M = 1.8
+import { fitPreview, fmtMm, fmtNum, wallGapsMm } from './adminCalculations.js'
 
 function Olcu({ children, muted }) {
   return (
@@ -21,8 +18,7 @@ function Olcu({ children, muted }) {
 }
 
 /**
- * Konfigüratörde 1. ekran kartının altındaki hesaplama görselinin büyüğü:
- * duvar kutusu, kapalı LED yüzeyi, kabin ızgarası, ölçü ve insan silüeti.
+ * 1. ekran hesabının büyüğü: duvar kutusu, LED, kabin ızgarası ve mm boşluklar.
  */
 export default function LedHesapGorseli({
   wallW,
@@ -55,19 +51,17 @@ export default function LedHesapGorseli({
   const sh = Number(screenH)
   const nCols = Math.max(1, Number(cols) || 1)
   const nRows = Math.max(1, Number(rows) || 1)
-  const showHuman = Number.isFinite(wh) && wh >= HUMAN_M
+  const gaps = wallGapsMm(ww, wh, sw, sh)
 
-  const fit = fitPreview({ wallW: ww, wallH: wh, boxW: box.w, boxH: box.h, pad: 72 })
+  const fit = fitPreview({ wallW: ww, wallH: wh, boxW: box.w, boxH: box.h, pad: 64 })
   const px = fit?.pxPerM || 0
   const wallPxW = fit?.wallPxW || 0
   const wallPxH = fit?.wallPxH || 0
-  const screenPxW = sw > 0 && px ? sw * px : 0
-  const screenPxH = sh > 0 && px ? sh * px : 0
+  const screenPxW = sw > 0 && px ? Math.min(sw * px, wallPxW) : 0
+  const screenPxH = sh > 0 && px ? Math.min(sh * px, wallPxH) : 0
   const left = (wallPxW - screenPxW) / 2
   const top = (wallPxH - screenPxH) / 2
   const dots = screenPxW > 8 && screenPxH > 8 ? ledDotSize(screenPxW / nCols, screenPxH / nRows) : null
-  const humanH = showHuman && px ? HUMAN_M * px : 0
-  const humanW = humanH * (518 / 1215)
 
   return (
     <div>
@@ -94,39 +88,53 @@ export default function LedHesapGorseli({
             style={{
               width: wallPxW,
               height: wallPxH,
-              transform: `translate(calc(-50% + ${showHuman ? humanW / 2 + 12 : 0}px), -50%)`,
+              transform: 'translate(-50%, -50%)',
             }}
           >
-            {showHuman && (
-              <div
-                className="pointer-events-none absolute"
-                style={{
-                  left: -(humanW + 28),
-                  bottom: 0,
-                  width: humanW,
-                  height: humanH,
-                }}
-              >
-                <img
-                  src={varlik('human.png')}
-                  alt=""
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none'
-                  }}
-                  style={{
-                    position: 'absolute',
-                    height: humanH / (1215 / 1536),
-                    width: (humanH / (1215 / 1536)) * (1024 / 1536),
-                    maxWidth: 'none',
-                    left: -((humanH / (1215 / 1536)) * (1024 / 1536) * (232 / 1024)),
-                    bottom: -((humanH / (1215 / 1536)) * (183 / 1536)),
-                    display: 'block',
-                  }}
-                />
-              </div>
-            )}
-
             <div className="relative h-full w-full border border-neutral-300 bg-white dark:border-[#9aa2ae] dark:bg-[#e7ebf1]">
+              {gaps?.topMm > 0 && (
+                <div
+                  className="pointer-events-none absolute flex items-center justify-center"
+                  style={{ left, top: 0, width: Math.max(1, screenPxW), height: Math.max(1, top) }}
+                >
+                  <Olcu muted>{fmtMm(gaps.topMm)}</Olcu>
+                </div>
+              )}
+              {gaps?.bottomMm > 0 && (
+                <div
+                  className="pointer-events-none absolute flex items-center justify-center"
+                  style={{
+                    left,
+                    top: top + screenPxH,
+                    width: Math.max(1, screenPxW),
+                    height: Math.max(1, wallPxH - top - screenPxH),
+                  }}
+                >
+                  <Olcu muted>{fmtMm(gaps.bottomMm)}</Olcu>
+                </div>
+              )}
+              {gaps?.leftMm > 0 && (
+                <div
+                  className="pointer-events-none absolute flex items-center justify-center"
+                  style={{ left: 0, top, width: Math.max(1, left), height: Math.max(1, screenPxH) }}
+                >
+                  <Olcu muted>{fmtMm(gaps.leftMm)}</Olcu>
+                </div>
+              )}
+              {gaps?.rightMm > 0 && (
+                <div
+                  className="pointer-events-none absolute flex items-center justify-center"
+                  style={{
+                    left: left + screenPxW,
+                    top,
+                    width: Math.max(1, wallPxW - left - screenPxW),
+                    height: Math.max(1, screenPxH),
+                  }}
+                >
+                  <Olcu muted>{fmtMm(gaps.rightMm)}</Olcu>
+                </div>
+              )}
+
               <div
                 className="absolute overflow-hidden"
                 style={{
@@ -191,25 +199,14 @@ export default function LedHesapGorseli({
             >
               <Olcu>{fmtNum(sh)} m</Olcu>
             </div>
-            {Math.abs(ww - sw) > 0.02 && (
-              <div
-                className="pointer-events-none absolute flex justify-center"
-                style={{ left: 0, top: -62, width: wallPxW }}
-              >
-                <Olcu muted>duvar {fmtNum(ww)} m</Olcu>
-              </div>
-            )}
-            {Math.abs(wh - sh) > 0.02 && (
-              <div
-                className="pointer-events-none absolute flex items-center"
-                style={{ left: wallPxW + 10, top: 0, height: wallPxH }}
-              >
-                <Olcu muted>duvar {fmtNum(wh)} m</Olcu>
-              </div>
-            )}
           </div>
         )}
       </div>
+      {gaps && (gaps.leftMm > 0 || gaps.topMm > 0) && (
+        <p className="m-0 mt-2 text-[13px] tabular-nums text-neutral-600 dark:text-neutral-300">
+          Boşluk: üst {fmtMm(gaps.topMm)} · alt {fmtMm(gaps.bottomMm)} · sol {fmtMm(gaps.leftMm)} · sağ {fmtMm(gaps.rightMm)}
+        </p>
+      )}
     </div>
   )
 }

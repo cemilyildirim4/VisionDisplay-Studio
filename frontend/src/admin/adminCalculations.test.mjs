@@ -1,11 +1,14 @@
 import {
   actualScreenM,
   calculationsReadyError,
+  capToWall,
   fitPreview,
   gridFromScreen,
   metersToMm,
   modulesAlong,
+  modulesAlongFit,
   screenFitsWall,
+  wallGapsMm,
 } from './adminCalculations.js'
 
 let hata = 0
@@ -56,6 +59,18 @@ kontrol(
 const preview = fitPreview({ wallW: 5, wallH: 3, boxW: 800, boxH: 480, pad: 40 })
 kontrol('önizleme duvarı tuvale sığar', preview && preview.wallPxW <= 720 && preview.wallPxH <= 400)
 kontrol('önizleme oranı duvarla aynı', Math.abs(preview.wallPxW / preview.wallPxH - 5 / 3) < 0.001)
+
+kontrol('duvara sığan panel aşağı yuvarlanır', modulesAlongFit(4.2, 500) === 8)
+kontrol('duvar LED üst sınırı', capToWall('5', 4.2) === '4.2')
+kontrol('duvar büyükse LED aynı kalır', capToWall('4', 5) === '4')
+
+const capped = gridFromScreen(5, 3, { widthMm: 500, heightMm: 500 }, 4.2, 3)
+kontrol('küçülen duvar LED ızgarasını keser', capped.cols === 8 && capped.rows === 6)
+
+const gaps = wallGapsMm(5, 3, 4, 2.5)
+kontrol('yan boşluk yarı yarıya mm', gaps && gaps.leftMm === 500 && gaps.rightMm === 500)
+kontrol('üst alt boşluk yarı yarıya mm', gaps && gaps.topMm === 250 && gaps.bottomMm === 250)
+kontrol('tam dolu duvarda boşluk yok', wallGapsMm(5, 3, 5, 3).leftMm === 0 && wallGapsMm(5, 3, 5, 3).topMm === 0)
 
 if (hata) {
   console.error(`\n${hata} test başarısız.`)
