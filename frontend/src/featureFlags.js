@@ -94,3 +94,9 @@ export const SANAL_ODA = true
  * davranış (yeni ekranı duvara sığdırma / duvarı paylaştırma) geri gelir.
  */
 export const YENI_EKRAN_KOPYA = true
+
+/*
+ * ÖRNEK GÖRSEL = DÜNYA + LOGO, HAZIR BOYUT SETİ (bkz. content.js
+ * ornekGorseliSec). false yapılınca eski Kız Kulesi görseli geri gelir.
+ */
+export const ORNEK_KURE_SETI = true

@@ -1,4 +1,5 @@
 import { varlik } from './varlik.js'
+import { ORNEK_KURE_SETI } from './featureFlags.js'
 /**
  * Yüklenen GÖRSELİN üst sınırı (MB).
  *
@@ -10,8 +11,35 @@ import { varlik } from './varlik.js'
  */
 export const IMAGE_MAX_MB = 60
 
-// Varsayılan içerik görseli — public/default-content.jpg (kullanıcı bu dosyayı ekler)
-export const DEFAULT_CONTENT_SRC = varlik('default-content.jpg')
+/*
+ * ÖRNEK GÖRSEL — HAZIR BOYUT SETİ.
+ *
+ * Örnek görsel (dünya + logo) tek dosya değil, oranlara göre önceden
+ * kesilmiş bir set: public/ornek/kure-AxB.jpg. Her dosyada logo ortada ve
+ * tam. Tasarımın oranına EN YAKIN dosya seçiliyor (bkz. ornekGorseliSec),
+ * böylece görsel ekrana oturtulurken gerilip basılmıyor. Sınırlı bir set:
+ * çok uç oranlarda en yakın dosya biraz esniyor, dev ekranlarda biraz
+ * yumuşuyor (Rabia bunu kabul etti).
+ *
+ * DEFAULT_CONTENT_SRC "let": seçim değişince bütün içe aktaranlar yeni
+ * adresi görüyor (ES modül bağı canlı). ORNEK_KURE_SETI false olursa eski
+ * Kız Kulesi görseli (default-content.jpg) geri geliyor.
+ */
+const ORNEK_SETI = [[5, 1], [4, 1], [3, 1], [5, 2], [2, 1], [16, 9], [3, 2], [4, 3], [1, 1], [3, 4], [9, 16], [1, 2]].map(
+  ([a, b]) => ({ oran: a / b, src: varlik('ornek/kure-' + a + 'x' + b + '.jpg') }),
+)
+export let DEFAULT_CONTENT_SRC = ORNEK_KURE_SETI ? ORNEK_SETI[4].src : varlik('default-content.jpg')
+/* Panel küçük resmi hep aynı dosya: seçim değişince küçük resim oynamasın. */
+export const ORNEK_KAPAK = DEFAULT_CONTENT_SRC
+
+/* Oranı (en / boy) verilen alana en yakın örnek dosyayı seçiyor. */
+export function ornekGorseliSec(oran) {
+  if (!ORNEK_KURE_SETI || !(oran > 0) || !Number.isFinite(oran)) return DEFAULT_CONTENT_SRC
+  let enIyi = ORNEK_SETI[0]
+  for (const o of ORNEK_SETI) if (Math.abs(Math.log(o.oran / oran)) < Math.abs(Math.log(enIyi.oran / oran))) enIyi = o
+  DEFAULT_CONTENT_SRC = enIyi.src
+  return DEFAULT_CONTENT_SRC
+}
 
 /*
  * KAVİS DERİNLİĞİ — TEK GERÇEK HESAP, İKİ YÖN.

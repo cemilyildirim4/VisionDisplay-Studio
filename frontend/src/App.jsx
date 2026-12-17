@@ -223,7 +223,7 @@ const DuvarIzgara = guvenliLazy(() => import('./DuvarIzgara.jsx'))
  * açılacak. Başka hiçbir yerde değişiklik gerekmiyor.
  */
 const YERINDE_3B = false
-import { DEFAULT_CONTENT_SRC, LED_GRADIENT, ledDotsStyle, curveArcDegrees, curveDiameterM, curveAmountForDiameter, L_KIRILMA_PCT, curveDepthFor, IMAGE_MAX_MB, KAVIS_ACI_ADIMI, curveAmountForArc, kavisAciSecenekleri, kavisYuzdesiniOturt } from './content.js'
+import { DEFAULT_CONTENT_SRC, ORNEK_KAPAK, ornekGorseliSec, LED_GRADIENT, ledDotsStyle, curveArcDegrees, curveDiameterM, curveAmountForDiameter, L_KIRILMA_PCT, curveDepthFor, IMAGE_MAX_MB, KAVIS_ACI_ADIMI, curveAmountForArc, kavisAciSecenekleri, kavisYuzdesiniOturt } from './content.js'
 import { LANGUAGES } from './i18n.js'
 import { useAcilirKonum } from './hooks/useAcilirKonum.js'
 import { SAMPLE_VIDEO_SRC, VIDEO_TYPES, VIDEO_MAX_MB } from './videoContent.js'
@@ -7270,7 +7270,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const icerikHavuzuTam = [
     { id: 'led', ad: t('content.led'), tip: 'desen', content: 'led', url: null },
     { id: 'none', ad: t('content.none'), tip: 'bos', content: 'none', url: null },
-    { id: 'photo', ad: t('content.default'), tip: 'gorsel', content: 'photo', url: DEFAULT_CONTENT_SRC },
+    { id: 'photo', ad: t('content.default'), tip: 'gorsel', content: 'photo', url: ORNEK_KAPAK },
     { id: 'sample', ad: t('content.sample'), tip: 'video', content: 'sample', url: SAMPLE_VIDEO_SRC },
     ...icerikHavuzu.map((h) => ({ ...h, content: h.tip === 'video' ? 'video' : 'upload' })),
   ]
@@ -10367,6 +10367,16 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     }
     return harita
   })()
+
+  /*
+   * ÖRNEK GÖRSELİN DOSYASI: elde duran ekranın görsel alanının oranına en
+   * yakın hazır dosya (bkz. content.js ornekGorseliSec). Bölünmüş görselde
+   * alan bütün ekranların toplamı. Çizim bileşenleri bu turda okuyor.
+   */
+  if (aktifParca?.wm > 0 && aktifParca?.hm > 0) {
+    const d = tasarimDilimleri.get(aktifParca.id)
+    ornekGorseliSec((aktifParca.wm * (d?.sw || 1)) / (aktifParca.hm * (d?.sh || 1)))
+  }
 
   /*
    * AKORDEON SATIRLARI — ekran başına tek özet kaydı.
