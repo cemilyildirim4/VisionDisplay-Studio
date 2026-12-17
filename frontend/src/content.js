@@ -15,20 +15,23 @@ export const IMAGE_MAX_MB = 60
  * ÖRNEK GÖRSEL — HAZIR BOYUT SETİ.
  *
  * Örnek görsel (dünya + logo) tek dosya değil, oranlara göre önceden
- * kesilmiş bir set: public/ornek/kure-AxB.jpg. Her dosyada logo ortada ve
- * tam. Tasarımın oranına EN YAKIN dosya seçiliyor (bkz. ornekGorseliSec),
- * böylece görsel ekrana oturtulurken gerilip basılmıyor. Sınırlı bir set:
- * çok uç oranlarda en yakın dosya biraz esniyor, dev ekranlarda biraz
- * yumuşuyor (Rabia bunu kabul etti).
+ * hazırlanmış bir set: public/ornek/kure-N.jpg. KIRPMA YOK: her dosyada
+ * görselin tamamı ortada, logo ve dünya hiç kesilmiyor. Tasarımın oranına
+ * EN YAKIN dosya seçiliyor (bkz. ornekGorseliSec). Dev ekranlarda biraz
+ * yumuşayabilir (Rabia bunu kabul etti).
  *
  * DEFAULT_CONTENT_SRC "let": seçim değişince bütün içe aktaranlar yeni
  * adresi görüyor (ES modül bağı canlı). ORNEK_KURE_SETI false olursa eski
  * Kız Kulesi görseli (default-content.jpg) geri geliyor.
  */
-const ORNEK_SETI = [[5, 1], [4, 1], [3, 1], [5, 2], [2, 1], [16, 9], [3, 2], [4, 3], [1, 1], [3, 4], [9, 16], [1, 2]].map(
-  ([a, b]) => ({ oran: a / b, src: varlik('ornek/kure-' + a + 'x' + b + '.jpg') }),
-)
-export let DEFAULT_CONTENT_SRC = ORNEK_KURE_SETI ? ORNEK_SETI[4].src : varlik('default-content.jpg')
+/*
+ * Set sık: 8:1'den 1:3'e kadar her adım bir öncekinden %5 dar (66 dosya,
+ * bkz. _y15 üretimi). Dosyalarda görselin TAMAMI var, hiç kırpılmıyor;
+ * oranı tutmayan kısım uzayın/dünyanın devamıyla dolduruluyor. En yakın
+ * dosya seçildiğinde kalan fark en çok %2,5: göze esneme görünmüyor.
+ */
+const ORNEK_SETI = Array.from({ length: 66 }, (_, i) => ({ oran: 8 / 1.05 ** i, src: varlik('ornek/kure-' + i + '.jpg') }))
+export let DEFAULT_CONTENT_SRC = ORNEK_KURE_SETI ? ORNEK_SETI[29].src : varlik('default-content.jpg')
 /* Panel küçük resmi hep aynı dosya: seçim değişince küçük resim oynamasın. */
 export const ORNEK_KAPAK = DEFAULT_CONTENT_SRC
 
