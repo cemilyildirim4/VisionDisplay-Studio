@@ -21,10 +21,11 @@ import { taslagiSil } from '../tasarimTaslagi.js'
  * Adres: http://localhost:5173/#yonetim
  *
  * Gruplar:
- *  - Genel:   Dashboard (özet + analitik)
- *  - Ürün:    Modeller, Seriler, Donanım, İşçilik Çarpanı
- *  - Satış:   Teklifler, Kayıtlı Projeler, Kampanyalar
- *  - Sistem:  Sohbet Kayıtları, Geri Bildirimler, Kullanıcılar
+ *  - Genel:        Dashboard (özet + analitik)
+ *  - Ürün:         Modeller, Seriler, Donanım, İşçilik Çarpanı
+ *  - Satış:        Teklifler, Kayıtlı Projeler, Kampanyalar
+ *  - Hesaplamalar: LED ekran hesabı (sonra başka hesaplar eklenebilir)
+ *  - Sistem:       Sohbet Kayıtları, Geri Bildirimler, Kullanıcılar
  *
  * Veriler doğrudan API üzerinden okunur/yazılır; API kapalıysa ekran uyarı gösterir
  * (ana sayfadaki gibi demo veriye düşmez, çünkü burada gerçek kayıt yapılıyor).
@@ -53,7 +54,6 @@ const TAB_GROUPS = [
       { key: 'series', label: 'Seriler' },
       { key: 'hardware', label: 'Donanım' },
       { key: 'labor', label: 'İşçilik Çarpanı' },
-      { key: 'calculations', label: 'Hesaplamalar' },
     ],
   },
   {
@@ -63,6 +63,10 @@ const TAB_GROUPS = [
       { key: 'configs', label: 'Kayıtlı Projeler' },
       { key: 'campaigns', label: 'Kampanyalar' },
     ],
+  },
+  {
+    label: 'Hesaplamalar',
+    items: [{ key: 'calculations', label: 'LED ekran hesabı' }],
   },
   {
     label: 'Sistem',

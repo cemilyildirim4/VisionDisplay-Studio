@@ -140,7 +140,7 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
   return (
     <section className="rounded-xl border border-neutral-200 bg-white overflow-hidden dark:border-[#2c333f] dark:bg-[#161a21]">
       <div className="px-5 py-4 border-b border-neutral-100 dark:border-[#242b36]">
-        <h2 className="text-sm font-semibold m-0">Hesaplamalar</h2>
+        <h2 className="text-sm font-semibold m-0">LED ekran hesabı</h2>
         <p className="text-xs text-neutral-500 dark:text-neutral-400 m-0 mt-1">
           Duvar ve LED ekran ölçüleriyle mevcut motorun 5 kalemini (panel, PSU, alıcı kart, patch, işlemci)
           sayısal kontrol edin. Mini PC seçilirse o satır da eklenir. Görsel veya teklif kaydı oluşmaz.
