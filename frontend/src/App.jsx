@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -6667,8 +6667,19 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      *
      * Sayı: duran ekranlar + az önce sabitlenen + yeni açılan.
      */
-    if (!duvarFoto && grup?.tip !== 'kutu' && ilkDuvar.en > 0 && ilkDuvar.boy > 0) herEkraniDuvarinaSigdir(ilkDuvar)
-    else if (!duvarFoto) duvariPaylastir(sabitEkranlar.length + 2)
+    /*
+     * YENİ EKRAN BİR ÖNCEKİNİN AYNISI, ÖTEKİLERE DOKUNULMUYOR.
+     *
+     * Eskiden yeni ekran duvara yeniden sığdırılıyor (ya da duvar bütün
+     * ekranlara paylaştırılıyordu); satırı farklı çıkınca grup eşitlemesi
+     * ilk ekranın kullanıcının ayarladığı ölçüsünü de değiştiriyordu.
+     * Artık sütun, satır, tür ve duvar elde duran ekrandan aynen geliyor;
+     * kimse yeniden hesaplanmıyor. Sığdırmak isteyen "Duvara sığdır"a basar.
+     */
+    if (!YENI_EKRAN_KOPYA) {
+      if (!duvarFoto && grup?.tip !== 'kutu' && ilkDuvar.en > 0 && ilkDuvar.boy > 0) herEkraniDuvarinaSigdir(ilkDuvar)
+      else if (!duvarFoto) duvariPaylastir(sabitEkranlar.length + 2)
+    }
   }
 
   /*

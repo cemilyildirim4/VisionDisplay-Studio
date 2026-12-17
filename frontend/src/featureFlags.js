@@ -87,3 +87,10 @@ export const GETIR_PERSPEKTIF = true
  * pencere (SanalMekan.jsx) geri geliyor.
  */
 export const SANAL_ODA = true
+
+/*
+ * YENİ EKRAN = BİR ÖNCEKİNİN KOPYASI. Ekran eklenince yeni ekran elde duranın
+ * ölçüsüyle gelir, hiçbir ekran yeniden sığdırılmaz. false yapılınca eski
+ * davranış (yeni ekranı duvara sığdırma / duvarı paylaştırma) geri gelir.
+ */
+export const YENI_EKRAN_KOPYA = true
