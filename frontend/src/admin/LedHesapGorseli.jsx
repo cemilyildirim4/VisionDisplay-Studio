@@ -17,6 +17,15 @@ function Olcu({ children, muted }) {
   )
 }
 
+function BoslukOlcu({ mm }) {
+  return (
+    <span className="flex max-w-full flex-col items-center rounded-lg bg-neutral-400 px-1.5 py-1 text-center text-white dark:bg-neutral-200 dark:text-neutral-900">
+      <span className="text-[10px] font-medium leading-tight">Duvar ile ekran arasındaki boşluk</span>
+      <span className="mt-0.5 text-[12px] font-semibold tabular-nums leading-none">{fmtMm(mm)}</span>
+    </span>
+  )
+}
+
 /**
  * 1. ekran hesabının büyüğü: duvar kutusu, LED, kabin ızgarası ve mm boşluklar.
  */
@@ -97,7 +106,7 @@ export default function LedHesapGorseli({
                   className="pointer-events-none absolute flex items-center justify-center"
                   style={{ left, top: 0, width: Math.max(1, screenPxW), height: Math.max(1, top) }}
                 >
-                  <Olcu muted>{fmtMm(gaps.topMm)}</Olcu>
+                  <BoslukOlcu mm={gaps.topMm} />
                 </div>
               )}
               {gaps?.bottomMm > 0 && (
@@ -110,7 +119,7 @@ export default function LedHesapGorseli({
                     height: Math.max(1, wallPxH - top - screenPxH),
                   }}
                 >
-                  <Olcu muted>{fmtMm(gaps.bottomMm)}</Olcu>
+                  <BoslukOlcu mm={gaps.bottomMm} />
                 </div>
               )}
               {gaps?.leftMm > 0 && (
@@ -118,7 +127,7 @@ export default function LedHesapGorseli({
                   className="pointer-events-none absolute flex items-center justify-center"
                   style={{ left: 0, top, width: Math.max(1, left), height: Math.max(1, screenPxH) }}
                 >
-                  <Olcu muted>{fmtMm(gaps.leftMm)}</Olcu>
+                  <BoslukOlcu mm={gaps.leftMm} />
                 </div>
               )}
               {gaps?.rightMm > 0 && (
@@ -131,7 +140,7 @@ export default function LedHesapGorseli({
                     height: Math.max(1, screenPxH),
                   }}
                 >
-                  <Olcu muted>{fmtMm(gaps.rightMm)}</Olcu>
+                  <BoslukOlcu mm={gaps.rightMm} />
                 </div>
               )}
 
@@ -204,7 +213,7 @@ export default function LedHesapGorseli({
       </div>
       {gaps && (gaps.leftMm > 0 || gaps.topMm > 0) && (
         <p className="m-0 mt-2 text-[13px] tabular-nums text-neutral-600 dark:text-neutral-300">
-          Boşluk: üst {fmtMm(gaps.topMm)} · alt {fmtMm(gaps.bottomMm)} · sol {fmtMm(gaps.leftMm)} · sağ {fmtMm(gaps.rightMm)}
+          Duvar ile ekran arasındaki boşluk: üst {fmtMm(gaps.topMm)} · alt {fmtMm(gaps.bottomMm)} · sol {fmtMm(gaps.leftMm)} · sağ {fmtMm(gaps.rightMm)}
         </p>
       )}
     </div>

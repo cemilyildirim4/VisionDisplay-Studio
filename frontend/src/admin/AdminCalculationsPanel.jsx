@@ -151,7 +151,7 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
         <p className="text-xs text-neutral-500 dark:text-neutral-400 m-0 mt-1">
           Duvar ve LED ekran ölçüleriyle mevcut motorun 5 kalemini (panel, PSU, alıcı kart, patch, işlemci)
           sayısal kontrol edin. Mini PC seçilirse o satır da eklenir. Duvar LED’in üst sınırıdır;
-          kalan pay mm olarak görünür. Teklif kaydı oluşmaz.
+          duvar ile ekran arasındaki boşluk mm olarak görünür. Teklif kaydı oluşmaz.
         </p>
       </div>
 
