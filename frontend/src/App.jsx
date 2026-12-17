@@ -4116,7 +4116,29 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * tasarım büyükse duvarın dışına taşıyor ve uyarı çıkıyor
    * (bkz. tasarimDuvardanBuyuk).
    */
-  const mekanDuvarWm = Math.max(0.1, Number(width) || 0)
+  /*
+   * L KÖŞEDE HER KANAT KENDİ DUVARINDA (hazır mekânlar).
+   *
+   * Ekranların ayrı duvarı varken mekânın arka duvarı iki duvarın TOPLAMI
+   * çiziliyordu. Oysa L'de karşıdaki ekran karşı duvarda, öteki yan
+   * duvarda duruyor: arka duvar karşıdaki ekranın duvarı, yan duvarın
+   * derinliği de yandaki ekranın duvarı. (lCokluMekan ile aynı koşul;
+   * o burada henüz tanımlı olmadığı için koşul burada yeniden kuruluyor.)
+   */
+  const lAyriDuvarlari = (() => {
+    if (!ayriDuvar || scene === 'ozel' || ekranParcalari.length !== 2) return null
+    const mekanVar = scene === SALON_ID || scene === CEPHE_ID || !!sahneBul(scene)?.duvarKutu
+    const e0 = grup?.eklemler?.[0]?.aci ?? 0
+    const lMi = grup?.tip === 'l' || (grup?.tip === 'acili' && grup.eklemler?.length === 1 && e0 >= 60 && e0 <= 179)
+    if (!mekanVar || !lMi || (grup.lYon || 'ice') !== 'ice') return null
+    const k = lKoseSecim ?? (L_SOL_DUZ ? 'sag' : 'sol')
+    if (k === 'orta') return null
+    const [a, b] = ekranParcalari
+    const on = ekranDuvari(k === 'sag' ? a : b)
+    const yan = ekranDuvari(k === 'sag' ? b : a)
+    return on && yan ? { onM: on.en, yanM: yan.en } : null
+  })()
+  const mekanDuvarWm = Math.max(0.1, lAyriDuvarlari?.onM || Number(width) || 0)
   const mekanDuvarHm = Math.max(0.1, Number(height) || 0)
   const panoOlcek =
     panoSahne && tuvalBoyut.w && ekranWm > 0 && ekranHm > 0
@@ -4855,7 +4877,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       duvarWm: mekanDuvarWm,
       duvarHm: mekanDuvarHm,
       kose: lKose,
-      derinlikM: yanM * 1.35,
+      derinlikM: Math.max(yanM * 1.35, lAyriDuvarlari?.yanM || 0),
       kacisKaymasi: lKacisKaymasi,
       kirilmaDerece: lKirilma,
     })
@@ -4881,7 +4903,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       duvarWm: mekanDuvarWm,
       duvarHm: mekanDuvarHm,
       kose: lKose,
-      derinlikM: yanM + lYayKayma + 0.04,
+      derinlikM: Math.max(yanM + lYayKayma + 0.04, lAyriDuvarlari?.yanM || 0),
       kacisKaymasi: lKacisKaymasi,
       kirilmaDerece: lKirilma,
       gozM: 1.6,
@@ -4927,7 +4949,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     if (!(yanM > 0)) return null
     /* Ön duvarda ekranın yanında kalan pay kadar (en az 4 cm). */
     const pay = Math.max(0.04, (mekanDuvarHm - lEkran.rows * chM) / 2)
-    const derinlikM = yanM + lYayKayma + pay
+    const derinlikM = Math.max(yanM + lYayKayma + pay, lAyriDuvarlari?.yanM || 0)
     const koseler = cepheYanYuzu({
       tuvalW: tuvalBoyut.w,
       tuvalH: tuvalBoyut.h,

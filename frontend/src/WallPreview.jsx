@@ -1634,7 +1634,36 @@ export default function WallPreview({
     const wallH = wallHm * pxPerM
     const totalWpx = totalWm * pxPerM
     const maxHpx = maxHm * pxPerM
-    const marginXpx = (wallW - totalWpx) / 2
+    /*
+     * HER EKRAN KENDİ DUVARINDA.
+     *
+     * Ekranların ayrı duvarı varsa (bkz. App → ayriDuvar) beyaz duvar
+     * onların toplamı. Tasarım ortalanınca ilk duvardaki boşluk iki yana
+     * bölünüyordu: 1,8 m ve 1,6 m'lik duvarlara 1,6'şar metrelik iki ekran
+     * konunca iki yanda 0,1'er m görünüyordu, oysa boşluğun tamamı 1,8'lik
+     * duvarda. Ekranlar birleşim çizgisinde buluşuyor; ilk ekranın boşluğu
+     * solda, son ekranınki sağda kalıyor. Kaplanan alan perspektifle
+     * kısaldığında (L) toplam boşluk iki uca bu oranla dağılıyor.
+     */
+    const duvarEnleri = list.map((x) => Number(x.duvar?.en) || 0)
+    const ayriDuvarVar =
+      !kupKipi &&
+      list.length > 1 &&
+      duvarEnleri.every((x) => x > 0) &&
+      Math.abs(duvarEnleri.reduce((t, x) => t + x, 0) - wallWm) < 0.05
+    const kaymaPx = (() => {
+      if (!ayriDuvarVar) return 0
+      const kaplananM = kaplanan || birlesimKipi ? grupGercekWm : totalWm
+      const bosM = wallWm - kaplananM
+      if (!(bosM > 0)) return 0
+      const ilk = list[0]
+      const son = list[list.length - 1]
+      const a = Math.max(0, duvarEnleri[0] - (ilk.gercekWm || ilk.wm || 0))
+      const b = Math.max(0, duvarEnleri[duvarEnleri.length - 1] - (son.gercekWm || son.wm || 0))
+      if (!(a + b > 1e-6)) return 0
+      return (bosM * a / (a + b) - bosM / 2) * pxPerM
+    })()
+    const marginXpx = (wallW - totalWpx) / 2 + kaymaPx
     const stripTop = (wallH - maxHpx) / 2
     /*
      * Kavis payının piksel karşılığı. Kavisli ekran şeridin üstüne ve altına
@@ -1827,7 +1856,7 @@ export default function WallPreview({
      */
     /* Ölçü etiketleri ve kenar payları kaplanan alandan. */
     const olcuW = kaplanan || birlesimKipi ? grupGercekWpx : totalWpx
-    const olcuSol = Math.max(0, (wallW - olcuW) / 2)
+    const olcuSol = Math.max(0, (wallW - olcuW) / 2 + kaymaPx)
     /*
      * SAĞ ÖLÇÜ SÜTUNU: TASARIMIN DIŞINDA, TUVALİN İÇİNDE.
      *
@@ -1840,13 +1869,17 @@ export default function WallPreview({
      * kenarında kesiliyordu.
      */
     /* olcuSol sıfırda kırpılıyor; tasarımın gerçek sağ kenarı kırpılmamış hâli. */
-    const olcuSagTaban = Math.max(wallW, (wallW + olcuW) / 2)
+    const olcuSagTaban = Math.max(wallW, (wallW + olcuW) / 2 + kaymaPx)
     const olcuSagX = Math.max(
       olcuSagTaban + 6,
       Math.min(olcuSagTaban + 10 + ETIKET_ARALIK + sahnePayPx, Math.max(0, wallW + sagBosluk - 64)),
     )
     const olcuToplamM = kaplanan || birlesimKipi ? grupGercekWm : totalWm
     const olcuMarginM = Math.max(0, (wallWm - olcuToplamM) / 2)
+    /* İki yanın payı ayrı: her ekranın boşluğu kendi duvarında (bkz. kaymaPx). */
+    const olcuSolPayM = Math.max(0, olcuMarginM + kaymaPx / pxPerM)
+    const olcuSagPayM = Math.max(0, olcuMarginM - kaymaPx / pxPerM)
+    const olcuSagBos = Math.max(0, wallW - olcuSol - olcuW)
     /*
      * PARÇA ETİKETLERİ KAPLANAN BANDIN İÇİNDE.
      *
@@ -1991,8 +2024,8 @@ export default function WallPreview({
                    */
                   style={{
                     position: 'absolute',
-                    left: 0,
-                    right: 0,
+                    left: kaymaPx,
+                    right: -kaymaPx,
                     top: 0,
                     height: stripTop + maxHpx,
                     display: 'flex',
@@ -2310,22 +2343,24 @@ export default function WallPreview({
                         yukarıda duruyor.
                       */
                       style={{
+                        display: olcuSolPayM > 0.0045 ? undefined : 'none',
                         left: olcuSol > 34 ? olcuSol / 2 : 0,
                         top: -62 - ETIKET_ARALIK - bombePx,
                         transform: olcuSol > 34 ? 'translateX(-50%)' : 'translateX(-8%)',
                       }}
                     >
-                      <span className="bg-neutral-400 text-white dark:bg-neutral-200 dark:text-neutral-900 text-[10px] sm:text-[11px] px-1.5 py-1 rounded-lg whitespace-nowrap max-w-[40vw] overflow-hidden text-ellipsis">{fmtU(olcuMarginM)}</span>
+                      <span className="bg-neutral-400 text-white dark:bg-neutral-200 dark:text-neutral-900 text-[10px] sm:text-[11px] px-1.5 py-1 rounded-lg whitespace-nowrap max-w-[40vw] overflow-hidden text-ellipsis">{fmtU(olcuSolPayM)}</span>
                     </div>
                     <div
                       className="absolute"
                       style={{
-                        left: olcuSol > 34 ? wallW - olcuSol / 2 : wallW,
+                        display: olcuSagPayM > 0.0045 ? undefined : 'none',
+                        left: olcuSagBos > 34 ? wallW - olcuSagBos / 2 : wallW,
                         top: -62 - ETIKET_ARALIK - bombePx,
-                        transform: olcuSol > 34 ? 'translateX(-50%)' : 'translateX(-92%)',
+                        transform: olcuSagBos > 34 ? 'translateX(-50%)' : 'translateX(-92%)',
                       }}
                     >
-                      <span className="bg-neutral-400 text-white dark:bg-neutral-200 dark:text-neutral-900 text-[10px] sm:text-[11px] px-1.5 py-1 rounded-lg whitespace-nowrap max-w-[40vw] overflow-hidden text-ellipsis">{fmtU(olcuMarginM)}</span>
+                      <span className="bg-neutral-400 text-white dark:bg-neutral-200 dark:text-neutral-900 text-[10px] sm:text-[11px] px-1.5 py-1 rounded-lg whitespace-nowrap max-w-[40vw] overflow-hidden text-ellipsis">{fmtU(olcuSagPayM)}</span>
                     </div>
                   </>
                 )}
