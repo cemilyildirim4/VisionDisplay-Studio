@@ -1,4 +1,5 @@
 import { varlik } from './varlik.js'
+import { ORNEK_LED_VIDEO } from './featureFlags.js'
 /**
  * Video içerik yardımcıları.
  *
@@ -11,7 +12,68 @@ import { varlik } from './varlik.js'
  * (kavisli ekran) kullanılır.
  */
 
-export const SAMPLE_VIDEO_SRC = varlik('sample-video.mp4')
+/*
+ * ÖRNEK VİDEO — HAZIR BOYUT SETİ (örnek görseldeki kuralın aynısı).
+ *
+ * public/ornek-video/led-N.mp4: oranı 8/1,05^N olan 66 dosya. Videonun
+ * tamamı her dosyada var, hiç kırpılmıyor; uzun ekranlarda eklenen yer
+ * üstte (karenin siyah üst bandı), geniş ekranlarda sağda (logosuz düz
+ * metal). SAMPLE_VIDEO_SRC "let": seçim değişince içe aktaranlar yeni
+ * adresi görüyor.
+ */
+const VIDEO_SETI = Array.from({ length: 66 }, (_, i) => ({ oran: 8 / 1.05 ** i, src: varlik('ornek-video/led-' + i + '.mp4') }))
+export let SAMPLE_VIDEO_SRC = ORNEK_LED_VIDEO ? VIDEO_SETI[29].src : varlik('sample-video.mp4')
+/* Panel küçük resmi hep aynı dosyadan: seçim değişince oynamasın. */
+export const ORNEK_VIDEO_KAPAK = SAMPLE_VIDEO_SRC
+
+/*
+ * SİYAH ARA KARE YOK: yeni ölçünün dosyası arkada oynatılabilir hâle
+ * gelene kadar elde hazır olan en yakın dosya gösteriliyor; hazır olunca
+ * dinleyiciler (App) haber alıp yeniden çiziyor.
+ */
+const hazirVideolar = new Set()
+const inenVideolar = new Set()
+const videoDinleyicileri = new Set()
+function videoIndir(src) {
+  if (hazirVideolar.has(src) || inenVideolar.has(src) || typeof document === 'undefined') return
+  inenVideolar.add(src)
+  const v = document.createElement('video')
+  v.muted = true
+  v.preload = 'auto'
+  const bitti = () => {
+    v.removeAttribute('src')
+    v.load()
+    inenVideolar.delete(src)
+    hazirVideolar.add(src)
+    for (const f of videoDinleyicileri) f()
+  }
+  v.addEventListener('canplaythrough', bitti, { once: true })
+  v.addEventListener('error', () => inenVideolar.delete(src), { once: true })
+  v.src = src
+}
+/* Yeni dosya hazır olunca çağrılacak fonksiyonu kaydeder; kaldırıcıyı döndürür. */
+export function ornekVideoYuklenince(f) {
+  videoDinleyicileri.add(f)
+  return () => videoDinleyicileri.delete(f)
+}
+if (ORNEK_LED_VIDEO) hazirVideolar.add(SAMPLE_VIDEO_SRC)
+
+/* Oranı (en / boy) verilen alana en yakın örnek videoyu seçiyor. */
+export function ornekVideoSec(oran) {
+  if (!ORNEK_LED_VIDEO || !(oran > 0) || !Number.isFinite(oran)) return SAMPLE_VIDEO_SRC
+  const uzak = (o) => Math.abs(Math.log(o.oran / oran))
+  let enIyi = VIDEO_SETI[0]
+  for (const o of VIDEO_SETI) if (uzak(o) < uzak(enIyi)) enIyi = o
+  if (hazirVideolar.has(enIyi.src)) {
+    SAMPLE_VIDEO_SRC = enIyi.src
+  } else {
+    videoIndir(enIyi.src)
+    let yedek = null
+    for (const o of VIDEO_SETI) if (hazirVideolar.has(o.src) && (!yedek || uzak(o) < uzak(yedek))) yedek = o
+    if (yedek) SAMPLE_VIDEO_SRC = yedek.src
+  }
+  return SAMPLE_VIDEO_SRC
+}
 
 /** Bu içerik türü video mu? Video ise kaynağını verir, değilse null. */
 export function videoSrcFor(content, contentUrl) {

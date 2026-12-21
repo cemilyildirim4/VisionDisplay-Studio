@@ -226,7 +226,7 @@ const YERINDE_3B = false
 import { DEFAULT_CONTENT_SRC, ORNEK_KAPAK, ornekGorseliSec, ornekYuklenince, LED_GRADIENT, ledDotsStyle, curveArcDegrees, curveDiameterM, curveAmountForDiameter, L_KIRILMA_PCT, curveDepthFor, IMAGE_MAX_MB, KAVIS_ACI_ADIMI, curveAmountForArc, kavisAciSecenekleri, kavisYuzdesiniOturt } from './content.js'
 import { LANGUAGES } from './i18n.js'
 import { useAcilirKonum } from './hooks/useAcilirKonum.js'
-import { SAMPLE_VIDEO_SRC, VIDEO_TYPES, VIDEO_MAX_MB } from './videoContent.js'
+import { SAMPLE_VIDEO_SRC, ORNEK_VIDEO_KAPAK, ornekVideoSec, ornekVideoYuklenince, VIDEO_TYPES, VIDEO_MAX_MB } from './videoContent.js'
 import { useLang } from './useLang.js'
 import { useCabinets } from './hooks/useCabinets.js'
 import { mmYazi } from './birim.js'
@@ -574,6 +574,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   /* Örnek görselin yeni boyutu arkada inince yeniden çiz (bkz. content.js). */
   const [, setOrnekHazir] = useState(0)
   useEffect(() => ornekYuklenince(() => setOrnekHazir((x) => x + 1)), [])
+  useEffect(() => ornekVideoYuklenince(() => setOrnekHazir((x) => x + 1)), [])
   const [sourceQuoteId, setSourceQuoteId] = useState(null)
   const [sourceQuoteStatus, setSourceQuoteStatus] = useState(null)
   const [sourceQuoteRevision, setSourceQuoteRevision] = useState(null)
@@ -7305,7 +7306,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     { id: 'led', ad: t('content.led'), tip: 'desen', content: 'led', url: null },
     { id: 'none', ad: t('content.none'), tip: 'bos', content: 'none', url: null },
     { id: 'photo', ad: t('content.default'), tip: 'gorsel', content: 'photo', url: ORNEK_KAPAK },
-    { id: 'sample', ad: t('content.sample'), tip: 'video', content: 'sample', url: SAMPLE_VIDEO_SRC },
+    { id: 'sample', ad: t('content.sample'), tip: 'video', content: 'sample', url: ORNEK_VIDEO_KAPAK },
     ...icerikHavuzu.map((h) => ({ ...h, content: h.tip === 'video' ? 'video' : 'upload' })),
   ]
 
@@ -10410,6 +10411,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   if (aktifParca?.wm > 0 && aktifParca?.hm > 0) {
     const d = tasarimDilimleri.get(aktifParca.id)
     ornekGorseliSec((aktifParca.wm * (d?.sw || 1)) / (aktifParca.hm * (d?.sh || 1)))
+    ornekVideoSec((aktifParca.wm * (d?.sw || 1)) / (aktifParca.hm * (d?.sh || 1)))
   }
 
   /*

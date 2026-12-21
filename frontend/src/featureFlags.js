@@ -102,6 +102,14 @@ export const YENI_EKRAN_KOPYA = true
 export const ORNEK_KURE_SETI = true
 
 /*
+ * ÖRNEK VİDEO = LED DÖNGÜSÜ SETİ (public/ornek-video/led-N.mp4).
+ * Örnek görseldeki kuralın aynısı: 8:1'den 1:3'e 66 ölçü, ekranın oranına
+ * en yakını seçiliyor (bkz. videoContent.js ornekVideoSec). false yapılınca
+ * eski sample-video.mp4 geri gelir.
+ */
+export const ORNEK_LED_VIDEO = true
+
+/*
  * L TİPİ VARSAYILAN DURUŞ: sol ekran düz (karşı duvarda), sağ ekran sağ
  * duvarda. false yapılınca köşe yine ortada, iki ekran eşit açıyla.
  */
