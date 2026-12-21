@@ -226,7 +226,7 @@ const YERINDE_3B = false
 import { DEFAULT_CONTENT_SRC, ORNEK_KAPAK, ornekGorseliSec, ornekYuklenince, LED_GRADIENT, ledDotsStyle, curveArcDegrees, curveDiameterM, curveAmountForDiameter, L_KIRILMA_PCT, curveDepthFor, IMAGE_MAX_MB, KAVIS_ACI_ADIMI, curveAmountForArc, kavisAciSecenekleri, kavisYuzdesiniOturt } from './content.js'
 import { LANGUAGES } from './i18n.js'
 import { useAcilirKonum } from './hooks/useAcilirKonum.js'
-import { SAMPLE_VIDEO_SRC, ORNEK_VIDEO_KAPAK, ornekVideoSec, ornekVideoYuklenince, VIDEO_TYPES, VIDEO_MAX_MB } from './videoContent.js'
+import { SAMPLE_VIDEO_SRC, ORNEK_VIDEO_KAPAK, ORNEK_VIDEO_POSTER, ornekVideoSec, ornekVideoYuklenince, VIDEO_TYPES, VIDEO_MAX_MB } from './videoContent.js'
 import { useLang } from './useLang.js'
 import { useCabinets } from './hooks/useCabinets.js'
 import { mmYazi } from './birim.js'
@@ -7306,7 +7306,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     { id: 'led', ad: t('content.led'), tip: 'desen', content: 'led', url: null },
     { id: 'none', ad: t('content.none'), tip: 'bos', content: 'none', url: null },
     { id: 'photo', ad: t('content.default'), tip: 'gorsel', content: 'photo', url: ORNEK_KAPAK },
-    { id: 'sample', ad: t('content.sample'), tip: 'video', content: 'sample', url: ORNEK_VIDEO_KAPAK },
+    { id: 'sample', ad: t('content.sample'), tip: 'video', content: 'sample', url: ORNEK_VIDEO_KAPAK, kapak: ORNEK_VIDEO_POSTER },
     ...icerikHavuzu.map((h) => ({ ...h, content: h.tip === 'video' ? 'video' : 'upload' })),
   ]
 
@@ -18892,7 +18892,9 @@ function useVideoKaresi(src) {
  */
 function IcerikOnizleme({ oge, dilim = null, oynatImi = false }) {
   /* Kanca koşulsuz çağrılıyor: öğe yokken de sıra bozulmasın. */
-  const videoKaresi = useVideoKaresi(oge?.tip === 'video' ? oge.url : null)
+  const videoKaresiCanli = useVideoKaresi(oge?.tip === 'video' && !oge.kapak ? oge.url : null)
+  /* Örnek videonun sabit küçük resmi varsa o (ilk karesi karanlık). */
+  const videoKaresi = oge?.kapak || videoKaresiCanli
   if (!oge) return null
   /*
    * DİLİM YÜZDEYLE: kutunun kaç piksel olduğunu bilmeye gerek kalmıyor.

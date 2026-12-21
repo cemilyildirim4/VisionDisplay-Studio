@@ -25,6 +25,12 @@ const VIDEO_SETI = Array.from({ length: 66 }, (_, i) => ({ oran: 8 / 1.05 ** i, 
 export let SAMPLE_VIDEO_SRC = ORNEK_LED_VIDEO ? VIDEO_SETI[29].src : varlik('sample-video.mp4')
 /* Panel küçük resmi hep aynı dosyadan: seçim değişince oynamasın. */
 export const ORNEK_VIDEO_KAPAK = SAMPLE_VIDEO_SRC
+/*
+ * Panel küçük resmi için SABİT KARE: videonun ilk karesi neredeyse tamamen
+ * karanlık (LED'ler henüz yanmıyor), küçük resim siyah görünüyordu. LED'lerin
+ * yandığı bir kare ayrı dosya olarak duruyor.
+ */
+export const ORNEK_VIDEO_POSTER = ORNEK_LED_VIDEO ? varlik('ornek-video/led-kapak.jpg') : null
 
 /*
  * SİYAH ARA KARE YOK: yeni ölçünün dosyası arkada oynatılabilir hâle
