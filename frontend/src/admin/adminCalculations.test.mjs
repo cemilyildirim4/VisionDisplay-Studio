@@ -1,5 +1,6 @@
 import {
   actualScreenM,
+  actualScreenMm,
   calculationsReadyError,
   capToWall,
   fitPreview,
@@ -9,6 +10,9 @@ import {
   modulesAlongFit,
   screenFitsWall,
   wallGapsMm,
+  wallScreenDiffMm,
+  fmtMm,
+  fmtWh,
 } from './adminCalculations.js'
 
 let hata = 0
@@ -71,6 +75,30 @@ const gaps = wallGapsMm(5, 3, 4, 2.5)
 kontrol('yan boşluk yarı yarıya mm', gaps && gaps.leftMm === 500 && gaps.rightMm === 500)
 kontrol('üst alt boşluk yarı yarıya mm', gaps && gaps.topMm === 250 && gaps.bottomMm === 250)
 kontrol('tam dolu duvarda boşluk yok', wallGapsMm(5, 3, 5, 3).leftMm === 0 && wallGapsMm(5, 3, 5, 3).topMm === 0)
+kontrol('duvar = LED + yatay boşluk', gaps.wallWmm === gaps.screenWmm + gaps.leftoverWmm)
+kontrol('duvar = LED + dikey boşluk', gaps.wallHmm === gaps.screenHmm + gaps.leftoverHmm)
+
+const cabinMm = { widthMm: 320, heightMm: 160 }
+const fitGrid = gridFromScreen(4.2, 2.1, cabinMm, 5, 3)
+const ledMm = actualScreenMm(fitGrid.cols, fitGrid.rows, cabinMm)
+const diff = wallScreenDiffMm({ wallW: 5, wallH: 3, screenWmm: ledMm.widthMm, screenHmm: ledMm.heightMm })
+kontrol('LED mm kabin × adet', ledMm.widthMm === fitGrid.cols * 320 && ledMm.heightMm === fitGrid.rows * 160)
+kontrol('mm fark duvarla toplanır', diff && diff.wallWmm === diff.screenWmm + diff.leftoverWmm && diff.wallHmm === diff.screenHmm + diff.leftoverHmm)
+kontrol(
+  'metreden mm sapması yok',
+  Math.round(actualScreenM(fitGrid.cols, fitGrid.rows, cabinMm).widthM * 1000) === ledMm.widthMm,
+)
+
+const p320 = { widthMm: 320, heightMm: 160 }
+const g320 = gridFromScreen(5, 3, p320, 5, 3)
+const mm320 = actualScreenMm(g320.cols, g320.rows, p320)
+const d320 = wallScreenDiffMm({ wallW: 5, wallH: 3, screenWmm: mm320.widthMm, screenHmm: mm320.heightMm })
+kontrol('320 mm panelde LED 4800×2880', mm320.widthMm === 4800 && mm320.heightMm === 2880)
+kontrol('5×3 duvarda yatay boşluk 200', d320 && d320.leftoverWmm === 200 && d320.leftMm === 100 && d320.rightMm === 100)
+kontrol('5×3 duvarda dikey boşluk 120', d320 && d320.leftoverHmm === 120 && d320.topMm === 60 && d320.bottomMm === 60)
+kontrol('LED + boşluk = duvar 5000×3000', d320.screenWmm + d320.leftoverWmm === 5000 && d320.screenHmm + d320.leftoverHmm === 3000)
+kontrol('2880 mm 2,88 m sanılmasın', fmtMm(2880) === '2880 mm')
+kontrol('ölçü metre ve mm birlikte', fmtWh(4800, 2880).m.includes('4,80') && fmtWh(4800, 2880).mm === '4800 × 2880 mm')
 
 if (hata) {
   console.error(`\n${hata} test başarısız.`)

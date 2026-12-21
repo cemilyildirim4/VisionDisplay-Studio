@@ -24,9 +24,17 @@ export function modulesAlongFit(limitM, moduleMm) {
   return clampGrid(Math.max(1, Math.floor(limitMm / mod)))
 }
 
+export function cabinModuleMm(cabin) {
+  const w = Number(cabin?.widthMm)
+  const h = Number(cabin?.heightMm)
+  return {
+    widthMm: w > 0 ? w : 500,
+    heightMm: h > 0 ? h : 500,
+  }
+}
+
 export function gridFromScreen(screenWidthM, screenHeightM, cabin, wallW, wallH) {
-  const wMm = Number(cabin?.widthMm) || 500
-  const hMm = Number(cabin?.heightMm) || 500
+  const { widthMm: wMm, heightMm: hMm } = cabinModuleMm(cabin)
   const ww = Number(wallW)
   const wh = Number(wallH)
   const capW = ww > 0 ? Math.min(Number(screenWidthM), ww) : Number(screenWidthM)
@@ -47,32 +55,60 @@ export function capToWall(value, wall) {
   return value
 }
 
-/** Ortalanmış LED ile duvar arasında kalan pay (mm). */
-export function wallGapsMm(wallW, wallH, screenW, screenH) {
-  const ww = Number(wallW)
-  const wh = Number(wallH)
-  const sw = Number(screenW)
-  const sh = Number(screenH)
-  if (![ww, wh, sw, sh].every((n) => Number.isFinite(n) && n > 0)) return null
-  const leftoverW = Math.max(0, Math.round((ww - sw) * 1000))
-  const leftoverH = Math.max(0, Math.round((wh - sh) * 1000))
-  const leftMm = Math.floor(leftoverW / 2)
-  const topMm = Math.floor(leftoverH / 2)
+export function actualScreenMm(cols, rows, cabin) {
+  const { widthMm: wMm, heightMm: hMm } = cabinModuleMm(cabin)
+  const c = Math.max(0, Number(cols) || 0)
+  const r = Math.max(0, Number(rows) || 0)
   return {
-    leftMm,
-    rightMm: leftoverW - leftMm,
-    topMm,
-    bottomMm: leftoverH - topMm,
+    widthMm: c * wMm,
+    heightMm: r * hMm,
   }
 }
 
 export function actualScreenM(cols, rows, cabin) {
-  const wMm = Number(cabin?.widthMm) || 0
-  const hMm = Number(cabin?.heightMm) || 0
+  const mm = actualScreenMm(cols, rows, cabin)
   return {
-    widthM: (cols * wMm) / 1000,
-    heightM: (rows * hMm) / 1000,
+    widthM: mm.widthMm / 1000,
+    heightM: mm.heightMm / 1000,
   }
+}
+
+/**
+ * Duvar, LED ve fark tek mm hesabından.
+ * LED + yatay boşluk = duvar genişliği, LED + dikey boşluk = duvar yüksekliği.
+ */
+export function wallScreenDiffMm({ wallW, wallH, screenWmm, screenHmm }) {
+  const wallWmm = metersToMm(wallW)
+  const wallHmm = metersToMm(wallH)
+  const sw = Math.max(0, Math.round(Number(screenWmm) || 0))
+  const sh = Math.max(0, Math.round(Number(screenHmm) || 0))
+  if (!(wallWmm > 0) || !(wallHmm > 0) || !(sw > 0) || !(sh > 0)) return null
+  const leftoverWmm = Math.max(0, wallWmm - sw)
+  const leftoverHmm = Math.max(0, wallHmm - sh)
+  const leftMm = Math.floor(leftoverWmm / 2)
+  const topMm = Math.floor(leftoverHmm / 2)
+  return {
+    wallWmm,
+    wallHmm,
+    screenWmm: sw,
+    screenHmm: sh,
+    leftoverWmm,
+    leftoverHmm,
+    leftMm,
+    rightMm: leftoverWmm - leftMm,
+    topMm,
+    bottomMm: leftoverHmm - topMm,
+  }
+}
+
+/** Ortalanmış LED ile duvar arasında kalan pay (mm). Metre girişini mm'ye çevirir. */
+export function wallGapsMm(wallW, wallH, screenW, screenH) {
+  return wallScreenDiffMm({
+    wallW,
+    wallH,
+    screenWmm: metersToMm(screenW),
+    screenHmm: metersToMm(screenH),
+  })
 }
 
 export function screenFitsWall(screenW, screenH, wallW, wallH) {
@@ -100,9 +136,20 @@ export function fmtNum(n, digits = 2) {
 }
 
 export function fmtMm(n) {
-  const v = Number(n)
+  const v = Math.round(Number(n))
   if (!Number.isFinite(v)) return '—'
-  return `${Math.round(v).toLocaleString('tr-TR')} mm`
+  /* Grup yok: 2880 → "2.880 mm" 2,88 m sanılıyordu. */
+  return `${v} mm`
+}
+
+/** Duvar / LED tam ölçü: metre ve milimetre birlikte. */
+export function fmtWh(wMm, hMm) {
+  const w = Math.round(Number(wMm) || 0)
+  const h = Math.round(Number(hMm) || 0)
+  return {
+    m: `${fmtNum(w / 1000, 2)} × ${fmtNum(h / 1000, 2)} m`,
+    mm: `${w} × ${h} mm`,
+  }
 }
 
 export function powerPair(watts) {

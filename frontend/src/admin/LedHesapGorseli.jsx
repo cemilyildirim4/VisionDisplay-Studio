@@ -1,33 +1,25 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { LED_GRADIENT, ledDotSize } from '../content.js'
 import LedDotsCanvas from '../LedDotsCanvas.jsx'
-import { fitPreview, fmtMm, fmtNum, wallGapsMm } from './adminCalculations.js'
+import { fitPreview, fmtMm, fmtWh, wallGapsMm } from './adminCalculations.js'
 
-function Olcu({ children, muted }) {
+function OlcuKarti({ baslik, metre, mm, ekstra }) {
   return (
-    <span
-      className={`rounded-lg px-2 py-0.5 text-[12px] font-semibold tabular-nums leading-none whitespace-nowrap ${
-        muted
-          ? 'bg-neutral-400 text-white dark:bg-neutral-200 dark:text-neutral-900'
-          : 'bg-neutral-800 text-white dark:bg-neutral-100 dark:text-neutral-900'
-      }`}
-    >
-      {children}
-    </span>
-  )
-}
-
-function BoslukOlcu({ mm }) {
-  return (
-    <span className="flex max-w-full flex-col items-center rounded-lg bg-neutral-400 px-1.5 py-1 text-center text-white dark:bg-neutral-200 dark:text-neutral-900">
-      <span className="text-[10px] font-medium leading-tight">Duvar ile ekran arasındaki boşluk</span>
-      <span className="mt-0.5 text-[12px] font-semibold tabular-nums leading-none">{fmtMm(mm)}</span>
-    </span>
+    <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-[#2c333f] dark:bg-[#121821]">
+      <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
+        {baslik}
+      </div>
+      <div className="mt-1 text-lg font-semibold tabular-nums text-neutral-900 dark:text-neutral-50">
+        {metre}
+      </div>
+      <div className="mt-0.5 text-sm tabular-nums text-neutral-600 dark:text-neutral-300">{mm}</div>
+      {ekstra}
+    </div>
   )
 }
 
 /**
- * 1. ekran hesabının büyüğü: duvar kutusu, LED, kabin ızgarası ve mm boşluklar.
+ * Duvar + LED önizlemesi. Ölçüler görselin altında, sıkışmadan.
  */
 export default function LedHesapGorseli({
   wallW,
@@ -37,6 +29,7 @@ export default function LedHesapGorseli({
   cols,
   rows,
   overflow = false,
+  measure = null,
 }) {
   const boxRef = useRef(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
@@ -60,17 +53,24 @@ export default function LedHesapGorseli({
   const sh = Number(screenH)
   const nCols = Math.max(1, Number(cols) || 1)
   const nRows = Math.max(1, Number(rows) || 1)
-  const gaps = wallGapsMm(ww, wh, sw, sh)
+  const gaps = measure || wallGapsMm(ww, wh, sw, sh)
+  const drawW = gaps ? gaps.wallWmm / 1000 : ww
+  const drawH = gaps ? gaps.wallHmm / 1000 : wh
+  const drawSw = gaps ? gaps.screenWmm / 1000 : sw
+  const drawSh = gaps ? gaps.screenHmm / 1000 : sh
 
-  const fit = fitPreview({ wallW: ww, wallH: wh, boxW: box.w, boxH: box.h, pad: 64 })
+  const fit = fitPreview({ wallW: drawW, wallH: drawH, boxW: box.w, boxH: box.h, pad: 36 })
   const px = fit?.pxPerM || 0
   const wallPxW = fit?.wallPxW || 0
   const wallPxH = fit?.wallPxH || 0
-  const screenPxW = sw > 0 && px ? Math.min(sw * px, wallPxW) : 0
-  const screenPxH = sh > 0 && px ? Math.min(sh * px, wallPxH) : 0
+  const screenPxW = drawSw > 0 && px ? Math.min(drawSw * px, wallPxW) : 0
+  const screenPxH = drawSh > 0 && px ? Math.min(drawSh * px, wallPxH) : 0
   const left = (wallPxW - screenPxW) / 2
   const top = (wallPxH - screenPxH) / 2
   const dots = screenPxW > 8 && screenPxH > 8 ? ledDotSize(screenPxW / nCols, screenPxH / nRows) : null
+
+  const duvarYazi = gaps ? fmtWh(gaps.wallWmm, gaps.wallHmm) : null
+  const ledYazi = gaps ? fmtWh(gaps.screenWmm, gaps.screenHmm) : null
 
   return (
     <div>
@@ -85,7 +85,7 @@ export default function LedHesapGorseli({
       <div
         ref={boxRef}
         className="relative w-full overflow-hidden rounded-xl border border-neutral-200 bg-[#e8edf4] dark:border-[#2c333f] dark:bg-[#0f141c]"
-        style={{ minHeight: 520, height: 'min(72vh, 680px)' }}
+        style={{ minHeight: 420, height: 'min(58vh, 560px)' }}
       >
         {!fit ? (
           <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-400">
@@ -101,49 +101,6 @@ export default function LedHesapGorseli({
             }}
           >
             <div className="relative h-full w-full border border-neutral-300 bg-white dark:border-[#9aa2ae] dark:bg-[#e7ebf1]">
-              {gaps?.topMm > 0 && (
-                <div
-                  className="pointer-events-none absolute flex items-center justify-center"
-                  style={{ left, top: 0, width: Math.max(1, screenPxW), height: Math.max(1, top) }}
-                >
-                  <BoslukOlcu mm={gaps.topMm} />
-                </div>
-              )}
-              {gaps?.bottomMm > 0 && (
-                <div
-                  className="pointer-events-none absolute flex items-center justify-center"
-                  style={{
-                    left,
-                    top: top + screenPxH,
-                    width: Math.max(1, screenPxW),
-                    height: Math.max(1, wallPxH - top - screenPxH),
-                  }}
-                >
-                  <BoslukOlcu mm={gaps.bottomMm} />
-                </div>
-              )}
-              {gaps?.leftMm > 0 && (
-                <div
-                  className="pointer-events-none absolute flex items-center justify-center"
-                  style={{ left: 0, top, width: Math.max(1, left), height: Math.max(1, screenPxH) }}
-                >
-                  <BoslukOlcu mm={gaps.leftMm} />
-                </div>
-              )}
-              {gaps?.rightMm > 0 && (
-                <div
-                  className="pointer-events-none absolute flex items-center justify-center"
-                  style={{
-                    left: left + screenPxW,
-                    top,
-                    width: Math.max(1, wallPxW - left - screenPxW),
-                    height: Math.max(1, screenPxH),
-                  }}
-                >
-                  <BoslukOlcu mm={gaps.rightMm} />
-                </div>
-              )}
-
               <div
                 className="absolute overflow-hidden"
                 style={{
@@ -181,40 +138,36 @@ export default function LedHesapGorseli({
                     `,
                   }}
                 />
-                <div
-                  className="pointer-events-none absolute inset-y-0 left-0 w-px"
-                  style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.02))' }}
-                />
-                <div
-                  className="pointer-events-none absolute inset-y-0 right-0 w-px"
-                  style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02))' }}
-                />
               </div>
-            </div>
-
-            <div
-              className="pointer-events-none absolute flex justify-center"
-              style={{ left: Math.max(0, left), top: -36, width: Math.max(1, screenPxW) }}
-            >
-              <Olcu>{fmtNum(sw)} m</Olcu>
-            </div>
-            <div
-              className="pointer-events-none absolute flex items-center"
-              style={{
-                left: left + screenPxW + 10,
-                top: Math.max(0, top),
-                height: Math.max(1, screenPxH),
-              }}
-            >
-              <Olcu>{fmtNum(sh)} m</Olcu>
             </div>
           </div>
         )}
       </div>
-      {gaps && (gaps.leftMm > 0 || gaps.topMm > 0) && (
-        <p className="m-0 mt-2 text-[13px] tabular-nums text-neutral-600 dark:text-neutral-300">
-          Duvar ile ekran arasındaki boşluk: üst {fmtMm(gaps.topMm)} · alt {fmtMm(gaps.bottomMm)} · sol {fmtMm(gaps.leftMm)} · sağ {fmtMm(gaps.rightMm)}
-        </p>
+
+      {gaps && duvarYazi && ledYazi && (
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <OlcuKarti baslik="Duvar" metre={duvarYazi.m} mm={duvarYazi.mm} />
+          <OlcuKarti
+            baslik="LED ekran"
+            metre={ledYazi.m}
+            mm={ledYazi.mm}
+            ekstra={
+              <div className="mt-1 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                {nCols} × {nRows} kabin
+              </div>
+            }
+          />
+          <OlcuKarti
+            baslik="Duvar ile ekran arasındaki boşluk"
+            metre={`yatay ${fmtMm(gaps.leftoverWmm)} · dikey ${fmtMm(gaps.leftoverHmm)}`}
+            mm={`sol ${fmtMm(gaps.leftMm)} · sağ ${fmtMm(gaps.rightMm)} · üst ${fmtMm(gaps.topMm)} · alt ${fmtMm(gaps.bottomMm)}`}
+            ekstra={
+              <div className="mt-1 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                {gaps.screenWmm} + {gaps.leftoverWmm} = {gaps.wallWmm} mm · {gaps.screenHmm} + {gaps.leftoverHmm} = {gaps.wallHmm} mm
+              </div>
+            }
+          />
+        </div>
       )}
     </div>
   )

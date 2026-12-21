@@ -5,13 +5,16 @@ import { HARDWARE_LABELS, pickDefaultCabin } from './campaignSimulate.js'
 import LedHesapGorseli from './LedHesapGorseli.jsx'
 import {
   actualScreenM,
+  actualScreenMm,
   btuText,
   calculationsReadyError,
   capToWall,
   fmtNum,
+  fmtWh,
   gridFromScreen,
   powerPair,
   screenFitsWall,
+  wallScreenDiffMm,
 } from './adminCalculations.js'
 
 const inputCls =
@@ -98,7 +101,21 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
     () => actualScreenM(grid.cols, grid.rows, cabin),
     [grid.cols, grid.rows, cabin],
   )
+  const actualMm = useMemo(
+    () => actualScreenMm(grid.cols, grid.rows, cabin),
+    [grid.cols, grid.rows, cabin],
+  )
+  const measure = useMemo(
+    () => wallScreenDiffMm({
+      wallW,
+      wallH,
+      screenWmm: actualMm.widthMm,
+      screenHmm: actualMm.heightMm,
+    }),
+    [wallW, wallH, actualMm.widthMm, actualMm.heightMm],
+  )
   const fits = screenFitsWall(actual.widthM || screenW, actual.heightM || screenH, wallW, wallH)
+  const ekranYazi = fmtWh(actualMm.widthMm, actualMm.heightMm)
 
   const run = async () => {
     const ready = calculationsReadyError({
@@ -164,6 +181,7 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
           cols={grid.cols}
           rows={grid.rows}
           overflow={fits === false}
+          measure={measure}
         />
       </div>
 
@@ -245,7 +263,8 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
           Panel: <strong className="tabular-nums">{grid.cols * grid.rows}</strong>
         </span>
         <span>
-          Gerçek ekran: <strong className="tabular-nums">{fmtNum(actual.widthM)} × {fmtNum(actual.heightM)} m</strong>
+          Gerçek ekran: <strong className="tabular-nums">{ekranYazi.m}</strong>
+          <span className="text-neutral-500"> ({ekranYazi.mm})</span>
         </span>
         {fits === false && (
           <span className="text-amber-700 dark:text-amber-300">LED ölçüleri duvarı aşıyor.</span>
