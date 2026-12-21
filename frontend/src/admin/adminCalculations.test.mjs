@@ -11,8 +11,13 @@ import {
   screenFitsWall,
   wallGapsMm,
   wallScreenDiffMm,
+  dizilimKartlari,
+  enIyiYerlesim,
+  fmtCm,
   fmtMm,
   fmtWh,
+  orientedCabin,
+  yerlesimSecenekleri,
 } from './adminCalculations.js'
 
 let hata = 0
@@ -99,6 +104,17 @@ kontrol('5×3 duvarda dikey boşluk 120', d320 && d320.leftoverHmm === 120 && d3
 kontrol('LED + boşluk = duvar 5000×3000', d320.screenWmm + d320.leftoverWmm === 5000 && d320.screenHmm + d320.leftoverHmm === 3000)
 kontrol('2880 mm 2,88 m sanılmasın', fmtMm(2880) === '2880 mm')
 kontrol('ölçü metre ve mm birlikte', fmtWh(4800, 2880).m.includes('4,80') && fmtWh(4800, 2880).mm === '4800 × 2880 mm')
+
+const p320px = { widthMm: 320, heightMm: 160, pixelWidth: 256, pixelHeight: 128 }
+const ory = orientedCabin(p320px, true)
+kontrol('dikey kabin ölçüleri yer değiştirir', ory.widthMm === 160 && ory.heightMm === 320 && ory.pixelWidth === 128 && ory.pixelHeight === 256)
+const sec = yerlesimSecenekleri(p320px, 5, 3)
+kontrol('yatay duvara sığar', sec && sec.yatay.cols === 15 && sec.yatay.rows === 18 && sec.yatay.sigar)
+kontrol('dikey duvara sığar', sec && sec.dikey.cols === 31 && sec.dikey.rows === 9 && sec.dikey.sigar)
+kontrol('en çok LED dikey', enIyiYerlesim(sec) === 'dikey')
+const kart = dizilimKartlari(p320px, 5, 3)
+kontrol('yatay kart cm', kart && Math.abs(kart.yatay.enCm - 480) < 0.01 && Math.abs(kart.yatay.boyCm - 288) < 0.01)
+kontrol('cm yazısı', fmtCm(480) === '480 cm')
 
 if (hata) {
   console.error(`\n${hata} test başarısız.`)

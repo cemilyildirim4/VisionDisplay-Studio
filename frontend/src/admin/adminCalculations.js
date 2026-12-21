@@ -33,6 +33,86 @@ export function cabinModuleMm(cabin) {
   }
 }
 
+/** Dikey dizilimde kabin 90° döner. */
+export function orientedCabin(cabin, portrait) {
+  if (!cabin) return null
+  if (!portrait) return cabin
+  return {
+    ...cabin,
+    widthMm: cabin.heightMm,
+    heightMm: cabin.widthMm,
+    pixelWidth: cabin.pixelHeight,
+    pixelHeight: cabin.pixelWidth,
+  }
+}
+
+/** Duvara sığan yatay / dikey dizilim — ana arayüzle aynı kural. */
+export function yerlesimSecenekleri(cabin, wallW, wallH) {
+  if (!cabin) return null
+  const ww = Number(wallW)
+  const wh = Number(wallH)
+  if (!(ww > 0) || !(wh > 0)) return null
+  const { widthMm: gW, heightMm: gH } = cabinModuleMm(cabin)
+  const pW = Number(cabin.pixelWidth) || 0
+  const pH = Number(cabin.pixelHeight) || 0
+  const EPSILON = 1e-9
+  const hesapla = (kabinWmm, kabinHmm) => {
+    const hamC = Math.floor(ww / (kabinWmm / 1000) + EPSILON)
+    const hamR = Math.floor(wh / (kabinHmm / 1000) + EPSILON)
+    const c = Math.max(1, hamC)
+    const r = Math.max(1, hamR)
+    return {
+      cols: clampGrid(c),
+      rows: clampGrid(r),
+      piksel: c * r * pW * pH,
+      sigar: hamC >= 1 && hamR >= 1,
+    }
+  }
+  return { yatay: hesapla(gW, gH), dikey: hesapla(gH, gW) }
+}
+
+export function enIyiYerlesim(secenek) {
+  if (!secenek) return 'yatay'
+  const { yatay, dikey } = secenek
+  if (yatay.sigar !== dikey.sigar) return yatay.sigar ? 'yatay' : 'dikey'
+  if (dikey.piksel === yatay.piksel) return 'esit'
+  return dikey.piksel > yatay.piksel ? 'dikey' : 'yatay'
+}
+
+export function dizilimKartlari(cabin, wallW, wallH) {
+  const s = yerlesimSecenekleri(cabin, wallW, wallH)
+  if (!s) return null
+  const { widthMm: gW, heightMm: gH } = cabinModuleMm(cabin)
+  const pW = Number(cabin?.pixelWidth) || 0
+  const pH = Number(cabin?.pixelHeight) || 0
+  const ayrinti = (d, kW, kH, kpW, kpH) => ({
+    ...d,
+    enCm: (d.cols * kW) / 10,
+    boyCm: (d.rows * kH) / 10,
+    resW: d.cols * kpW,
+    resH: d.rows * kpH,
+  })
+  return {
+    duvarEnCm: Number(wallW) * 100,
+    duvarBoyCm: Number(wallH) * 100,
+    yatay: ayrinti(s.yatay, gW, gH, pW, pH),
+    dikey: ayrinti(s.dikey, gH, gW, pH, pW),
+    kazanan: enIyiYerlesim(s),
+  }
+}
+
+export function fmtCm(cm) {
+  const v = Number(cm)
+  if (!Number.isFinite(v)) return '—'
+  const d = Math.abs(v - Math.round(v)) < 0.05 ? 0 : 1
+  return `${v.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d })} cm`
+}
+
+export function fmtPx(n) {
+  const v = Math.round(Number(n) || 0)
+  return v.toLocaleString('tr-TR')
+}
+
 export function gridFromScreen(screenWidthM, screenHeightM, cabin, wallW, wallH) {
   const { widthMm: wMm, heightMm: hMm } = cabinModuleMm(cabin)
   const ww = Number(wallW)
@@ -121,10 +201,12 @@ export function screenFitsWall(screenW, screenH, wallW, wallH) {
   return sw <= ww + eps && sh <= wh + eps
 }
 
-export function calculationsReadyError({ cabinId, wallW, wallH, screenW, screenH, hasMiniPc, miniPcId }) {
+export function calculationsReadyError({ cabinId, wallW, wallH, screenW, screenH, cols, rows, hasMiniPc, miniPcId }) {
   if (!Number(cabinId)) return 'LED panel modeli seçin.'
   if (!(Number(wallW) > 0) || !(Number(wallH) > 0)) return 'Duvar genişlik ve yüksekliğini metre cinsinden girin.'
-  if (!(Number(screenW) > 0) || !(Number(screenH) > 0)) return 'LED ekran genişlik ve yüksekliğini metre cinsinden girin.'
+  const hasMeters = Number(screenW) > 0 && Number(screenH) > 0
+  const hasGrid = Number(cols) > 0 && Number(rows) > 0
+  if (!hasMeters && !hasGrid) return 'LED ekran genişlik ve yüksekliğini metre cinsinden girin.'
   if (hasMiniPc && !Number(miniPcId)) return 'Mini PC dahil edilecekse katalogdan bir Mini PC modeli seçin.'
   return null
 }

@@ -30,6 +30,7 @@ export default function LedHesapGorseli({
   rows,
   overflow = false,
   measure = null,
+  screenType = 'flat',
 }) {
   const boxRef = useRef(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
@@ -71,9 +72,25 @@ export default function LedHesapGorseli({
 
   const duvarYazi = gaps ? fmtWh(gaps.wallWmm, gaps.wallHmm) : null
   const ledYazi = gaps ? fmtWh(gaps.screenWmm, gaps.screenHmm) : null
+  const kavisKirp =
+    screenType === 'curved'
+      ? 'url(#vds-admin-kavis-dis)'
+      : screenType === 'curvedIn'
+        ? 'url(#vds-admin-kavis-ic)'
+        : null
 
   return (
     <div>
+      <svg width="0" height="0" aria-hidden="true" className="absolute">
+        <defs>
+          <clipPath id="vds-admin-kavis-dis" clipPathUnits="objectBoundingBox">
+            <path d="M0,0.16 Q0.5,0 1,0.16 L1,1 Q0.5,0.84 0,1 Z" />
+          </clipPath>
+          <clipPath id="vds-admin-kavis-ic" clipPathUnits="objectBoundingBox">
+            <path d="M0,0 Q0.5,0.16 1,0 L1,0.84 Q0.5,1 0,0.84 Z" />
+          </clipPath>
+        </defs>
+      </svg>
       <div className="mb-2 flex items-baseline justify-between gap-2">
         <span className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
           1. ekran
@@ -112,6 +129,7 @@ export default function LedHesapGorseli({
                   outlineOffset: overflow ? '2px' : undefined,
                   backgroundColor: '#0a0a0a',
                   backgroundImage: LED_GRADIENT,
+                  clipPath: kavisKirp || undefined,
                 }}
               >
                 {dots && (

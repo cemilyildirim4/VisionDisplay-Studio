@@ -119,7 +119,13 @@ export function normalizeProduct(kind, item) {
     featured: !!item.featured,
     widthMm: Number(item.widthMm) || 0,
     heightMm: Number(item.heightMm) || 0,
+    pixelWidth: Number(item.pixelWidth) || 0,
+    pixelHeight: Number(item.pixelHeight) || 0,
     pixelPitchMm: Number(item.pixelPitchMm) || 0,
+    weightKg: Number(item.weightKg) || 0,
+    powerMaxWatts: Number(item.powerMaxWatts) || 0,
+    powerTypicalWatts: Number(item.powerTypicalWatts) || 0,
+    depthMm: Number(item.depthMm) || 0,
   }
 }
 
