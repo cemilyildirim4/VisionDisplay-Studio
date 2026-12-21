@@ -149,7 +149,7 @@ export default function LedHesapGorseli({
       </svg>
       <div className="mb-2 flex items-baseline justify-between gap-2">
         <span className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
-          1. ekran
+          Duvar önizleme
         </span>
         <span className="text-[12.5px] tabular-nums text-neutral-500 dark:text-neutral-400">
           {nCols} × {nRows} kabin

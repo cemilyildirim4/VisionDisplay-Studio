@@ -3,6 +3,7 @@ import { API_URL, apiFetch } from '../apiClient.js'
 import { money, normalizeProduct } from './campaignForm.js'
 import { HARDWARE_LABELS, pickDefaultCabin } from './campaignSimulate.js'
 import { computeSpecs } from '../specsData.js'
+import EkranAyarKarti from './EkranAyarKarti.jsx'
 import LedHesapGorseli from './LedHesapGorseli.jsx'
 import {
   actualScreenM,
@@ -11,7 +12,6 @@ import {
   calculationsReadyError,
   cabinModuleMm,
   dizilimKartlari,
-  fmtCm,
   fmtNum,
   fmtPx,
   fmtWh,
@@ -47,57 +47,6 @@ function BolumBaslik({ children }) {
   )
 }
 
-function Segment({ options, value, onChange }) {
-  return (
-    <div
-      className="grid gap-1.5 rounded-lg bg-neutral-100 p-1 dark:bg-[#222833]"
-      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
-    >
-      {options.map((o) => (
-        <button
-          key={o.v}
-          type="button"
-          onClick={() => onChange(o.v)}
-          className={`min-h-[44px] rounded-md px-2 py-1.5 text-[12px] font-semibold transition-colors ${
-            value === o.v
-              ? 'bg-brand text-white'
-              : 'text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200'
-          }`}
-        >
-          {o.l}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-function AdimKutu({ etiket, deger, onChange, min, max, dolu }) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-[13px] text-neutral-600 dark:text-neutral-300">{etiket}</span>
-      <button
-        type="button"
-        disabled={deger <= min}
-        title={dolu && deger >= max ? 'Duvar dolu' : undefined}
-        onClick={() => onChange(deger - 1)}
-        className="flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-300 text-lg disabled:opacity-40 dark:border-[#39414f]"
-      >
-        −
-      </button>
-      <span className="w-8 text-center text-[15px] font-semibold tabular-nums">{deger}</span>
-      <button
-        type="button"
-        disabled={deger >= max}
-        title={dolu && deger >= max ? 'Duvar dolu' : undefined}
-        onClick={() => onChange(deger + 1)}
-        className="flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-300 text-lg disabled:opacity-40 dark:border-[#39414f]"
-      >
-        +
-      </button>
-    </div>
-  )
-}
-
 export default function AdminCalculationsPanel({ oturumDustu }) {
   const [cabins, setCabins] = useState([])
   const [miniPcs, setMiniPcs] = useState([])
@@ -108,6 +57,7 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
   const [rows, setRows] = useState(6)
   const [portrait, setPortrait] = useState(false)
   const [screenType, setScreenType] = useState('flat')
+  const [curveAmount, setCurveAmount] = useState(60)
   const [hasMiniPc, setHasMiniPc] = useState(false)
   const [miniPcId, setMiniPcId] = useState('')
   const [busy, setBusy] = useState(false)
@@ -179,7 +129,7 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
   useEffect(() => {
     setCols((c) => Math.min(c, maxCols))
     setRows((r) => Math.min(r, maxRows))
-  }, [maxCols, maxRows])
+  }, [wallW, wallH]) // eslint-disable-line react-hooks/exhaustive-deps -- duvar küçülünce kes; yön değişiminde dizilim kendi cols/rows yazar
 
   const actual = useMemo(
     () => actualScreenM(cols, rows, oriented),
@@ -274,20 +224,6 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
         </p>
       </div>
 
-      <div className="px-4 sm:px-5 pt-4">
-        <LedHesapGorseli
-          wallW={wallW}
-          wallH={wallH}
-          screenW={actual.widthM}
-          screenH={actual.heightM}
-          cols={cols}
-          rows={rows}
-          overflow={fits === false}
-          measure={measure}
-          screenType={screenType}
-        />
-      </div>
-
       <div className="px-5 py-4 flex flex-col gap-4">
         <label className="block max-w-xl">
           <BolumBaslik>LED panel modeli</BolumBaslik>
@@ -302,110 +238,44 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
           </select>
         </label>
 
-        {dizilim && (
-          <div>
-            <div className="mb-1 flex items-baseline justify-between gap-2">
-              <BolumBaslik>Yatay / Dikey</BolumBaslik>
-              <span className="text-[12px] tabular-nums text-neutral-500 dark:text-neutral-400">
-                Duvar {fmtCm(dizilim.duvarEnCm)} × {fmtCm(dizilim.duvarBoyCm)}
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              {['yatay', 'dikey'].map((yon) => {
-                const d = dizilim[yon]
-                const secili = (yon === 'dikey') === portrait && d.cols === cols && d.rows === rows
-                const kazanan = dizilim.kazanan === yon
-                const oteki = dizilim[yon === 'yatay' ? 'dikey' : 'yatay']
-                return (
-                  <button
-                    key={yon}
-                    type="button"
-                    onClick={() => uygulaDizilim(yon)}
-                    className={`rounded-md border px-2 py-1.5 text-left text-[12.5px] tabular-nums transition-colors ${
-                      secili
-                        ? 'border-brand bg-brand/10'
-                        : 'border-neutral-300 hover:border-brand dark:border-[#39414f]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1 font-semibold text-neutral-800 dark:text-neutral-100">
-                      <span>{yon === 'yatay' ? 'Yatay' : 'Dikey'}</span>
-                      {kazanan && (
-                        <span className="rounded bg-emerald-600 px-1 text-[10.5px] font-semibold text-white">
-                          {oteki.sigar ? 'En çok LED' : 'Sığan'}
-                        </span>
-                      )}
-                      {!d.sigar && (
-                        <span className="rounded bg-red-600 px-1 text-[10.5px] font-semibold text-white">Taşıyor</span>
-                      )}
-                      {dizilim.kazanan === 'esit' && (
-                        <span className="rounded bg-neutral-200 px-1 text-[10.5px] font-semibold text-neutral-600 dark:bg-[#2a313d] dark:text-neutral-300">
-                          Eşit
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-neutral-600 dark:text-neutral-300">
-                      {d.cols} × {d.rows} = {d.cols * d.rows} kabin
-                    </div>
-                    <div className="text-neutral-600 dark:text-neutral-300">
-                      {fmtCm(d.enCm)} × {fmtCm(d.boyCm)}
-                    </div>
-                    {d.resW > 0 && (
-                      <div className="text-neutral-500 dark:text-neutral-400">
-                        {fmtPx(d.resW)} × {fmtPx(d.resH)} px
-                      </div>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
+        {cabin && (
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(280px,22rem)_minmax(0,1fr)]">
+            <EkranAyarKarti
+              wallW={wallW}
+              wallH={wallH}
+              onWallW={(v) => setWallW(String(v))}
+              onWallH={(v) => setWallH(String(v))}
+              screenType={screenType}
+              onScreenType={setScreenType}
+              curveAmount={curveAmount}
+              onCurveAmount={setCurveAmount}
+              cols={cols}
+              rows={rows}
+              onCols={setCols}
+              onRows={setRows}
+              maxCols={maxCols}
+              maxRows={maxRows}
+              duvarDolu={duvarDolu}
+              onFitToWall={duvaraSigdir}
+              actualMm={actualMm}
+              specs={specs}
+              dizilim={dizilim}
+              portrait={portrait}
+              onDizilim={uygulaDizilim}
+            />
+            <LedHesapGorseli
+              wallW={wallW}
+              wallH={wallH}
+              screenW={actual.widthM}
+              screenH={actual.heightM}
+              cols={cols}
+              rows={rows}
+              overflow={fits === false}
+              measure={measure}
+              screenType={screenType}
+            />
           </div>
         )}
-
-        <div>
-          <BolumBaslik>Duvar</BolumBaslik>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 max-w-xl">
-            <label className="block">
-              <span className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">Genişlik (m)</span>
-              <input type="number" min="0.1" step="0.01" className={inputCls} value={wallW} onChange={(e) => setWallW(e.target.value)} />
-            </label>
-            <label className="block">
-              <span className="block text-xs text-neutral-500 dark:text-neutral-400 mb-1">Yükseklik (m)</span>
-              <input type="number" min="0.1" step="0.01" className={inputCls} value={wallH} onChange={(e) => setWallH(e.target.value)} />
-            </label>
-          </div>
-        </div>
-
-        <div>
-          <BolumBaslik>Ekran türü</BolumBaslik>
-          <Segment
-            value={screenType}
-            onChange={setScreenType}
-            options={[
-              { v: 'flat', l: 'Düz' },
-              { v: 'curved', l: 'Dışa Kavisli' },
-              { v: 'curvedIn', l: 'İçe Kavisli' },
-            ]}
-          />
-        </div>
-
-        <div>
-          <BolumBaslik>Boyut</BolumBaslik>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <AdimKutu etiket="Sütun" deger={cols} onChange={setCols} min={1} max={maxCols} dolu={duvarDolu} />
-            <AdimKutu etiket="Satır" deger={rows} onChange={setRows} min={1} max={maxRows} dolu={duvarDolu} />
-          </div>
-          <button
-            type="button"
-            onClick={duvaraSigdir}
-            className="mt-1.5 w-full max-w-xl rounded-lg border border-neutral-300 py-1 text-[13.5px] font-medium text-neutral-700 transition-colors hover:border-brand hover:text-brand dark:border-[#39414f] dark:text-neutral-300"
-          >
-            Duvara sığdır
-          </button>
-          <div className="mt-1 text-[13.5px] tabular-nums text-neutral-600 dark:text-neutral-300">
-            En {fmtCm(actualMm.widthMm / 10)} × Boy {fmtCm(actualMm.heightMm / 10)}
-            {specs?.resW > 0 && ` · ${fmtPx(specs.resW)} × ${fmtPx(specs.resH)} piksel`}
-          </div>
-        </div>
 
         <label className="flex items-center gap-2 min-h-[44px] text-sm">
           <input
