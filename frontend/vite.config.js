@@ -138,8 +138,8 @@ self.addEventListener('activate', (event) => {
             urlPattern: ({ request }) => request.mode === 'navigate',
             handler: 'NetworkFirst',
             options: {
-              cacheName: 'sayfa-cache',
-              networkTimeoutSeconds: 5,
+              cacheName: 'sayfa-cache-v2',
+              networkTimeoutSeconds: 20,
               expiration: { maxEntries: 4 },
             },
           },
@@ -173,10 +173,11 @@ self.addEventListener('activate', (event) => {
           {
             // Admin chunk yalnızca #yonetim açıldığında gelir; o zaman cache'lenir.
             urlPattern: ({ url }) => /(^|\/)admin[-.]/.test(url.pathname) || /AdminPanel-/.test(url.pathname),
-            handler: 'CacheFirst',
+            handler: 'NetworkFirst',
             options: {
-              cacheName: 'admin-chunk-cache',
-              expiration: { maxEntries: 10, maxAgeSeconds: 90 * 24 * 60 * 60 },
+              cacheName: 'admin-chunk-cache-v2',
+              networkTimeoutSeconds: 12,
+              expiration: { maxEntries: 10, maxAgeSeconds: 24 * 60 * 60 },
             },
           },
         ],

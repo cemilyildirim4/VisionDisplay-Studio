@@ -218,9 +218,8 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
       <div className="px-5 py-4 border-b border-neutral-100 dark:border-[#242b36]">
         <h2 className="text-sm font-semibold m-0">LED ekran hesabı</h2>
         <p className="text-xs text-neutral-500 dark:text-neutral-400 m-0 mt-1">
-          Duvar ve LED ekran ölçüleriyle mevcut motorun 5 kalemini (panel, PSU, alıcı kart, patch, işlemci)
-          sayısal kontrol edin. Mini PC seçilirse o satır da eklenir. Duvar LED’in üst sınırıdır;
-          duvar ile ekran arasındaki boşluk mm olarak görünür. Teklif kaydı oluşmaz.
+          Model seçilince solda ana arayüzdeki <strong>1. ekran</strong> kartı açılır (Duvar, Ekran türü, Boyut,
+          Yatay/Dikey). Sağda duvar önizlemesi durur. Mini PC seçilirse donanım satırı da eklenir. Teklif kaydı oluşmaz.
         </p>
       </div>
 

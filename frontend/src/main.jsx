@@ -48,6 +48,21 @@ window.addEventListener('unhandledrejection', (event) => {
  * SERVİS EDİLMİŞ olması: o zaman ekrandaki dosyalar önbellekten gelen eski
  * sürüm olabilir. Açılışta denetleyici yoksa yenilenecek eski bir şey yok.
  */
+/*
+ * Eski yönetim paneli paketi 90 gün CacheFirst ile duruyordu. Yeni LED hesabı
+ * (1. ekran kartı) yayınlansa bile tarayıcı eski AdminPanel-*.js'i veriyordu.
+ * Bu isimler artık kullanılmıyor; bir kez silinince NetworkFirst devralır.
+ */
+if (window.caches?.keys) {
+  caches.keys().then((adlar) =>
+    Promise.all(
+      adlar
+        .filter((ad) => ad === 'admin-chunk-cache' || ad === 'sayfa-cache')
+        .map((ad) => caches.delete(ad).catch(() => {})),
+    ),
+  )
+}
+
 if ('serviceWorker' in navigator) {
   let yenilendi = false
   const acilistaDenetleyici = !!navigator.serviceWorker.controller
