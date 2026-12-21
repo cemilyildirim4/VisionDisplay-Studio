@@ -1,25 +1,83 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { LED_GRADIENT, ledDotSize } from '../content.js'
 import LedDotsCanvas from '../LedDotsCanvas.jsx'
-import { fitPreview, fmtMm, fmtWh, wallGapsMm } from './adminCalculations.js'
+import { fitPreview, fmtMm, fmtNum, wallGapsMm } from './adminCalculations.js'
 
-function OlcuKarti({ baslik, metre, mm, ekstra }) {
+function Satir({ etiket, deger }) {
   return (
-    <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-[#2c333f] dark:bg-[#121821]">
-      <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
-        {baslik}
-      </div>
-      <div className="mt-1 text-lg font-semibold tabular-nums text-neutral-900 dark:text-neutral-50">
-        {metre}
-      </div>
-      <div className="mt-0.5 text-sm tabular-nums text-neutral-600 dark:text-neutral-300">{mm}</div>
-      {ekstra}
+    <div className="flex items-baseline justify-between gap-3 py-1 text-sm">
+      <span className="text-neutral-500 dark:text-neutral-400">{etiket}</span>
+      <span className="font-semibold tabular-nums text-neutral-900 dark:text-neutral-50">{deger}</span>
     </div>
   )
 }
 
+function BoslukPaneli({ gaps, cols, rows }) {
+  const yataySifir = !(gaps.leftoverWmm > 0)
+  const dikeySifir = !(gaps.leftoverHmm > 0)
+  return (
+    <aside className="flex h-full min-h-0 flex-col overflow-auto rounded-xl border border-neutral-200 bg-white px-4 py-4 dark:border-[#2c333f] dark:bg-[#161a21]">
+      <h3 className="m-0 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
+        Duvar ile ekran arasındaki boşluk
+      </h3>
+      <p className="m-0 mt-2 text-[13px] leading-snug text-neutral-600 dark:text-neutral-300">
+        LED ekran duvarın tam ortasına yerleştirilir. Duvar LED’den büyükse kalan pay sol-sağ ve üst-alt
+        kenarlara eşit bölünür.
+      </p>
+
+      <div className="mt-4 border-t border-neutral-100 pt-3 dark:border-[#242b36]">
+        <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-neutral-400">Genişlik</div>
+        <Satir etiket="Duvar" deger={`${fmtMm(gaps.wallWmm)} (${fmtNum(gaps.wallWmm / 1000, 2)} m)`} />
+        <Satir etiket="LED ekran" deger={`${fmtMm(gaps.screenWmm)} (${fmtNum(gaps.screenWmm / 1000, 2)} m)`} />
+        {yataySifir ? (
+          <p className="m-0 mt-1 text-[13px] text-neutral-600 dark:text-neutral-300">
+            Yatayda boşluk yok: LED eni duvar enine eşit.
+          </p>
+        ) : (
+          <>
+            <Satir etiket="Kalan pay" deger={fmtMm(gaps.leftoverWmm)} />
+            <Satir etiket="Sol kenar" deger={fmtMm(gaps.leftMm)} />
+            <Satir etiket="Sağ kenar" deger={fmtMm(gaps.rightMm)} />
+            <p className="m-0 mt-1 text-[12.5px] tabular-nums text-neutral-500 dark:text-neutral-400">
+              {gaps.screenWmm} + {gaps.leftMm} + {gaps.rightMm} = {gaps.wallWmm} mm
+            </p>
+          </>
+        )}
+      </div>
+
+      <div className="mt-4 border-t border-neutral-100 pt-3 dark:border-[#242b36]">
+        <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-neutral-400">Yükseklik</div>
+        <Satir etiket="Duvar" deger={`${fmtMm(gaps.wallHmm)} (${fmtNum(gaps.wallHmm / 1000, 2)} m)`} />
+        <Satir etiket="LED ekran" deger={`${fmtMm(gaps.screenHmm)} (${fmtNum(gaps.screenHmm / 1000, 2)} m)`} />
+        {dikeySifir ? (
+          <p className="m-0 mt-1 text-[13px] text-neutral-600 dark:text-neutral-300">
+            Dikeyde boşluk yok: LED boyu duvar boyuna eşit.
+          </p>
+        ) : (
+          <>
+            <Satir etiket="Kalan pay" deger={fmtMm(gaps.leftoverHmm)} />
+            <Satir etiket="Üst kenar" deger={fmtMm(gaps.topMm)} />
+            <Satir etiket="Alt kenar" deger={fmtMm(gaps.bottomMm)} />
+            <p className="m-0 mt-1 text-[12.5px] tabular-nums text-neutral-500 dark:text-neutral-400">
+              {gaps.screenHmm} + {gaps.topMm} + {gaps.bottomMm} = {gaps.wallHmm} mm
+            </p>
+          </>
+        )}
+      </div>
+
+      <div className="mt-auto border-t border-neutral-100 pt-3 dark:border-[#242b36]">
+        <Satir etiket="Kabin" deger={`${cols} × ${rows}`} />
+        <p className="m-0 mt-2 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
+          Soldaki çerçeve duvarın oranı; içindeki siyah yüzey LED ekrandır. Duvar ölçüsü değişince çerçeve
+          aynı alanda kalır, LED onun içinde küçülür veya büyür.
+        </p>
+      </div>
+    </aside>
+  )
+}
+
 /**
- * Duvar + LED önizlemesi. Ölçüler görselin altında, sıkışmadan.
+ * Duvar alanı sabit; LED onun içinde şekillenir. Boşluk bilgisi yanında.
  */
 export default function LedHesapGorseli({
   wallW,
@@ -60,7 +118,7 @@ export default function LedHesapGorseli({
   const drawSw = gaps ? gaps.screenWmm / 1000 : sw
   const drawSh = gaps ? gaps.screenHmm / 1000 : sh
 
-  const fit = fitPreview({ wallW: drawW, wallH: drawH, boxW: box.w, boxH: box.h, pad: 36 })
+  const fit = fitPreview({ wallW: drawW, wallH: drawH, boxW: box.w, boxH: box.h, pad: 20 })
   const px = fit?.pxPerM || 0
   const wallPxW = fit?.wallPxW || 0
   const wallPxH = fit?.wallPxH || 0
@@ -70,8 +128,6 @@ export default function LedHesapGorseli({
   const top = (wallPxH - screenPxH) / 2
   const dots = screenPxW > 8 && screenPxH > 8 ? ledDotSize(screenPxW / nCols, screenPxH / nRows) : null
 
-  const duvarYazi = gaps ? fmtWh(gaps.wallWmm, gaps.wallHmm) : null
-  const ledYazi = gaps ? fmtWh(gaps.screenWmm, gaps.screenHmm) : null
   const kavisKirp =
     screenType === 'curved'
       ? 'url(#vds-admin-kavis-dis)'
@@ -99,94 +155,75 @@ export default function LedHesapGorseli({
           {nCols} × {nRows} kabin
         </span>
       </div>
-      <div
-        ref={boxRef}
-        className="relative w-full overflow-hidden rounded-xl border border-neutral-200 bg-[#e8edf4] dark:border-[#2c333f] dark:bg-[#0f141c]"
-        style={{ minHeight: 420, height: 'min(58vh, 560px)' }}
-      >
-        {!fit ? (
-          <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-400">
-            Duvar ve LED ölçülerini girin
-          </div>
-        ) : (
-          <div
-            className="absolute left-1/2 top-1/2"
-            style={{
-              width: wallPxW,
-              height: wallPxH,
-              transform: 'translate(-50%, -50%)',
-            }}
-          >
-            <div className="relative h-full w-full border border-neutral-300 bg-white dark:border-[#9aa2ae] dark:bg-[#e7ebf1]">
-              <div
-                className="absolute overflow-hidden"
-                style={{
-                  left,
-                  top,
-                  width: Math.max(1, screenPxW),
-                  height: Math.max(1, screenPxH),
-                  outline: overflow ? '2px solid #dc2626' : undefined,
-                  outlineOffset: overflow ? '2px' : undefined,
-                  backgroundColor: '#0a0a0a',
-                  backgroundImage: LED_GRADIENT,
-                  clipPath: kavisKirp || undefined,
-                }}
-              >
-                {dots && (
-                  <LedDotsCanvas wPx={screenPxW} hPx={screenPxH} dotW={dots.dotW} dotH={dots.dotH} />
-                )}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.9fr)] lg:items-stretch">
+        <div
+          ref={boxRef}
+          className="relative w-full overflow-hidden rounded-xl border border-neutral-200 bg-[#e8edf4] dark:border-[#2c333f] dark:bg-[#0f141c]"
+          style={{ minHeight: 480, height: 'min(72vh, 680px)' }}
+        >
+          {!fit ? (
+            <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-400">
+              Duvar ve LED ölçülerini girin
+            </div>
+          ) : (
+            <div
+              className="absolute left-1/2 top-1/2"
+              style={{
+                width: wallPxW,
+                height: wallPxH,
+                transform: 'translate(-50%, -50%)',
+              }}
+            >
+              <div className="relative h-full w-full border-2 border-neutral-400 bg-white dark:border-[#9aa2ae] dark:bg-[#e7ebf1]">
                 <div
-                  className="pointer-events-none absolute inset-0"
+                  className="absolute overflow-hidden"
                   style={{
-                    backgroundImage: `
-                      repeating-linear-gradient(
-                        to right,
-                        transparent 0,
-                        transparent calc(100% / ${nCols} - 1px),
-                        rgba(255,255,255,0.16) calc(100% / ${nCols} - 1px),
-                        rgba(255,255,255,0.16) calc(100% / ${nCols})
-                      ),
-                      repeating-linear-gradient(
-                        to bottom,
-                        transparent 0,
-                        transparent calc(100% / ${nRows} - 1px),
-                        rgba(255,255,255,0.16) calc(100% / ${nRows} - 1px),
-                        rgba(255,255,255,0.16) calc(100% / ${nRows})
-                      )
-                    `,
+                    left,
+                    top,
+                    width: Math.max(1, screenPxW),
+                    height: Math.max(1, screenPxH),
+                    outline: overflow ? '2px solid #dc2626' : undefined,
+                    outlineOffset: overflow ? '2px' : undefined,
+                    backgroundColor: '#0a0a0a',
+                    backgroundImage: LED_GRADIENT,
+                    clipPath: kavisKirp || undefined,
                   }}
-                />
+                >
+                  {dots && (
+                    <LedDotsCanvas wPx={screenPxW} hPx={screenPxH} dotW={dots.dotW} dotH={dots.dotH} />
+                  )}
+                  <div
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      backgroundImage: `
+                        repeating-linear-gradient(
+                          to right,
+                          transparent 0,
+                          transparent calc(100% / ${nCols} - 1px),
+                          rgba(255,255,255,0.16) calc(100% / ${nCols} - 1px),
+                          rgba(255,255,255,0.16) calc(100% / ${nCols})
+                        ),
+                        repeating-linear-gradient(
+                          to bottom,
+                          transparent 0,
+                          transparent calc(100% / ${nRows} - 1px),
+                          rgba(255,255,255,0.16) calc(100% / ${nRows} - 1px),
+                          rgba(255,255,255,0.16) calc(100% / ${nRows})
+                        )
+                      `,
+                    }}
+                  />
+                </div>
               </div>
             </div>
-          </div>
+          )}
+        </div>
+
+        {gaps && (
+          <BoslukPaneli gaps={gaps} cols={nCols} rows={nRows} />
         )}
       </div>
-
-      {gaps && duvarYazi && ledYazi && (
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <OlcuKarti baslik="Duvar" metre={duvarYazi.m} mm={duvarYazi.mm} />
-          <OlcuKarti
-            baslik="LED ekran"
-            metre={ledYazi.m}
-            mm={ledYazi.mm}
-            ekstra={
-              <div className="mt-1 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
-                {nCols} × {nRows} kabin
-              </div>
-            }
-          />
-          <OlcuKarti
-            baslik="Duvar ile ekran arasındaki boşluk"
-            metre={`yatay ${fmtMm(gaps.leftoverWmm)} · dikey ${fmtMm(gaps.leftoverHmm)}`}
-            mm={`sol ${fmtMm(gaps.leftMm)} · sağ ${fmtMm(gaps.rightMm)} · üst ${fmtMm(gaps.topMm)} · alt ${fmtMm(gaps.bottomMm)}`}
-            ekstra={
-              <div className="mt-1 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
-                {gaps.screenWmm} + {gaps.leftoverWmm} = {gaps.wallWmm} mm · {gaps.screenHmm} + {gaps.leftoverHmm} = {gaps.wallHmm} mm
-              </div>
-            }
-          />
-        </div>
-      )}
     </div>
   )
 }

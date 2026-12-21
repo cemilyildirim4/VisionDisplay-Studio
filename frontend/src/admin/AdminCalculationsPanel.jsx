@@ -274,7 +274,7 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
         </p>
       </div>
 
-      <div className="px-5 pt-4">
+      <div className="px-4 sm:px-5 pt-4">
         <LedHesapGorseli
           wallW={wallW}
           wallH={wallH}
