@@ -223,7 +223,7 @@ const DuvarIzgara = guvenliLazy(() => import('./DuvarIzgara.jsx'))
  * açılacak. Başka hiçbir yerde değişiklik gerekmiyor.
  */
 const YERINDE_3B = false
-import { DEFAULT_CONTENT_SRC, ORNEK_KAPAK, ornekGorseliSec, LED_GRADIENT, ledDotsStyle, curveArcDegrees, curveDiameterM, curveAmountForDiameter, L_KIRILMA_PCT, curveDepthFor, IMAGE_MAX_MB, KAVIS_ACI_ADIMI, curveAmountForArc, kavisAciSecenekleri, kavisYuzdesiniOturt } from './content.js'
+import { DEFAULT_CONTENT_SRC, ORNEK_KAPAK, ornekGorseliSec, ornekYuklenince, LED_GRADIENT, ledDotsStyle, curveArcDegrees, curveDiameterM, curveAmountForDiameter, L_KIRILMA_PCT, curveDepthFor, IMAGE_MAX_MB, KAVIS_ACI_ADIMI, curveAmountForArc, kavisAciSecenekleri, kavisYuzdesiniOturt } from './content.js'
 import { LANGUAGES } from './i18n.js'
 import { useAcilirKonum } from './hooks/useAcilirKonum.js'
 import { SAMPLE_VIDEO_SRC, VIDEO_TYPES, VIDEO_MAX_MB } from './videoContent.js'
@@ -571,6 +571,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   /* Davet kodu doğrulanınca misafir jetonu buraya yazılıyor. */
   const { setSessionData, isAuthenticated, isAdmin } = useSession()
   const [width, setWidth] = useState(0)
+  /* Örnek görselin yeni boyutu arkada inince yeniden çiz (bkz. content.js). */
+  const [, setOrnekHazir] = useState(0)
+  useEffect(() => ornekYuklenince(() => setOrnekHazir((x) => x + 1)), [])
   const [sourceQuoteId, setSourceQuoteId] = useState(null)
   const [sourceQuoteStatus, setSourceQuoteStatus] = useState(null)
   const [sourceQuoteRevision, setSourceQuoteRevision] = useState(null)

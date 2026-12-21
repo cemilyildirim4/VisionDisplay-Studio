@@ -32,15 +32,57 @@ export const IMAGE_MAX_MB = 60
  */
 const ORNEK_SETI = Array.from({ length: 66 }, (_, i) => ({ oran: 8 / 1.05 ** i, src: varlik('ornek/kure-' + i + '.jpg') }))
 export let DEFAULT_CONTENT_SRC = ORNEK_KURE_SETI ? ORNEK_SETI[29].src : varlik('default-content.jpg')
-/* Panel küçük resmi hep aynı dosya: seçim değişince küçük resim oynamasın. */
-export const ORNEK_KAPAK = DEFAULT_CONTENT_SRC
+/*
+ * Panel küçük resmi hep aynı, KÜÇÜK dosya (~100 KB): seçim değişince küçük
+ * resim oynamasın ve 1 MB'lık büyük dosyayı beklemeden hemen görünsün.
+ */
+export const ORNEK_KAPAK = ORNEK_KURE_SETI ? varlik('ornek/kure-kapak.jpg') : DEFAULT_CONTENT_SRC
+
+/*
+ * SİYAH ARA KARE YOK.
+ *
+ * Ekranın oranı değişince yeni dosya (~1 MB) inene kadar çizim boş/siyah
+ * kalıyordu. Artık yeni dosya ARKADA indiriliyor ve çözülüyor; hazır olana
+ * kadar elde zaten yüklü olan en yakın dosya gösteriliyor, hazır olunca
+ * dinleyiciler (App) haber alıp yeniden çiziyor.
+ */
+const hazirlar = new Set()
+const inenler = new Set()
+const dinleyiciler = new Set()
+function indir(src) {
+  if (hazirlar.has(src) || inenler.has(src) || typeof Image === 'undefined') return
+  inenler.add(src)
+  const img = new Image()
+  img.src = src
+  const bitti = () => {
+    inenler.delete(src)
+    hazirlar.add(src)
+    for (const f of dinleyiciler) f()
+  }
+  ;(img.decode ? img.decode() : Promise.reject()).then(bitti, () => { if (img.complete && img.naturalWidth) bitti(); else img.onload = bitti })
+}
+/* Yeni dosya hazır olunca çağrılacak fonksiyonu kaydeder; kaldırıcıyı döndürür. */
+export function ornekYuklenince(f) {
+  dinleyiciler.add(f)
+  return () => dinleyiciler.delete(f)
+}
+if (ORNEK_KURE_SETI) indir(DEFAULT_CONTENT_SRC)
 
 /* Oranı (en / boy) verilen alana en yakın örnek dosyayı seçiyor. */
 export function ornekGorseliSec(oran) {
   if (!ORNEK_KURE_SETI || !(oran > 0) || !Number.isFinite(oran)) return DEFAULT_CONTENT_SRC
+  const uzak = (o) => Math.abs(Math.log(o.oran / oran))
   let enIyi = ORNEK_SETI[0]
-  for (const o of ORNEK_SETI) if (Math.abs(Math.log(o.oran / oran)) < Math.abs(Math.log(enIyi.oran / oran))) enIyi = o
-  DEFAULT_CONTENT_SRC = enIyi.src
+  for (const o of ORNEK_SETI) if (uzak(o) < uzak(enIyi)) enIyi = o
+  if (hazirlar.has(enIyi.src)) {
+    DEFAULT_CONTENT_SRC = enIyi.src
+  } else {
+    indir(enIyi.src)
+    /* Beklerken: yüklü olanların en yakını (hiçbiri yoksa eski seçim). */
+    let yedek = null
+    for (const o of ORNEK_SETI) if (hazirlar.has(o.src) && (!yedek || uzak(o) < uzak(yedek))) yedek = o
+    if (yedek) DEFAULT_CONTENT_SRC = yedek.src
+  }
   return DEFAULT_CONTENT_SRC
 }
 
