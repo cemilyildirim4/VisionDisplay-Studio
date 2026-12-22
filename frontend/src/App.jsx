@@ -166,6 +166,7 @@ import {
   oneriYatayKaymasi,
   oneriDikeyKaymasi,
 } from './sahneler.js'
+import { meydanKamerasi } from './meydanKamera.js'
 import {
   ozelMekanKaydi,
   MEKAN_TURLERI,
@@ -4420,7 +4421,19 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     const phi = ((180 - aci) * Math.PI) / 180
     return yanM * (Math.max(0, Math.cos(phi)) + 0.5 * Math.sin(phi))
   })()
+  /* Şehir meydanı (park): kamera ve ölçek (bkz. meydanKamera.js). */
+  const meydanKam = fotoSahne?.meydanPark
+    ? meydanKamerasi({
+        tuvalW: tuvalBoyut.w,
+        tuvalH: tuvalBoyut.h,
+        duvarWm: mekanDuvarWm,
+        duvarHm: mekanDuvarHm,
+        izlemeM: izlemeMesafesi,
+        ekWm: 2 * kanatTasmaM,
+      })
+    : null
   const fotoOlcek = (() => {
+    if (meydanKam) return meydanKam.pxPerM
     /*
      * HAZIR FOTOĞRAFLI MEKÂNLAR (AVM koridoru, şehir meydanı) ÖLÇEĞİ
      * TUVALDEN ALIYOR.
@@ -13313,6 +13326,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
               kayma={mekanKayma}
               ozelSahne={ozelSahne}
               kioskModel={kioskVar ? kioskModel : null}
+              meydanKamera={meydanKam}
             />
           )}
 

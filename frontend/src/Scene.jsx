@@ -57,6 +57,7 @@ export default function Scene({
   kioskModel = null,
   duvarWmEtiket = 0,
   duvarHmEtiket = 0,
+  meydanKamera = null,
 }) {
   // Fotoğraflı mekânlar sahneler.js'te tanımlı; yeni eklemek için orası yeterli
   const sahne = id === 'ozel' ? ozelSahne : sahneBul(id)
@@ -86,6 +87,7 @@ export default function Scene({
         kioskModel={kioskModel}
         duvarWmEtiket={duvarWmEtiket}
         duvarHmEtiket={duvarHmEtiket}
+        meydanKamera={meydanKamera}
       />
     )
 

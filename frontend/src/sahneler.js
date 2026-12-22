@@ -192,15 +192,22 @@ export const SAHNELER = [
     kiosk: true, // kasa + direk + kaide cizilsin
     zoomlu: true, // sahne yakinlasip uzaklasabiliyor (bkz. App.jsx sahneYakinlik)
     ad: 'dis.title',
-    dosya: varlik('zoom-destekli-dis-mekan-led-ana-arka-plan.png'),
-    kaynak: { w: 1672, h: 941 },
+    /*
+     * PARK MEYDANI (22 Ara 2026): boş park meydanı, arkada ağaç sırası.
+     * Eski görsel ve içindeki sabit gri duvar artık kullanılmıyor; duvar
+     * MeydanPark.jsx'te kullanıcının ölçüsünde çiziliyor (kamera:
+     * meydanKamera.js). duvarKutu ve panel yalnızca ortak dallar için duruyor.
+     */
+    meydanPark: true,
+    dosya: varlik('meydan-park-arka-plan.jpg'),
+    kaynak: { w: 1448, h: 1086 },
     /*
      * Zemin cizgisi: dosemenin ortasi (0,80). Metre karsiligi: tas duvar
      * ~900 piksel ve on iki panelden olusuyor (~18 m), yani duvar
      * hizasinda 1 m ~ 50 piksel; panelin durdugu daha yakin hizada
      * ~75 piksel/m. Panel 4,00 x 2,40 m.
      */
-    panel: { x0: 686, y0: 380, x1: 986, y1: 560 },
+    panel: { x0: 574, y0: 520, x1: 874, y1: 700 },
     /*
      * Zemin cizgisi: DOSEMENIN basladigi hiza, cali seridinin ALTI.
      *
@@ -232,7 +239,7 @@ export const SAHNELER = [
      * Görsel Rabia tarafından yenilendi (düz duvar, çalılar yok). Kenarlar
      * yeniden ölçüldü: duvar x 384–1306, y 410–590; altında doğrudan döşeme.
      */
-    duvarKutu: { x0: 384, y0: 410, x1: 1306, y1: 590 },
+    duvarKutu: { x0: 424, y0: 500, x1: 1024, y1: 760 },
     /*
      * DUVAR MEYDANDA DURAN BİR YÜZEY.
      *
@@ -255,12 +262,8 @@ export const SAHNELER = [
      *    kamera mesafesi ≈ 33 / 1,11 ≈ 30 m.
      *  • Kamera ~1,6 m yükseklikte → görünen döşeme derinliği ≈ 25 m.
      */
-    olculer: [
-      { etiket: 'Duvar', duvarOlcusu: true, x: 0.17, y: 0.5 },
-      { etiket: 'Genişlik', tur: 'kadraj', x: 0.84, y: 0.5 },
-      { etiket: 'Kamera Mesafesi', tur: 'mesafe', x: 0.18, y: 0.84 },
-      { etiket: 'Derinlik', tur: 'derinlik', x: 0.84, y: 0.93 },
-    ],
+    /* Duvar etiketi MeydanPark çiziyor. */
+    olculer: [],
   },
   {
     id: 'foto',

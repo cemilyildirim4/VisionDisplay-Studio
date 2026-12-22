@@ -27,6 +27,7 @@ import KioskGovde3D from './KioskGovde3D.jsx'
 import { yonDonusumu } from './hooks/useYon.js'
 import DuvarDilim from './DuvarDilim.jsx'
 import DuvarKose from './DuvarKose.jsx'
+import MeydanPark from './MeydanPark.jsx'
 
 /**
  * ÖLÇÜ ETİKETİNİN METNİ.
@@ -104,6 +105,8 @@ export default function PanoFoto({
    * gövdeler de elle çizilmişti.
    */
   kioskModel = null,
+  /* Şehir meydanı kamerası (bkz. meydanKamera.js). */
+  meydanKamera = null,
 }) {
   const yer = fotoYerlesim(sahne, tuvalW, tuvalH)
   if (!yer) return null
@@ -130,7 +133,9 @@ export default function PanoFoto({
    * Duvarı esneterek çizme koşulu: sahne bunu destekliyor ve elde geçerli bir
    * duvar ölçüsü var. Yoksa fotoğraf eskisi gibi tek parça çiziliyor.
    */
+  const meydan = !!sahne.meydanPark && !!meydanKamera
   const dilimliDuvar =
+    !meydan &&
     !!sahne.duvarKutu && duvarWmEtiket > 0 && duvarHmEtiket > 0 && pxPerM > 0
   /*
    * GENEL AYAK ÖLÇÜLERİ (direk, kaide, kasa) ARTIK YOK.
@@ -183,7 +188,21 @@ export default function PanoFoto({
             ölçüye göre büyüyüp küçülüyor, çevresi yerinde kalıyor. Aksi
             hâlde eski davranış — fotoğraf tek parça ve yakınlıkla ölçekli.
           */}
-          {dilimliDuvar ? (
+          {meydan ? (
+            <MeydanPark
+              sahne={sahne}
+              kam={meydanKamera}
+              tuvalW={tuvalW}
+              tuvalH={tuvalH}
+              duvarWm={duvarWmEtiket}
+              duvarHm={duvarHmEtiket}
+              ekranWpx={ekranWpx}
+              ekranHpx={ekranHpx}
+              kayma={kayma}
+              duvarKosesi={duvarKosesi}
+              olcuGoster={olcuGoster}
+            />
+          ) : dilimliDuvar ? (
             <DuvarDilim
               sahne={sahne}
               kutu={sahne.duvarKutu}
