@@ -32,6 +32,8 @@ const OLCU_RENGI = '#f37021'
 const DUVAR_RENKLERI = ['#eceef1', '#ffffff', '#e9dfcf', '#b9bec6', '#3f454d', '#16181b', '#26385a', '#a7b8a3', '#b8745a']
 const ZEMIN_RENKLERI = ['#c9b393', '#8d6b4b', '#d5d7da', '#8c9096', '#3a3d42']
 
+/* Ekrandaki ölçüler santimetre. */
+const cm = (v) => (Number.isFinite(v) ? String(Math.round(v * 100)) : '—')
 const yaz = (v, b = 2) => (Number.isFinite(v) ? String(Number(v.toFixed(b))).replace('.', ',') : '')
 const oku = (s) => Number(String(s).trim().replace(',', '.'))
 const sinirla = (v, a, b) => Math.min(b, Math.max(a, v))
@@ -316,7 +318,7 @@ function Olculer({ en, boy, derin, k, b, yer, solVar, tavanVar }) {
   const cx = (x0 + x1) / 2
   const cy = k.y + b.y / 2
   const cz = k.z + b.z / 2
-  const m = (v) => `${yaz(v)} m`
+  const m = (v) => `${cm(v)} cm`
   const gri = '#5b6472'
   const dis = Math.max(0.08, Math.min(en, boy) * 0.05)
   const ustY = tavanVar ? boy - 0.02 : boy + dis
@@ -860,7 +862,7 @@ export default function SanalOda({
             )}
             {kap?.kose === 'iki' && Math.abs(kap.w - en) > 0.02 && (
               <p className="m-0 mt-2 text-[12px] text-neutral-500 dark:text-neutral-400">
-                {t('sanal.uGenislik').replace('{m}', yaz(kap.w))}
+                {t('sanal.uGenislik').replace('{m}', cm(kap.w))}
               </p>
             )}
             {/* X / Y / Z isteyene: tek satır, varsayılan kapalı. */}

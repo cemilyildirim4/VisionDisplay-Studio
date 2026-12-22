@@ -301,7 +301,7 @@ const dict = {
   // ---------- Duvar bölümü ----------
   'olcu.grupToplam': { tr: 'Grup toplamı', en: 'Group total', ar: 'إجمالي المجموعة' },
   'wall.heading': { tr: 'Duvar', en: 'Wall', ar: 'الجدار' },
-  'wall.enAz': { tr: 'En az {0} m olabilir.', en: 'Minimum is {0} m.', ar: 'الحد الأدنى {0} م.' },
+  'wall.enAz': { tr: 'En az {0} cm olabilir.', en: 'Minimum is {0} cm.', ar: 'الحد الأدنى {0} سم.' },
   'wall.width': { tr: 'Genişlik', en: 'Width', ar: 'العرض' },
   'wall.height': { tr: 'Yükseklik', en: 'Height', ar: 'الارتفاع' },
 
@@ -656,7 +656,7 @@ const dict = {
   'sanal.koseSol': { tr: 'Sol köşe', en: 'Left corner', ar: 'الزاوية اليسرى' },
   'sanal.koseSag': { tr: 'Sağ köşe', en: 'Right corner', ar: 'الزاوية اليمنى' },
   'sanal.koseYok': { tr: 'Bu açı köşeye oturmuyor; ekran arka duvara asıldı.', en: 'This angle does not fit a corner; the screen hangs on the back wall.', ar: 'هذه الزاوية لا تناسب الركن؛ عُلّقت الشاشة على الجدار الخلفي.' },
-  'sanal.uGenislik': { tr: 'U\'nun kolları yan duvarlara değsin diye arka duvar {m} m olmalı.', en: 'For the U arms to touch the side walls, the back wall should be {m} m.', ar: 'لكي تلامس أذرع U الجدران الجانبية يجب أن يكون الجدار الخلفي {m} م.' },
+  'sanal.uGenislik': { tr: 'U\'nun kolları yan duvarlara değsin diye arka duvar {m} cm olmalı.', en: 'For the U arms to touch the side walls, the back wall should be {m} cm.', ar: 'لكي تلامس أذرع U الجدران الجانبية يجب أن يكون الجدار الخلفي {m} سم.' },
   'sanal.solYan': { tr: 'Sol yan duvar', en: 'Left side wall', ar: 'الجدار الجانبي الأيسر' },
   'sanal.sagYan': { tr: 'Sağ yan duvar', en: 'Right side wall', ar: 'الجدار الجانبي الأيمن' },
   'sanal.derinlik': { tr: 'Derinliği', en: 'Depth', ar: 'العمق' },
@@ -954,16 +954,16 @@ const dict = {
     en: 'Click the four corners where it will sit.',
     ar: 'انقر الزوايا الأربع لموضعها في الصورة.',
   },
-  'yer.alanOlcusu': { tr: 'alan {0} × {1} m', en: 'area {0} × {1} m', ar: 'المنطقة {0} × {1} م' },
+  'yer.alanOlcusu': { tr: 'alan {0} × {1} cm', en: 'area {0} × {1} cm', ar: 'المنطقة {0} × {1} سم' },
   'yer.yerlestirNot': {
-    tr: 'Ekran {0} × {1} m kalır, alanın eğimine oturur.',
-    en: 'The screen stays {0} × {1} m and takes the area’s tilt.',
-    ar: 'تبقى الشاشة {0} × {1} م وتأخذ ميل المنطقة.',
+    tr: 'Ekran {0} × {1} cm kalır, alanın eğimine oturur.',
+    en: 'The screen stays {0} × {1} cm and takes the area’s tilt.',
+    ar: 'تبقى الشاشة {0} × {1} سم وتأخذ ميل المنطقة.',
   },
   'yer.sigdirNot': {
-    tr: 'Alana sığan en çok kabin: {0} × {1} → {2} × {3} m. Alan {4} × {5} m.',
-    en: 'The most cabinets that fit: {0} × {1} → {2} × {3} m. Area {4} × {5} m.',
-    ar: 'أكبر عدد خزائن يتسع: {0} × {1} ← {2} × {3} م. المنطقة {4} × {5} م.',
+    tr: 'Alana sığan en çok kabin: {0} × {1} → {2} × {3} cm. Alan {4} × {5} cm.',
+    en: 'The most cabinets that fit: {0} × {1} → {2} × {3} cm. Area {4} × {5} cm.',
+    ar: 'أكبر عدد خزائن يتسع: {0} × {1} ← {2} × {3} سم. المنطقة {4} × {5} سم.',
   },
   'yer.sigdirYok': {
     tr: 'Bu alana daha fazla kabin sığmıyor.',

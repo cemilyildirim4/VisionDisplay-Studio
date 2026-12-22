@@ -14,7 +14,6 @@
  */
 import { Screen } from './WallPreview.jsx'
 
-const sayi = (x) => (Math.round(x * 100) / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 })
 
 export default function KoseDuvarlar2D({
   ekranlar,
@@ -167,7 +166,7 @@ export default function KoseDuvarlar2D({
                   }}
                   className="text-neutral-700 dark:text-neutral-200"
                 >
-                  {`${s.sira || i + 1}. duvar · ${sayi(d.en)} × ${sayi(d.boy)} m`}
+                  {`${s.sira || i + 1}. duvar · ${Math.round(d.en * 100)} × ${Math.round(d.boy * 100)} cm`}
                 </div>
               )}
             </div>

@@ -99,6 +99,8 @@ const TUS_YONU = {
  * uzakta durduğu sorulduğu için yükseklik farkı hesaba katılmıyor.
  */
 const yatayUzaklik = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+/* Ekrandaki ölçüler santimetre. */
+const cm = (v) => (Number.isFinite(v) ? String(Math.round(v * 100)) : '—')
 const yaz = (v, b = 2) => (Number.isFinite(v) ? String(Number(v.toFixed(b))).replace('.', ',') : '—')
 const oku = (s) => Number(String(s).replace(',', '.'))
 const sinirla = (v, a, b) => Math.min(b, Math.max(a, v))
@@ -477,7 +479,7 @@ function OlcuCizgileri({ konum, kap, duvarEn, duvarBoy, t }) {
         <group key={p.ad}>
           {cizgi(p.a, p.b)}
           <Html position={p.e} center zIndexRange={[10, 0]}>
-            {etiket(BOSLUK_RENGI, `${t(`sanal.bos_${p.ad}`)} ${yaz(p.v)} m`)}
+            {etiket(BOSLUK_RENGI, `${t(`sanal.bos_${p.ad}`)} ${cm(p.v)} cm`)}
           </Html>
         </group>
       ))}
@@ -850,7 +852,7 @@ function KonumSemasi({ duvarEn, duvarBoy, kap, konum }) {
           {ey - oy > 1 && <line x1={ex + w / 2} y1={oy} x2={ex + w / 2} y2={ey} />}
         </g>
       )}
-      <text x={ox} y={oy + dh + 16} fontSize="9.5" fill="#8b949e">{yaz(duvarEn)} × {yaz(duvarBoy)} m</text>
+      <text x={ox} y={oy + dh + 16} fontSize="9.5" fill="#8b949e">{cm(duvarEn)} × {cm(duvarBoy)} cm</text>
     </svg>
   )
 }
@@ -1098,7 +1100,7 @@ export default function SanalMekan({
           ))}
         </div>
         <span className="rounded-full bg-white/10 px-3 py-1.5 text-[13px] tabular-nums">
-          {t('sanal.mesafe')}: <b>{mesafe > 0 ? yaz(mesafe) : '—'} m</b>
+          {t('sanal.mesafe')}: <b>{mesafe > 0 ? cm(mesafe) : '—'} cm</b>
         </span>
       </div>
 
@@ -1356,7 +1358,7 @@ export default function SanalMekan({
           */}
           {kap?.kose === 'iki' && Math.abs(kap.w - en) > 0.02 && (
             <p className="m-0 mb-3 rounded-lg bg-white/5 px-3 py-2 text-[12px] text-neutral-400">
-              {t('sanal.uGenislik').replace('{m}', yaz(kap.w))}
+              {t('sanal.uGenislik').replace('{m}', cm(kap.w))}
             </p>
           )}
           <button
@@ -1375,13 +1377,13 @@ export default function SanalMekan({
 
           {/* Ekranın ölçüsü */}
           <div className="rounded-lg bg-white/5 p-3 text-[12.5px] leading-relaxed text-neutral-400">
-            {t('sanal.tasarim')}: <b className="text-neutral-200">{yaz(enM)} × {yaz(boyM)} m</b>
+            {t('sanal.tasarim')}: <b className="text-neutral-200">{cm(enM)} × {cm(boyM)} cm</b>
             <br />
-            {t('sanal.izlemeMesafesi')}: <b className="text-neutral-200">{yaz(izlemeM)} m</b>
+            {t('sanal.izlemeMesafesi')}: <b className="text-neutral-200">{cm(izlemeM)} cm</b>
             {kap && (Math.abs(kap.w - enM) > 0.02 || Math.abs(kap.h - boyM) > 0.02) && (
               <>
                 <br />
-                {t('sanal.duvardaKaplar')}: <b className="text-neutral-200">{yaz(kap.w)} × {yaz(kap.h)} m</b>
+                {t('sanal.duvardaKaplar')}: <b className="text-neutral-200">{cm(kap.w)} × {cm(kap.h)} cm</b>
               </>
             )}
           </div>

@@ -1248,7 +1248,7 @@ function Oda3D({ olcu, doku = null }) {
   )
 }
 
-function SceneContent({ model, cols, rows, content, contentUrl, onReady, screenType, curveAmount, leftCols, rightCols, lYon, screens, grupTipi, oda = false, arkaFoto = null }) {
+function SceneContent({ model, cols, rows, content, contentUrl, onReady, screenType, curveAmount, leftCols, rightCols, lYon, screens, grupTipi, oda = false, arkaFoto = null, bakis = null }) {
   const { camera } = useThree()
   /* Arka plan fotoğrafı arka duvarın dokusu (bkz. Oda3D). */
   const [odaDoku, setOdaDoku] = useState(null)
@@ -1389,7 +1389,16 @@ function SceneContent({ model, cols, rows, content, contentUrl, onReady, screenT
     const uzak =
       Math.max(0.6, gorunenBoy / 2 / Math.tan(dikeyYari), gorunenEn / 2 / Math.tan(yatayYari)) +
       boyut.z / 2
-    camera.position.set(merkez.x, hedefY, merkez.z + uzak)
+    /*
+     * TASARIM EKRANINDAKİ BAKIŞ AÇISI (Rabia: 3D tasarımla birebir).
+     * Tasarımda grup yaw/eğim ile döndürülüyor (CSS rotateY/rotateX, derece);
+     * burada aynı açı kameraya veriliyor. Karşıdan bakınca L ve U düz
+     * bir şerit gibi görünüyordu.
+     */
+    const yaw = ((Number(bakis?.yaw) || 0) * Math.PI) / 180
+    const egim = ((Number(bakis?.egim) || 0) * Math.PI) / 180
+    const yatayUzak = uzak * Math.cos(egim)
+    camera.position.set(merkez.x - yatayUzak * Math.sin(yaw), hedefY + uzak * Math.sin(egim), merkez.z + yatayUzak * Math.cos(yaw))
     camera.near = Math.max(0.02, uzak / 200)
     camera.far = Math.max(60, uzak * 20)
     camera.updateProjectionMatrix()
@@ -1398,7 +1407,7 @@ function SceneContent({ model, cols, rows, content, contentUrl, onReady, screenT
       kontrol.update?.()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [camera, kontrol, screens, cols, rows, screenType, curveAmount, grupTipi, model, oda])
+  }, [camera, kontrol, screens, cols, rows, screenType, curveAmount, grupTipi, model, oda, bakis?.yaw, bakis?.egim])
 
   return (
     <>
@@ -1727,7 +1736,7 @@ function ArkaPlanDugme({ onClick, etiket, deger, aktif = false, pasif = false })
   )
 }
 
-export default function Scene3D({ open, onClose, model, cols, rows, content, contentUrl, screenType = 'flat', curveAmount = 60, leftCols, rightCols, lYon = 'ice', screens, grupTipi = null, sahneFoto = null, kullaniciFoto = null, onOpenCamera, onSaved }) {
+export default function Scene3D({ open, onClose, model, cols, rows, content, contentUrl, screenType = 'flat', curveAmount = 60, leftCols, rightCols, lYon = 'ice', screens, grupTipi = null, sahneFoto = null, kullaniciFoto = null, onOpenCamera, onSaved, bakis = null }) {
   const { t } = useLang()
   const { onReady, exportAndOpen, close, viewerUrl, iosUrl, busy, uyari, setUyari } = useGlbAr()
   /* Tasarımda köşe var mı: tek ekranın kendi türü ya da listedeki herhangi biri. */
@@ -2300,6 +2309,7 @@ export default function Scene3D({ open, onClose, model, cols, rows, content, con
           lYon={lYon}
           screens={screens}
           grupTipi={grupTipi}
+          bakis={bakis}
           /*
            * ODA HER ZAMAN ÇİZİLİYOR — ÖLÇEK BURADAN OKUNUYOR.
            *

@@ -60,7 +60,7 @@ const kis = (v, en, boy) => Math.max(en, Math.min(boy, v))
 function metre(v) {
   if (!isFinite(v)) return '—'
   if (Math.abs(v) < 1) return `${Math.round(v * 100)} cm`
-  return `${v.toLocaleString(sayiYeri(), { maximumFractionDigits: 2 })} m`
+  return `${Math.round(v * 100).toLocaleString(sayiYeri())} cm`
 }
 
 /** Ölçü baloncuğu */

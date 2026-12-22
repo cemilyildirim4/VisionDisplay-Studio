@@ -1426,7 +1426,7 @@ function SihirbazKart({
                   </span>
                   {mesafeKilitli || !onMesafe ? (
                     <span className="text-[14px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-200">
-                      {Number(mesafeM).toFixed(2).replace('.', ',')} m
+                      {Math.round(Number(mesafeM) * 100)} cm
                     </span>
                   ) : (
                     <span className="flex items-center gap-1.5">

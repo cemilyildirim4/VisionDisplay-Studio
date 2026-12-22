@@ -625,8 +625,8 @@ export function Screen({ wPx, hPx, cols, rows, type, resolution, model, content,
         {/* Kanat başına metre ölçüsü */}
         {!hideRegions && (
           <div style={{ position: 'absolute', left: 0, top: hPx + 8, width: wPx, display: 'flex', justifyContent: 'space-between', pointerEvents: 'none' }}>
-            <span className="bg-neutral-800 text-white dark:bg-neutral-100 dark:text-neutral-900 text-[10px] px-1.5 py-0.5 rounded-lg whitespace-nowrap max-w-[45%] overflow-hidden text-ellipsis">{(lCols * cw).toLocaleString('tr-TR', { maximumFractionDigits: 3 })} m</span>
-            <span className="bg-neutral-800 text-white dark:bg-neutral-100 dark:text-neutral-900 text-[10px] px-1.5 py-0.5 rounded-lg whitespace-nowrap max-w-[45%] overflow-hidden text-ellipsis">{(rCols * cw).toLocaleString('tr-TR', { maximumFractionDigits: 3 })} m</span>
+            <span className="bg-neutral-800 text-white dark:bg-neutral-100 dark:text-neutral-900 text-[10px] px-1.5 py-0.5 rounded-lg whitespace-nowrap max-w-[45%] overflow-hidden text-ellipsis">{Math.round(lCols * cw * 100)} cm</span>
+            <span className="bg-neutral-800 text-white dark:bg-neutral-100 dark:text-neutral-900 text-[10px] px-1.5 py-0.5 rounded-lg whitespace-nowrap max-w-[45%] overflow-hidden text-ellipsis">{Math.round(rCols * cw * 100)} cm</span>
           </div>
         )}
       </div>
@@ -1323,6 +1323,8 @@ export default function WallPreview({
    * kayıyordu. Duvarın yeri artık her çizimden sonra ayrıca ölçülüyor.
    */
   const [parcaKutulari, setParcaKutulari] = useState(null)
+  /* Birleşim çizimi duvara sığmak için küçülürse silüet de aynı oranda (bkz. Birlesim2D). */
+  const [birlesimOlcek, setBirlesimOlcek] = useState(1)
   const duvarRef = useRef(null)
   const [duvarKonum, setDuvarKonum] = useState(null)
   useLayoutEffect(() => {
@@ -1358,10 +1360,10 @@ export default function WallPreview({
   const ch = (model.heightMm || 500) / 1000
   // Ölçü etiketi (tüm ölçüler metre)
   /* İki ondalık: "0,964 m" gibi üçüncü hane montajda bir şey anlatmıyor. */
-  const fmtU = (m) => `${Number(m).toLocaleString(sayiYeri(), { maximumFractionDigits: 2 })} m`
+  const fmtU = (m) => `${Math.round(Number(m) * 100).toLocaleString(sayiYeri())} cm`
   // İzleme mesafesi: kısa etiket (1 ondalık) — diyagonal çizgide taşmasın
   /* İki ondalık: P1.25 modelinde mesafe 1,25 m; tek ondalık 1,3 m yazıyordu. */
-  const fmtDist = (m) => `${Number(m).toLocaleString('tr-TR', { maximumFractionDigits: 2 })} m`
+  const fmtDist = (m) => `${Math.round(Number(m) * 100).toLocaleString('tr-TR')} cm`
 
   /*
    * ÖLÇÜM KANCASI ERKEN DÖNÜŞÜN ÜSTÜNDE OLMAK ZORUNDA.
@@ -1681,7 +1683,8 @@ export default function WallPreview({
 
     const marginXm = (wallWm - totalWm) / 2
     const marginYm = (wallHm - maxHm) / 2
-    const humanH = HUMAN_HEIGHT_M * pxPerM
+    /* Silüet 180 cm, ekranla AYNI ölçekte: birleşim çizimi küçüldüyse o da küçülüyor. */
+    const humanH = HUMAN_HEIGHT_M * pxPerM * (birlesimKipi && !kupKipi ? birlesimOlcek : 1)
 
     /*
      * SAĞ KENARDAKİ ÖLÇÜ SÜTUNU TUVALİN İÇİNDE KALIYOR.
@@ -2098,6 +2101,7 @@ export default function WallPreview({
                     perspektifli={sahneVar}
                     tasmaCerceve={tasmaCizgi}
                     onParcaKutulari={setParcaKutulari}
+                    onOlcek={setBirlesimOlcek}
                   />
                 </div>
               )}

@@ -37,6 +37,8 @@ const EKSEN_RENGI = { x: '#e5484d', y: '#30a46c', z: '#3b82f6' }
 const HALKA = 30
 
 /** 1,25 → "1,25" (virgüllü, en çok iki basamak). */
+/* Ekrandaki ölçüler santimetre. */
+const cm = (v) => (Number.isFinite(v) ? String(Math.round(v * 100)) : '—')
 const yaz = (v, basamak = 2) =>
   Number.isFinite(v) ? String(Number(v.toFixed(basamak))).replace('.', ',') : ''
 const oku = (s) => Number(String(s).replace(',', '.'))
@@ -271,7 +273,7 @@ export default function MekanDeneOto({ enM, boyM, icerikUrl, onKapat, onUygula }
   const birak = () => { surukleRef.current = null }
 
   const olcuMetni = coz
-    ? `${yaz(coz.duvar.enM, 1)} × ${yaz(coz.duvar.boyM, 1)} m`
+    ? `${cm(coz.duvar.enM, 1)} × ${cm(coz.duvar.boyM, 1)} cm`
     : ''
 
   const uygula = () => {
@@ -333,7 +335,7 @@ export default function MekanDeneOto({ enM, boyM, icerikUrl, onKapat, onUygula }
                 <span className="text-neutral-400">
                   {coz?.tavandanOlcek
                     ? `duvar yüksekliği ${duvarY} m varsayıldı`
-                    : `kamera yüksekliği ${kameraY} m`}
+                    : `kamera yüksekliği ${Math.round(Number(kameraY) * 100)} cm`}
                 </span>
                 <button
                   type="button"
@@ -548,7 +550,7 @@ export default function MekanDeneOto({ enM, boyM, icerikUrl, onKapat, onUygula }
             </label>
 
             <div className="mb-4 rounded-lg bg-white/5 p-3 text-[12.5px] text-neutral-400">
-              Tasarım: <b className="text-neutral-200">{yaz(enM)} × {yaz(boyM)} m</b>
+              Tasarım: <b className="text-neutral-200">{cm(enM)} × {cm(boyM)} cm</b>
               <br />
               {coz?.varsayilanOdak
                 ? 'Kameranın açısı fotoğraftan çıkmadı; tipik telefon kamerası varsayıldı.'

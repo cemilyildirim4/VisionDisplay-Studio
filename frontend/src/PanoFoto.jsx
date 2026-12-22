@@ -42,22 +42,22 @@ import DuvarKose from './DuvarKose.jsx'
 function etiketMetni(o, sahne, duvarWm, duvarHm) {
   if (!o.tur && !o.duvarOlcusu) return o.etiket
   if (o.duvarOlcusu) {
-    return duvarWm > 0 ? `${o.etiket} ${bicimM(duvarWm)} × ${bicimM(duvarHm)} m` : o.etiket
+    return duvarWm > 0 ? `${o.etiket} ${bicimM(duvarWm)} × ${bicimM(duvarHm)} cm` : o.etiket
   }
   const pay = sahne?.duvarPayW || 0
   if (!(pay > 0) || !(duvarWm > 0)) return o.etiket
   const kadraj = duvarWm / pay
   const mesafe = kadraj / 1.11
-  if (o.tur === 'kadraj') return `${o.etiket} ~${bicimM(kadraj)} m`
-  if (o.tur === 'mesafe') return `${o.etiket} ~${bicimM(mesafe)} m`
-  if (o.tur === 'derinlik') return `${o.etiket} ~${bicimM(mesafe * 0.74)} m`
+  if (o.tur === 'kadraj') return `${o.etiket} ~${bicimM(kadraj)} cm`
+  if (o.tur === 'mesafe') return `${o.etiket} ~${bicimM(mesafe)} cm`
+  if (o.tur === 'derinlik') return `${o.etiket} ~${bicimM(mesafe * 0.74)} cm`
   return o.etiket
 }
 
 /** 12 → "12", 4,5 → "4,5" */
 function bicimM(v) {
-  const n = Math.round((Number(v) || 0) * 10) / 10
-  return String(n).replace('.', ',')
+  /* Ekrandaki ölçüler santimetre. */
+  return String(Math.round((Number(v) || 0) * 100))
 }
 
 export default function PanoFoto({

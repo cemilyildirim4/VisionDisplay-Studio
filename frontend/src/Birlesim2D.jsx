@@ -157,6 +157,8 @@ export default function Birlesim2D({
    * ölçülüp yukarı bildiriliyor (sayfa koordinatı).
    */
   onParcaKutulari = null,
+  /* Çizimin duvara sığdırma ölçeği: silüet de aynı oranda küçülsün. */
+  onOlcek = null,
   /*
    * YAN DUVAR KALDIRILDI.
    *
@@ -170,6 +172,10 @@ export default function Birlesim2D({
 }) {
   const icRef = useRef(null)
   const olcekRef = useRef(1)
+  /* Her çizimden sonra sığdırma ölçeği bildiriliyor (aynı değerde React yeniden çizmiyor). */
+  useLayoutEffect(() => {
+    onOlcek?.(olcekRef.current || 1)
+  })
   /* Dilim sırasına karşılık gelen ekran kimlikleri (çizimde dolduruluyor). */
   const bilgiRef = useRef([])
   const sonKutularRef = useRef(null)

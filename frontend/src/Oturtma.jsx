@@ -61,7 +61,7 @@ function denkUzaklik(genislikM, kapladigiOran, tanYariAci) {
 
 function metre(v) {
   if (!isFinite(v)) return '—'
-  return v < 1 ? `${Math.round(v * 100)} cm` : `${v.toFixed(2).replace('.', ',')} m`
+  return `${Math.round(v * 100)} cm`
 }
 
 /** İki dokunuş arasındaki uzaklık (pinch). */

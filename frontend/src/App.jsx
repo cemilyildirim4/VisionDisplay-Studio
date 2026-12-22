@@ -2677,9 +2677,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       setKoseKipi(false)
       if (!sigan.length && enBuyuk?.olcu) {
         setSigmazUyari(
-          `${t('scene.doesNotFit')} ${enBuyuk.olcu.wm.toFixed(1).replace('.', ',')} × ${enBuyuk.olcu.hm
-            .toFixed(1)
-            .replace('.', ',')} m`,
+          `${t('scene.doesNotFit')} ${Math.round(enBuyuk.olcu.wm * 100)} × ${Math.round(enBuyuk.olcu.hm * 100)} cm`,
         )
       } else {
         setSigmazUyari(null)
@@ -2989,9 +2987,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     const olcu = olculeriPanoyaUydurIle(koseler, kayit?.kaynak || ozelSahne?.kaynak)
     setOzelUyari(
       olcu
-        ? `${t('scene.fillResized')} ${olcu.w.toFixed(2).replace('.', ',')} × ${olcu.h
-            .toFixed(2)
-            .replace('.', ',')} m`
+        ? `${t('scene.fillResized')} ${Math.round(olcu.w * 100)} × ${Math.round(olcu.h * 100)} cm`
         : t('scene.screenSurface'),
     )
   }
@@ -6258,16 +6254,16 @@ function App({ theme, onToggleTheme: temaDegistir }) {
         ' ' +
         t('scene.cabinets') +
         ' (' +
-        yeniWm.toFixed(2).replace('.', ',') +
+        Math.round(yeniWm * 100) +
         ' × ' +
-        yeniHm.toFixed(2).replace('.', ',') +
-        ' m) · ' +
+        Math.round(yeniHm * 100) +
+        ' cm) · ' +
         t('scene.alanOlcusu') +
         ' ' +
-        alanWm.toFixed(2).replace('.', ',') +
+        Math.round(alanWm * 100) +
         ' × ' +
-        alanHm.toFixed(2).replace('.', ',') +
-        ' m',
+        Math.round(alanHm * 100) +
+        ' cm',
     )
   }
 
@@ -10369,7 +10365,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const icerikGrubunuAyir = (id) => setIcerikGruplari((l) => l.filter((k) => !k.includes(id)))
 
   /* Metre yazımı: "2,88". Panelde ve özet satırında aynı biçim. */
-  const mYazi = (v) => (v || 0).toLocaleString(sayiYeri(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  /* Ekrandaki ölçüler santimetre (Rabia). */
+  const mYazi = (v) => Math.round((v || 0) * 100).toLocaleString(sayiYeri())
   /* Santim yazımı: "192" ya da "37,5". Sol panelde en/boy santimle yazıyor. */
   const cmYazi = (v) => (Math.round((v || 0) * 10) / 10).toLocaleString(sayiYeri(), { maximumFractionDigits: 1 })
 
@@ -14594,14 +14591,14 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                   {t('scene.fitAskDetail')}
                 </div>
                 <div className="text-[15px] font-semibold text-neutral-900 dark:text-neutral-100">
-                  {secilenYuzeyOlcu.wm.toFixed(2).replace('.', ',')} ×{' '}
-                  {secilenYuzeyOlcu.hm.toFixed(2).replace('.', ',')} m
+                  {Math.round(secilenYuzeyOlcu.wm * 100)} ×{' '}
+                  {Math.round(secilenYuzeyOlcu.hm * 100)} cm
                 </div>
                 <div className="mt-2 text-[11.5px] font-medium uppercase tracking-[0.06em] text-neutral-400 dark:text-neutral-500">
                   {t('scene.fitAskNow')}
                 </div>
                 <div className="text-[15px] font-semibold text-neutral-900 dark:text-neutral-100">
-                  {tasarimWm.toFixed(2).replace('.', ',')} × {tasarimHm.toFixed(2).replace('.', ',')} m
+                  {Math.round(tasarimWm * 100)} × {Math.round(tasarimHm * 100)} cm
                 </div>
               </div>
               <div className="mt-4 flex flex-col gap-2 sm:flex-row">
@@ -15029,26 +15026,28 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                             <SayiKutusu
                               sik
                               etiket={t('wall.width')}
-                              deger={kartDuvarEn}
-                              onChange={(v) => kartDuvarYaz('en', v)}
-                              onAltSinir={(enAz) => setDuvarUyari(enAz == null ? null : { yon: 'en', enAz })}
-                              min={kartDuvarEnAz}
+                              /* Ekranda santimetre; içeride metre tutuluyor. */
+                              deger={Math.round((Number(kartDuvarEn) || 0) * 100)}
+                              onChange={(v) => kartDuvarYaz('en', v / 100)}
+                              onAltSinir={(enAz) => setDuvarUyari(enAz == null ? null : { yon: 'en', enAz: enAz / 100 })}
+                              min={Math.ceil((Number(kartDuvarEnAz) || 0) * 100)}
                               altIpucu={t('duvar.tasarimdanKucuk')}
-                              max={40}
-                              adim={0.1}
-                              birim="m"
+                              max={4000}
+                              adim={10}
+                              birim="cm"
                             />
                             <SayiKutusu
                               sik
                               etiket={t('wall.height')}
-                              deger={kartDuvarBoy}
-                              onChange={(v) => kartDuvarYaz('boy', v)}
-                              onAltSinir={(enAz) => setDuvarUyari(enAz == null ? null : { yon: 'boy', enAz })}
-                              min={kartDuvarBoyAz}
+                              /* Ekranda santimetre; içeride metre tutuluyor. */
+                              deger={Math.round((Number(kartDuvarBoy) || 0) * 100)}
+                              onChange={(v) => kartDuvarYaz('boy', v / 100)}
+                              onAltSinir={(enAz) => setDuvarUyari(enAz == null ? null : { yon: 'boy', enAz: enAz / 100 })}
+                              min={Math.ceil((Number(kartDuvarBoyAz) || 0) * 100)}
                               altIpucu={t('duvar.tasarimdanKucuk')}
-                              max={20}
-                              adim={0.1}
-                              birim="m"
+                              max={2000}
+                              adim={10}
+                              birim="cm"
                             />
                           </div>
                           {/*
@@ -15060,7 +15059,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                           */}
                           {duvarUyari && (
                             <p className="m-0 mt-0.5 text-[12.5px] leading-snug text-red-600 dark:text-red-400">
-                              {t('wall.enAz').replace('{0}', sayiYaz(duvarUyari.enAz, 2))}
+                              {t('wall.enAz').replace('{0}', sayiYaz(Math.round(duvarUyari.enAz * 100)))}
                             </p>
                           )}
                           {/* Duvar tasarımdan küçük: çizimde taşan kısım zaten görünüyor. */}
@@ -16223,7 +16222,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                               </span>
                               <span className="block text-[11.5px] tabular-nums text-neutral-500 dark:text-neutral-400">
                                 {(x.ayar?.cols || 1) + ' × ' + (x.ayar?.rows || 1)} ·{' '}
-                                {mYazi(x.enM)} × {mYazi(x.boyM)} m
+                                {mYazi(x.enM)} × {mYazi(x.boyM)} cm
                                 {yerSigdirilanIdler.includes(x.id)
                                   ? ' · ' + t('yer.sigdirildi')
                                   : ''}
@@ -16676,7 +16675,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                             yerToplam={yerlesecekIdler.length}
                             yerKoseSayisi={yerNokta.length}
                             yerAktifKabin={yerAktifOzet ? (yerAktifOzet.ayar?.cols || 1) + ' × ' + (yerAktifOzet.ayar?.rows || 1) : ''}
-                            yerAktifOlcu={yerAktifOzet ? mYazi(yerAktifOzet.enM) + ' × ' + mYazi(yerAktifOzet.boyM) + ' m' : ''}
+                            yerAktifOlcu={yerAktifOzet ? mYazi(yerAktifOzet.enM) + ' × ' + mYazi(yerAktifOzet.boyM) + ' cm' : ''}
                             yerAlanYazi={
                               yerSigdirma
                                 ? t('yer.alanOlcusu')
@@ -16744,7 +16743,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                               .filter((x) => yerlesecekIdler.includes(x.id))
                               .map((x) => {
                                 const o = ekranOzetleri.find((y) => y.id === x.id)
-                                const olcu = o ? mYazi(o.enM) + ' × ' + mYazi(o.boyM) + ' m' : ''
+                                const olcu = o ? mYazi(o.enM) + ' × ' + mYazi(o.boyM) + ' cm' : ''
                                 return {
                                   id: x.id,
                                   sira: x.sira,
@@ -17280,13 +17279,13 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                           <p className="mt-1.5 mb-0 text-[13px] leading-snug text-neutral-600 dark:text-neutral-300">
                             {t('scene.olcuKarsilastir')}{' '}
                             <strong>
-                              {duvarOlcu.wm.toFixed(2).replace('.', ',')} ×{' '}
-                              {duvarOlcu.hm.toFixed(2).replace('.', ',')} m
+                              {Math.round(duvarOlcu.wm * 100)} ×{' '}
+                              {Math.round(duvarOlcu.hm * 100)} cm
                             </strong>{' '}
                             · {t('scene.olcuTasarim')}{' '}
                             <strong>
-                              {tasarimWm.toFixed(2).replace('.', ',')} ×{' '}
-                              {tasarimHm.toFixed(2).replace('.', ',')} m
+                              {Math.round(tasarimWm * 100)} ×{' '}
+                              {Math.round(tasarimHm * 100)} cm
                             </strong>
                             {Math.abs(duvarOlcu.wm - tasarimWm) < 0.005 &&
                             Math.abs(duvarOlcu.hm - tasarimHm) < 0.005
@@ -17439,7 +17438,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                       {izlemeBilgiSahnesi ? (
                         /* Salt bilgi: modelin kendi izleme mesafesi. */
                         <span className="text-[15px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-200">
-                          {onerilenIzlemeM.toFixed(1).replace('.', ',')} m
+                          {Math.round(onerilenIzlemeM * 100)} cm
                         </span>
                       ) : /*
                           TASLAK KUTU VARSA MESAFE ELLE DEĞİŞTİRİLEMİYOR.
@@ -17515,23 +17514,23 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                         {birimSuphesi.wm.toFixed(2).replace('.', ',')} ×{' '}
                         {birimSuphesi.hm.toFixed(2).replace('.', ',')} cm ={' '}
                         {(birimSuphesi.wm / 100).toFixed(3).replace('.', ',')} ×{' '}
-                        {(birimSuphesi.hm / 100).toFixed(3).replace('.', ',')} m.
+                        {(birimSuphesi.hm / 100).toFixed(3).replace('.', ',')} cm.
                       </p>
                     )}
                     {duvaraSigma && (
                       <p className="mt-2 mb-0 text-[13px] leading-snug text-amber-600 dark:text-amber-400">
                         {t('scene.tooBigForWall')}{' '}
-                        {t('scene.wallIs')} {duvaraSigma.duvar.wm.toFixed(2).replace('.', ',')} ×{' '}
-                        {duvaraSigma.duvar.hm.toFixed(2).replace('.', ',')} m,{' '}
+                        {t('scene.wallIs')} {Math.round(duvaraSigma.duvar.wm * 100)} ×{' '}
+                        {Math.round(duvaraSigma.duvar.hm * 100)} cm,{' '}
                         {t('scene.designIs')}{' '}
-                        {duvaraSigma.olcutEn.toFixed(2).replace('.', ',')} ×{' '}
-                        {duvaraSigma.olcutBoy.toFixed(2).replace('.', ',')} m.
+                        {Math.round(duvaraSigma.olcutEn * 100)} ×{' '}
+                        {Math.round(duvaraSigma.olcutBoy * 100)} cm.
                         {duvaraSigma.sutun > 0 && duvaraSigma.satir > 0 && (
                           <>
                             {' '}
                             {t('scene.wallFitsAtMost')}{' '}
-                            {duvaraSigma.wm.toFixed(2).replace('.', ',')} ×{' '}
-                            {duvaraSigma.hm.toFixed(2).replace('.', ',')} m ({duvaraSigma.sutun} ×{' '}
+                            {Math.round(duvaraSigma.wm * 100)} ×{' '}
+                            {Math.round(duvaraSigma.hm * 100)} cm ({duvaraSigma.sutun} ×{' '}
                             {duvaraSigma.satir} {t('scene.cabinets')}).
                           </>
                         )}
@@ -17872,6 +17871,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             screens={cokluAktif ? ekranSeridi : null}
             /* Küp gerçek kutu olarak çizilsin: birleşim tipi 3B'ye de gidiyor. */
             grupTipi={cokluAktif ? grup?.tip || null : null}
+            /* Tasarım ekranındaki bakış açısıyla açılıyor (3D = tasarım). */
+            bakis={cokluAktif ? grupDonus : null}
             /*
              * ARKA PLAN 2D İLE AYNI.
              * Seçili mekânın kendi fotoğrafı varsa (AVM koridoru, şehir
