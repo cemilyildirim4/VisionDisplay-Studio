@@ -115,6 +115,14 @@ export const YENI_EKRAN_KOPYA = true
 export const ORNEK_KURE_SETI = true
 
 /*
+ * ÖRNEK GÖRSEL VE VİDEO TEK DOSYA (Rabia, 22 Ara 2026).
+ * 66 farklı boyutluk setler istenmedi: dünya+logo görseli ve LED videosu
+ * her ekranda TEK dosyadan geliyor (oran farklıysa ekran onu kendisi
+ * sığdırıyor). false yapılınca orana göre set geri gelir.
+ */
+export const ORNEK_TEK_DOSYA = true
+
+/*
  * ÖRNEK VİDEO = LED DÖNGÜSÜ SETİ (public/ornek-video/led-N.mp4).
  * Örnek görseldeki kuralın aynısı: 8:1'den 1:3'e 66 ölçü, ekranın oranına
  * en yakını seçiliyor (bkz. videoContent.js ornekVideoSec). false yapılınca

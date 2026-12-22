@@ -1,5 +1,5 @@
 import { varlik } from './varlik.js'
-import { ORNEK_KURE_SETI } from './featureFlags.js'
+import { ORNEK_KURE_SETI, ORNEK_TEK_DOSYA } from './featureFlags.js'
 /**
  * Yüklenen GÖRSELİN üst sınırı (MB).
  *
@@ -70,7 +70,8 @@ if (ORNEK_KURE_SETI) indir(DEFAULT_CONTENT_SRC)
 
 /* Oranı (en / boy) verilen alana en yakın örnek dosyayı seçiyor. */
 export function ornekGorseliSec(oran) {
-  if (!ORNEK_KURE_SETI || !(oran > 0) || !Number.isFinite(oran)) return DEFAULT_CONTENT_SRC
+  /* Tek dosya: ekran oranı ne olursa olsun aynı görsel (bkz. ORNEK_TEK_DOSYA). */
+  if (ORNEK_TEK_DOSYA || !ORNEK_KURE_SETI || !(oran > 0) || !Number.isFinite(oran)) return DEFAULT_CONTENT_SRC
   const uzak = (o) => Math.abs(Math.log(o.oran / oran))
   let enIyi = ORNEK_SETI[0]
   for (const o of ORNEK_SETI) if (uzak(o) < uzak(enIyi)) enIyi = o

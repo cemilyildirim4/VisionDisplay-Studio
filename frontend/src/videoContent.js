@@ -1,5 +1,5 @@
 import { varlik } from './varlik.js'
-import { ORNEK_LED_VIDEO } from './featureFlags.js'
+import { ORNEK_LED_VIDEO, ORNEK_TEK_DOSYA } from './featureFlags.js'
 /**
  * Video içerik yardımcıları.
  *
@@ -66,7 +66,8 @@ if (ORNEK_LED_VIDEO) hazirVideolar.add(SAMPLE_VIDEO_SRC)
 
 /* Oranı (en / boy) verilen alana en yakın örnek videoyu seçiyor. */
 export function ornekVideoSec(oran) {
-  if (!ORNEK_LED_VIDEO || !(oran > 0) || !Number.isFinite(oran)) return SAMPLE_VIDEO_SRC
+  /* Tek dosya: ekran oranı ne olursa olsun aynı video (bkz. ORNEK_TEK_DOSYA). */
+  if (ORNEK_TEK_DOSYA || !ORNEK_LED_VIDEO || !(oran > 0) || !Number.isFinite(oran)) return SAMPLE_VIDEO_SRC
   const uzak = (o) => Math.abs(Math.log(o.oran / oran))
   let enIyi = VIDEO_SETI[0]
   for (const o of VIDEO_SETI) if (uzak(o) < uzak(enIyi)) enIyi = o
