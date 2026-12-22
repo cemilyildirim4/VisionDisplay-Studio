@@ -8,6 +8,7 @@ import { useLang } from './useLang.js'
 import { yonDonusumu } from './hooks/useYon.js'
 import Kup2D, { kupOlculeri, kupCizimKutusu } from './Kup2D.jsx'
 import Birlesim2D from './Birlesim2D.jsx'
+import KoseDuvarlar2D from './KoseDuvarlar2D.jsx'
 import { sayiYeri } from './sayiBicimi.js'
 import { birlesimKapladigi } from './birlesimOlcu.js'
 import { koseDonusumu } from './homografi.js'
@@ -1050,6 +1051,8 @@ export default function WallPreview({
   kupKipi = false,
   /* L / U / açılı: kollar gerçek açısıyla, önden sabit. */
   birlesimKipi = false,
+  /* Köşe duvarlar: her ekran kendi duvarında, duvarlar 90° (bkz. KoseDuvarlar2D). */
+  koseDuvarKipi = false,
   /*
    * SADE KİP — "Ölçüleri gizle" açıkken kenarlıklar ve ayrım çizgileri de
    * kalkıyor; tasarım tek bir görsel gibi duruyor.
@@ -1899,6 +1902,35 @@ export default function WallPreview({
     }
 
     const maskePolygon = seritMaskePolygon(placed, maxHpx)
+
+    if (koseDuvarKipi && !kupKipi && !birlesimKipi && !sahneVar && (placed.length === 2 || placed.length === 3)) {
+      return (
+        <div
+          ref={containerRef}
+          data-tasarim-katman
+          data-pdf-yuz
+          className="relative w-full h-[50vh] sm:h-[60vh] md:h-full flex items-center justify-center overflow-hidden min-h-0"
+          style={gizle ? { visibility: 'hidden' } : undefined}
+        >
+          <KoseDuvarlar2D
+            ekranlar={placed.map((s) => ({ ...s, icerikProp: icerikProplari(s) }))}
+            pxPerM={pxPerM}
+            enCokW={Math.max(200, size.w * 0.86)}
+            enCokH={Math.max(160, size.h * 0.72)}
+            model={model}
+            resolution={resolution}
+            content={content}
+            contentUrl={contentUrl}
+            hideRegions={hideRegions}
+            sade={sade}
+            curveAmount={curveAmount}
+            onEkranSec={onEkranSec}
+            seciliEkranId={seciliEkranId}
+            showMeasurements={showMeasurements}
+          />
+        </div>
+      )
+    }
 
     return (
       <div

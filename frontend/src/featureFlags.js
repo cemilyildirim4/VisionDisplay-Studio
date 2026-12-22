@@ -110,6 +110,13 @@ export const ORNEK_KURE_SETI = true
 export const ORNEK_LED_VIDEO = true
 
 /*
+ * KÖŞE DUVARLAR — yerleşimde ayrı düğme: her ekran kendi duvarında,
+ * duvarlar oda köşesinde 90° ile ayrılıyor (2 ya da 3 ekran).
+ * false yapılınca düğme kalkar.
+ */
+export const KOSE_DUVARLAR = true
+
+/*
  * L TİPİ VARSAYILAN DURUŞ: sol ekran düz (karşı duvarda), sağ ekran sağ
  * duvarda. false yapılınca köşe yine ortada, iki ekran eşit açıyla.
  */

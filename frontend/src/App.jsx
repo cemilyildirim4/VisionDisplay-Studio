@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -3440,6 +3440,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * ═══════════════════════════════════════════════════════════════════
    */
   const ayriDuvar = ekranParcalari.length > 1 && grup?.tip !== 'kutu' && !(scene === 'ozel' && ozelSahne)
+  /* KÖŞE DUVARLAR: her ekran kendi duvarında, duvarlar 90° (bkz. KoseDuvarlar2D). */
+  const koseDuvarKipi =
+    KOSE_DUVARLAR && !!grup?.koseDuvar && ayriDuvar && (ekranParcalari.length === 2 || ekranParcalari.length === 3)
   const ekranDuvari = (p) => (p?.duvar?.en > 0 && p?.duvar?.boy > 0 ? p.duvar : null)
   const aktifDuvarOlcu = ayriDuvar ? ekranDuvari(aktifParca) : null
   const duvarListesi = ayriDuvar ? ekranParcalari.map(ekranDuvari) : []
@@ -6927,6 +6930,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       uyeler: sirali,
       /* Görsel paylaşımı kullanıcının kararı; şekil değişince sıfırlanmıyor. */
       tekGorsel: eski?.tekGorsel ?? true,
+      /* Köşe duvarlar ekran eklenip çıkınca da korunuyor; şekil düğmeleri kapatıyor. */
+      koseDuvar: sonTip === 'acili' ? eski?.koseDuvar || undefined : undefined,
       lYon: yon,
       /*
        * EKLEMLER — her komşu çift için bir kayıt.
@@ -13365,7 +13370,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                * L, U ve açılı da şerit değil: kollar gerçek açısıyla
                * duruyor, yoksa 90°'lik kol yassılıp U, L gibi görünüyor.
                */
+              koseDuvarKipi={koseDuvarKipi}
               birlesimKipi={
+                !koseDuvarKipi &&
                 (grup?.tip === 'l' || grup?.tip === 'u' || grup?.tip === 'acili') &&
                 cokluAktif &&
                 ekranSeridi.length > 1 &&
@@ -15507,6 +15514,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                               }
                               return {
                                 ...g,
+                                koseDuvar: undefined,
                                 eklemler: Array.from({ length: eklemSayisi }, (_, j) => ({
                                   aci: aci(j),
                                   kose: g.eklemler?.[j]?.kose || 'yuvarlak',
@@ -15528,7 +15536,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                         }}
                         title={t('yerlesim.' + tip)}
                         className={`rounded-md px-1 py-1 text-[11.5px] font-semibold leading-tight transition-colors disabled:opacity-40 ${
-                          grup && yerlesimSekli(grup, grupTipi) === tip
+                          grup && !grup.koseDuvar && yerlesimSekli(grup, grupTipi) === tip
                             ? 'bg-brand text-white'
                             : 'border border-neutral-300 text-neutral-600 enabled:hover:border-brand enabled:hover:text-brand dark:border-[#39414f] dark:text-neutral-400'
                         }`}
@@ -15536,6 +15544,41 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                         {t('yerlesim.' + tip)}
                       </button>
                     ))}
+                    {KOSE_DUVARLAR && (
+                      <button
+                        type="button"
+                        data-kose-duvar-dugme
+                        disabled={ekranOzetleri.length < 2 || ekranOzetleri.length > 3}
+                        title={t('yerlesim.koseNot')}
+                        onClick={() => {
+                          /* Ekranlar düz dizilip her biri kendi duvarına konuyor. */
+                          const sirali = ekranOzetleri.map((x) => x.id)
+                          kupDuvariniGeriAl()
+                          setGrupTipi('acili')
+                          setGrupSecim(sirali)
+                          birlesimiKur('acili', sirali, 180, lYonSecim)
+                          setGrup((g) => {
+                            if (!g || !Array.isArray(g.uyeler)) return g
+                            const eklemSayisi = Math.max(0, g.uyeler.length - 1)
+                            return {
+                              ...g,
+                              koseDuvar: true,
+                              eklemler: Array.from({ length: eklemSayisi }, (_, j) => ({
+                                aci: 180,
+                                kose: g.eklemler?.[j]?.kose || 'yuvarlak',
+                              })),
+                            }
+                          })
+                        }}
+                        className={`col-span-2 rounded-md px-1 py-1 text-[11.5px] font-semibold leading-tight transition-colors disabled:opacity-40 ${
+                          grup?.koseDuvar
+                            ? 'bg-brand text-white'
+                            : 'border border-neutral-300 text-neutral-600 enabled:hover:border-brand enabled:hover:text-brand dark:border-[#39414f] dark:text-neutral-400'
+                        }`}
+                      >
+                        {t('yerlesim.kose')}
+                      </button>
+                    )}
                   </div>
                   {/*
                     KAÇ EKRAN GEREKTİĞİ YAZILMIYOR.
@@ -15567,7 +15610,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                     köşesi). İkisi bambaşka görünür; hangisinin kurulacağını
                     ancak kullanıcı bilir.
                   */}
-                  {grup && grupTipi !== 'kutu' && yerlesimSekli(grup, grupTipi) !== 'duz' && (
+                  {grup && !grup.koseDuvar && grupTipi !== 'kutu' && yerlesimSekli(grup, grupTipi) !== 'duz' && (
                     <div className="order-4 flex w-full overflow-hidden rounded-lg border border-neutral-300 dark:border-[#39414f]">
                       {['ice', 'disa'].map((y) => (
                         <button
@@ -15610,7 +15653,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                     Satırlar aynı, yalnızca başlangıç değerleri tipten
                     geliyor (bkz. eklemVarsayilanAcisi).
                   */}
-                  {['acili', 'l', 'u'].includes(grupTipi) && grup && Array.isArray(grup.uyeler) && grup.uyeler.length > 1 && (
+                  {['acili', 'l', 'u'].includes(grupTipi) && grup && !grup.koseDuvar && Array.isArray(grup.uyeler) && grup.uyeler.length > 1 && (
                     <div className="order-5 w-full">
                       <div className="mb-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
                         {t('eklem.baslik')}

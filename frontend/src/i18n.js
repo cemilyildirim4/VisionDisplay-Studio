@@ -372,6 +372,8 @@ const dict = {
   'yerlesim.duz': { tr: 'Düz', en: 'Flat', ar: 'مسطح' },
   'yerlesim.l': { tr: 'L tipi', en: 'L shape', ar: 'شكل L' },
   'yerlesim.u': { tr: 'U tipi', en: 'U shape', ar: 'شكل U' },
+  'yerlesim.kose': { tr: 'Köşe duvarlar (90°)', en: 'Corner walls (90°)', ar: 'جدران الزاوية (90°)' },
+  'yerlesim.koseNot': { tr: 'Her ekran kendi duvarında; 2 ya da 3 ekranla çalışır.', en: 'Each screen on its own wall; works with 2 or 3 screens.', ar: 'كل شاشة على جدارها؛ يعمل مع شاشتين أو ثلاث.' },
   'yerlesim.kutu': { tr: 'Küp', en: 'Box', ar: 'مكعب' },
   'getir.duvarIste': { tr: 'Tasarımın konacağı duvarın dört köşesine fotoğrafta tıklayın, sonra gerçek ölçüsünü yazın. Tasarım o duvarın perspektifiyle gelecek.', en: 'Click the four corners of the wall in the photo, then enter its real size. The design will follow that wall’s perspective.', ar: 'انقر زوايا الجدار الأربع في الصورة ثم أدخل مقاسه الحقيقي. سيأتي التصميم بمنظور ذلك الجدار.' },
   'getir.baskaDuvar': { tr: 'Başka bir duvara getir', en: 'Bring onto another wall', ar: 'أحضره إلى جدار آخر' },
