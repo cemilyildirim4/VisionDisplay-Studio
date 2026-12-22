@@ -388,27 +388,14 @@ async function akis(baslik, yol) {
     await s.waitForTimeout(INCELEME_SURESI)
     if (!(await denetle('fotoğraf yüklendi ve incelendi'))) return false
 
-    /* YENİ SIRA: eski giriş sorusu kalkmış, ilk adım referans olmalı. */
+    /*
+     * REFERANS ADIMI KALKTI (Rabia, 22 Ara 2026): fotoğraftan sonra
+     * referans ölçü sorulmuyor; tasarım bütün hâlinde getiriliyor ya da
+     * dört köşe + genişlik/yükseklik ile yerleşiyor.
+     */
     if (await icerir('Belirli bir alanım')) return dus('eski giriş sorusu hâlâ çıkıyor')
-    if (!(await icerir('Referans ölçü'))) return dus('fotoğraftan sonra referans adımı açılmadı')
-    if (!(await denetle('ilk adım referans'))) return false
-
-    const t = await tuval(s)
-    for (const [px, py] of [
-      [t.x + t.w * 0.3, t.y + t.h * 0.7],
-      [t.x + t.w * 0.3, t.y + t.h * 0.3],
-    ]) {
-      await s.mouse.move(px, py)
-      await s.mouse.down()
-      await s.mouse.up()
-      await s.waitForTimeout(500)
-    }
-    if (!(await bas('Devam', 1600))) return dus('iki noktadan sonra "Devam" bulunamadı')
-    if (!(await kartaSayiYaz(s, 210))) return dus('referans santim kutusu bulunamadı')
-    await s.waitForTimeout(900)
-    if (!(await icerir('Ölçek alındı'))) return dus('ölçek alınmadı (santim yazıldığı hâlde)')
-    if (!(await bas('Devam', 1800))) return dus('ölçekten sonra "Devam" bulunamadı')
-    if (!(await denetle('referans tamamlandı, seçim adımı açıldı'))) return false
+    if (await icerir('Referans ölçü')) return dus('referans adımı/kutusu hâlâ görünüyor')
+    if (!(await denetle('referans adımı yok'))) return false
 
     /* Her kart tek iş yapmalı: seçim kartında santim kutusu olmamalı. */
     if ((await kartBilgisi(s)).sayiKutusu) {
@@ -484,57 +471,18 @@ const a = await akis('A — TASARIMI FOTOĞRAFA YERLEŞTİR', async ({ s, bas, d
   /* Kaldırılan yollar geri sızmamalı. */
   if (await icerir('Duvar diplerini işaretle')) return dus('kaldırılan "duvar dibi" adımı hâlâ çıkıyor')
   if (await icerir('Ortadaki tutamakla')) return dus('kaldırılan tutamak yönergesi hâlâ çıkıyor')
-  /* Referans bitince sıra akışı açılmalı: tasarımın tamamı kendiliğinden gelmiyor. */
-  if (!(await icerir('Duracağı yerin dört köşesine'))) return dus('referans bitti ama sıra akışı açılmadı')
-  if (!(await denetle('referans bitti, ekranlar sırayla yerleşiyor'))) return false
   /*
-   * TASARIM PERSPEKTİFLİ GELİYOR (GETIR_PERSPEKTIF).
-   * Düğme önce duvarın dört köşesini ve gerçek ölçüsünü istiyor; kaydedince
-   * tasarım o duvarın yamukluğuyla, dört köşeli yerleşim olarak oturuyor.
+   * YENİ AKIŞ (22 Ara 2026): referans yok, duvar köşesi sorulmuyor.
+   * "Tasarımı ekrana getir" tasarımı bütün hâlinde fotoğrafa koyuyor;
+   * bakış açısı ve Boyut kaydırıcılarla ayarlanıyor (oran sabit).
    */
-  if (!(await bas('Tasarımı ekrana getir', 1500))) return dus('"Tasarımı ekrana getir" düğmesi yok')
-  if (!(await icerir('Tasarımın konacağı duvarın'))) return dus('düğme duvarın köşelerini istemedi')
-  const t = await tuval(s)
-  /* Sağa doğru daralan bir duvar: sağ kenar kısa, yani yana dönük. */
-  for (const [u, v] of [[0.15, 0.15], [0.85, 0.3], [0.85, 0.7], [0.15, 0.85]]) {
-    await s.mouse.move(t.x + t.w * u, t.y + t.h * v)
-    await s.mouse.down()
-    await s.mouse.up()
-    await s.waitForTimeout(400)
-  }
-  const yazildi = await s.evaluate(() => {
-    const kutu = [...document.querySelectorAll('div')].reverse().find((d) => (d.innerText || '').startsWith('Tasarımın konacağı duvarın'))
-    const g = kutu ? [...kutu.querySelectorAll('input[type="number"]')] : []
-    if (g.length !== 2) return false
-    const yaz = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
-    ;[[g[0], '4'], [g[1], '2.8']].forEach(([k, v]) => { yaz.call(k, v); k.dispatchEvent(new Event('input', { bubbles: true })) })
-    return true
-  })
-  if (!yazildi) return dus('dört köşeden sonra duvarın en/boy kutuları çıkmadı')
-  await s.waitForTimeout(500)
-  const getirildi = await s.evaluate(() => {
-    const kutu = [...document.querySelectorAll('div')].reverse().find((d) => (d.innerText || '').startsWith('Tasarımın konacağı duvarın'))
-    const d = kutu && [...kutu.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Tasarımı ekrana getir' && !b.disabled)
-    if (d) d.click()
-    return !!d
-  })
-  if (!getirildi) return dus('duvar kutusundaki getir düğmesi basılamadı')
-  await s.waitForTimeout(2500)
-  if (!(await denetle('tasarım duvara getirildi'))) return false
-  if (await icerir('Tasarımın konacağı duvarın')) return dus('duvar kutusu kapanmadı')
-  const g = await tasarimGorunur(s)
-  const persp = await s.evaluate(() => {
-    const e = document.querySelector('[data-tasarim-yuz]')
-    for (let d = e; d && d !== document.body; d = d.parentElement) {
-      const tr = getComputedStyle(d).transform
-      if (tr && tr.startsWith('matrix3d')) return tr.slice(0, 60)
-    }
-    return ''
-  })
-  console.log('  · tasarım                     :', JSON.stringify(g), persp)
-  if (!g.var || !(g.saydamlik > 0.05) || !(g.en > 4)) return dus('tasarım fotoğrafa gelmedi')
-  if (!persp) return dus('tasarım perspektifli değil (matrix3d yok)')
-  if ((await yer3dTasarim(s)).var) return dus('eski düz (3B) katman da açık')
+  if (!(await bas('Tasarımı ekrana getir', 2000))) return dus('"Tasarımı ekrana getir" düğmesi yok')
+  if (await icerir('Tasarımın konacağı duvarın')) return dus('düğme hâlâ duvarın köşelerini istiyor')
+  const g = await yer3dTasarim(s)
+  console.log('  · fotoğraftaki tasarım        :', JSON.stringify(g))
+  if (!g.var || !(g.en > 10) || !(g.boy > 5)) return dus('tasarım fotoğrafta görünmüyor')
+  if (!(await icerir('Boyut'))) return dus('Boyut ayarı yok')
+  if (!(await denetle('tasarım bütün hâlinde fotoğrafta, Boyut ayarı var'))) return false
   return true
 })
 
@@ -585,28 +533,10 @@ const dYol = await akis('D — SIFIRLA VE BAŞTAN KUR', async ({ s, bas, denetle
   await modelVeFotograf(s, bas, INCELEME_SURESI)
   if (!(await denetle('sıfırlamadan sonra yeniden kuruldu'))) return false
 
-  if (!(await icerir('Referans ölçü'))) return dus('ikinci kurulumda referans adımı açılmadı')
-  if (await icerir('Ölçek alındı')) return dus('eski fotoğrafın ölçeği taşındı')
-
-  /* Referans ve alan bir kez daha: ikinci kurulum sonuna kadar yürümeli. */
-  const t = await tuval(s)
-  for (const [px, py] of [
-    [t.x + t.w * 0.3, t.y + t.h * 0.7],
-    [t.x + t.w * 0.3, t.y + t.h * 0.3],
-  ]) {
-    await s.mouse.move(px, py)
-    await s.mouse.down()
-    await s.mouse.up()
-    await s.waitForTimeout(500)
-  }
-  if (!(await bas('Devam', 1600))) return dus('ikinci kurulumda "Devam" yok')
-  if (!(await kartaSayiYaz(s, 210))) return dus('ikinci kurulumda santim kutusu yok')
-  await s.waitForTimeout(900)
-  if (!(await bas('Devam', 1800))) return dus('ikinci kurulumda ölçekten sonra "Devam" yok')
-  if (!(await icerir('Duracağı yerin dört köşesine'))) return dus('ikinci kurulumda sıra akışı açılmadı')
-  if (!(await bas('Tasarımı ekrana getir', 1500))) return dus('ikinci kurulumda "Tasarımı ekrana getir" yok')
-  /* Eski fotoğrafın duvarı taşınmamalı: yeniden duvar istenmeli. */
-  if (!(await icerir('Tasarımın konacağı duvarın'))) return dus('ikinci kurulumda duvar istenmedi (eski duvar taşındı)')
+  if (await icerir('Referans ölçü')) return dus('ikinci kurulumda referans adımı çıktı')
+  if (!(await bas('Tasarımı ekrana getir', 2000))) return dus('ikinci kurulumda "Tasarımı ekrana getir" yok')
+  const g2 = await yer3dTasarim(s)
+  if (!g2.var) return dus('ikinci kurulumda tasarım fotoğrafa gelmedi')
   if (!(await denetle('ikinci kurulumda getir çalıştı'))) return false
   return true
 })

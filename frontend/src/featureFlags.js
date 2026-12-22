@@ -78,8 +78,21 @@ export const MEKAN_DENE_ACIK = false
 /*
  * "Tasarımı ekrana getir" tasarımı ölçüsü girilmiş bir duvara PERSPEKTİFLİ
  * koyuyor (duvarın 4 köşesi + en/boy). Kapatılırsa eski düz getirme döner.
+ *
+ * KAPALI (14 Ara 2026): Rabia'ya göre bu, ekranları 4 köşeyle tek tek
+ * yerleştirmekle aynı şey oldu. İstenen: tasarım BÜTÜN hâlinde gelsin,
+ * perspektif sonra kaydırıcılar (sağa/sola, yukarı/aşağı, eğ) ve dört
+ * köşe tutamağıyla ayarlansın (bkz. FotoYerlesim3D, App.jsx "PERSPEKTİF").
+ * Kod duruyor; true yapılınca duvar ölçüsüyle getirme geri gelir.
  */
-export const GETIR_PERSPEKTIF = true
+export const GETIR_PERSPEKTIF = false
+
+/*
+ * REFERANS ÖLÇÜ ADIMI (Kendi fotoğrafım). Rabia: tamamen kalksın; tasarım
+ * bütün hâlinde getiriliyor ve kullanıcı boyutunu kendisi ayarlıyor, dört
+ * köşe akışı köşeler + genişlik/yükseklik ile çalışıyor. true = eski akış.
+ */
+export const REFERANS_ADIMI = false
 
 /*
  * SANAL MEKÂN BAŞTAN YAPILDI (bkz. SanalOda.jsx): aydınlık ortam, oda parçası

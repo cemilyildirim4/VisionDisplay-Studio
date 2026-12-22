@@ -17,7 +17,7 @@ import { BrandMark, BrandStripe } from './BrandChrome.jsx'
 import ProductTypeBadge from './ProductTypeBadge.jsx'
 import ProfileMenu from './ProfileMenu.jsx'
 import DikeyUyari from './DikeyUyari.jsx'
-import { FOTO_YERLESIM_V1, MEKAN_DENE_ACIK, GETIR_PERSPEKTIF } from './featureFlags.js'
+import { FOTO_YERLESIM_V1, MEKAN_DENE_ACIK, GETIR_PERSPEKTIF, REFERANS_ADIMI } from './featureFlags.js'
 import ChatHelp from './ChatHelp.jsx'
 import Scene, { PANO_ID, SALON_ID, CEPHE_ID } from './Scene.jsx'
 import { salonOlcek } from './Salon.jsx'
@@ -2437,9 +2437,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
        * geliyor: atlandığında ölçek hiç kurulmuyor, ekranlar da gerçek
        * ölçüsüyle değil göz kararıyla yerleşiyordu.
        */
-      setRefKipi(true)
+      setRefKipi(REFERANS_ADIMI)
       setLKoseKipi(false)
-      setSihirbazAdim(1)
+      setSihirbazAdim(REFERANS_ADIMI ? 1 : 0)
       let kayit = null
       incelemeIptalRef.current = false
       setOzelAsama('zemin')
@@ -6860,7 +6860,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      */
     setRefKipi(false)
     setAlanKipi(false)
-    setSihirbazAdim(refPxCm || refDuzlem ? 0 : 1)
+    setSihirbazAdim(!REFERANS_ADIMI || refPxCm || refDuzlem ? 0 : 1)
   }
 
   /*
@@ -8949,8 +8949,21 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    */
   const yer3dOlcek = (() => {
     const kw = ozelSahne?.kaynak?.w
-    if (!(refPxCm?.x > 0) || !(kw > 0) || !(fotoYer?.genislik > 0)) return 0
-    return refPxCm.x * 100 * (fotoYer.genislik / kw) * (sahneYakinlik || 1)
+    const carpan = Number(yer3d?.olcek) > 0 ? Number(yer3d.olcek) : 1
+    if (refPxCm?.x > 0 && kw > 0 && fotoYer?.genislik > 0) {
+      return refPxCm.x * 100 * (fotoYer.genislik / kw) * (sahneYakinlik || 1) * carpan
+    }
+    /*
+     * REFERANS YOK (Rabia: referans adımı kalktı). Tasarım ilk gelişte
+     * fotoğrafın yarısı kadar geniş; büyüklüğü kullanıcı "Boyut" ile
+     * ayarlıyor. Ölçek tek sayı olduğu için en/boy ve ekranlar arası oran
+     * hiç değişmiyor.
+     */
+    const tw = tuvalBoyut?.w || fotoYer?.genislik || 0
+    const th = tuvalBoyut?.h || 0
+    if (!(tw > 0) || !(tasarimWm > 0) || !(tasarimHm > 0)) return 0
+    const taban = Math.min((tw * 0.5) / tasarimWm, th > 0 ? (th * 0.5) / tasarimHm : Infinity)
+    return taban * carpan
   })()
   /* Referans yoksa ölçek de yok: düğme pasif kalıyor. */
   /*
@@ -9298,10 +9311,10 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     setYerlesimBitti(false)
     setOzelUyari(null)
     yerKoseRef.current = {}
-    /* 4) İlk adım her zaman referans (bkz. mekanFotoSecildi). */
-    setRefKipi(true)
+    /* 4) İlk adım referanstı; REFERANS_ADIMI kapalıyken doğrudan serbest. */
+    setRefKipi(REFERANS_ADIMI)
     setLKoseKipi(false)
-    setSihirbazAdim(1)
+    setSihirbazAdim(REFERANS_ADIMI ? 1 : 0)
   }
   /*
    * BAŞTAN BAŞLA — FOTOĞRAF DAHİL HER ŞEY.
@@ -13981,6 +13994,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
               durum={yer3d}
               grupTipi={grup?.tip || null}
               kilitli={!!yer3d.kilit}
+              /* Köşe tutamakları oranı bozuyordu (Rabia: oran asla değişmesin). */
+              koseTutamagi={false}
               onDegis={(y) => setYer3d((eski) => ({ ...eski, ...y }))}
             />
           )}
@@ -16294,7 +16309,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                              */
                             setYer3d({
                               ux: 0.5,
-                              uy: 0.5,
+                              /* Alt kenar zemin payının üstünde (fotoğrafın %82si): zeminin altına inmiyor. */
+                              uy: tuvalBoyut.h > 0 && yer3dOlcek > 0 ? Math.max(0.15, Math.min(0.5, 0.82 - (tasarimHm * yer3dOlcek) / 2 / tuvalBoyut.h)) : 0.5,
+                              olcek: 1,
                               yaw: 0,
                               egim: 0,
                               donme: refEgimDerece,
@@ -16401,6 +16418,48 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                        * ne yapılacağını söyleyen tek satır kalıyor.
                        */
                       <>
+                        {/*
+                          PERSPEKTİF — kaba ayar kaydırıcıyla, ince ayar köşelerden.
+                          Tasarım bütün hâlinde (L açıları dahil) geliyor; burada
+                          bakış açısı ayarlanıyor. Köşe tutamakları fotoğrafta,
+                          tasarımın çevresinde (bkz. FotoYerlesim3D).
+                        */}
+                        <div data-perspektif className="mt-1 rounded-lg border border-neutral-200 p-2.5 dark:border-[#2c333f]">
+                          <div className="mb-1.5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
+                            {t('persp.baslik')}
+                          </div>
+                          {[
+                            { k: 'yaw', e: t('persp.yaw'), min: -80, max: 80 },
+                            { k: 'egim', e: t('persp.egim'), min: -35, max: 55 },
+                            { k: 'donme', e: t('persp.donme'), min: -45, max: 45 },
+                            { k: 'olcek', e: t('persp.olcek'), min: 0.2, max: 3, adim: 0.01, yuzde: true },
+                          ].map((x) => (
+                            <label key={x.k} className="mb-1 flex items-center gap-2 text-[12.5px] text-neutral-600 dark:text-neutral-300">
+                              <span className="w-[92px] shrink-0">{x.e}</span>
+                              <input
+                                type="range"
+                                min={x.min}
+                                max={x.max}
+                                step={x.adim || 0.5}
+                                value={x.k === 'olcek' ? Number(yer3d?.olcek) || 1 : Number(yer3d?.[x.k]) || 0}
+                                onChange={(ev) => setYer3d((y) => ({ ...y, [x.k]: Number(ev.target.value) }))}
+                                className="min-w-0 flex-1 accent-[#2563eb]"
+                              />
+                              <span className="w-[38px] shrink-0 text-right tabular-nums">
+                                {x.yuzde ? `%${Math.round((Number(yer3d?.olcek) || 1) * 100)}` : `${Math.round(Number(yer3d?.[x.k]) || 0)}°`}
+                              </span>
+                            </label>
+                          ))}
+                          <div className="mt-1.5 flex gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setYer3d((y) => ({ ...y, yaw: 0, egim: 0, donme: refEgimDerece, olcek: 1, kose: null }))}
+                              className="flex-1 rounded-md border border-neutral-300 px-2 py-1 text-[12px] font-medium text-neutral-700 hover:border-brand hover:text-brand dark:border-[#39414f] dark:text-neutral-300"
+                            >
+                              {t('persp.sifirla')}
+                            </button>
+                          </div>
+                        </div>
                         <p className="m-0 mt-1 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
                           {t('yer3d.ipucu')}
                         </p>
@@ -16954,7 +17013,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                               söylenecek bir şey var — eksik olan şey.
                               ───────────────────────────────────────────────
                             */}
-                            {!(lYerlesimKipi ? lKoseOlcek : refPxCm) && (
+                            {(REFERANS_ADIMI || lYerlesimKipi) && !(lYerlesimKipi ? lKoseOlcek : refPxCm) && (
                               <>
                                 <div className="flex items-center gap-1.5 text-[14px] font-semibold text-neutral-700 dark:text-neutral-200">
                                   <span className="inline-block h-2.5 w-2.5 rounded-[3px] bg-neutral-300 dark:bg-[#39404d]" />
@@ -16999,7 +17058,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                               sessiz yazı olarak indi (aşağıda).
                               ───────────────────────────────────────────────
                             */}
-                            {!(lYerlesimKipi ? lKoseOlcek : olcuKutu || refPxCm) && (
+                            {(REFERANS_ADIMI || lYerlesimKipi) && !(lYerlesimKipi ? lKoseOlcek : olcuKutu || refPxCm) && (
                               <button
                                 type="button"
                                 /* Hiç ölçü yok: fotoğrafa dokunmadan akışı başlatıyor. */

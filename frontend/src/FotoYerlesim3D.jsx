@@ -21,7 +21,8 @@
  * Perspektif tarayıcının kendi 3B dönüşümünden (preserve-3d): uzaklaşan
  * kenarlar kendiliğinden küçülüyor, derinlik sırası doğru çıkıyor.
  */
-import { Fragment, useRef } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState } from 'react'
+import { koseDonusumu } from './homografi.js'
 import { Screen } from './WallPreview.jsx'
 import Kup2D from './Kup2D.jsx'
 import { birlesimDilimleri } from './birlesimOlcu.js'
@@ -52,9 +53,47 @@ export default function FotoYerlesim3D({
   kilitli = false,
   /* Birleşim tipi: küp kapalı bir kutu, zincir kuralıyla dizilemiyor. */
   grupTipi = null,
+  /* Köşe tutamakları görünsün mü (perspektif ince ayarı). */
+  koseTutamagi = true,
 }) {
   const surukle = useRef(null)
   const tasarimRef = useRef(null)
+  const kokRef = useRef(null)
+  const bukRef = useRef(null)
+  /*
+   * ═══════════════════════════════════════════════════════════════════
+   * KÖŞE TUTAMAKLARI — İNCE PERSPEKTİF AYARI.
+   *
+   * Kaydırıcılar (sağa/sola, yukarı/aşağı, eğ) tasarımı 3B çeviriyor ama
+   * fotoğraftaki duvara birebir oturtmak için kaba kalıyor. Tasarımın
+   * görünen çerçevesinin dört köşesi sürüklenebiliyor; bütün tasarım
+   * (bütün ekranlar, L açıları dahil) birlikte bükülüyor.
+   *
+   * Köşe kayması çerçevenin eni/boyu cinsinden saklanıyor (durum.kose):
+   * tasarım taşınınca ya da tuval büyüyünce kayma onunla birlikte gidiyor.
+   * Çerçeve bükülmemiş hâlden ölçülüyor (bkz. useLayoutEffect).
+   * ═══════════════════════════════════════════════════════════════════
+   */
+  const [cerceve, setCerceve] = useState(null)
+  useLayoutEffect(() => {
+    const kok = kokRef.current
+    const buk = bukRef.current
+    const ic = tasarimRef.current
+    if (!kok || !buk || !ic) return
+    /* Bükmeyi bir anlığına kaldırıp düz çerçeveyi ölç; aynı karede geri konuyor. */
+    const eski = buk.style.transform
+    buk.style.transform = 'none'
+    const a = kok.getBoundingClientRect()
+    const b = ic.getBoundingClientRect()
+    buk.style.transform = eski
+    const yeni = { x: b.left - a.left, y: b.top - a.top, w: b.width, h: b.height }
+    if (!(yeni.w > 1) || !(yeni.h > 1)) return
+    setCerceve((c) =>
+      c && Math.abs(c.x - yeni.x) < 0.5 && Math.abs(c.y - yeni.y) < 0.5 && Math.abs(c.w - yeni.w) < 0.5 && Math.abs(c.h - yeni.h) < 0.5
+        ? c
+        : yeni,
+    )
+  })
 
   const d = {
     ux: 0.5,
@@ -71,8 +110,30 @@ export default function FotoYerlesim3D({
      * düzeltmek zorunda kalmıyor.
      */
     donme: 0,
+    /* Köşe kaymaları: [solÜst, sağÜst, sağAlt, solAlt], çerçeve eni/boyu cinsinden. */
+    kose: null,
     ...(durum || null),
   }
+  const kose = Array.isArray(d.kose) && d.kose.length === 4 ? d.kose : [0, 1, 2, 3].map(() => ({ x: 0, y: 0 }))
+  /* Çerçevenin köşeleri (kayma eklenmiş), kök katmanın pikselinde. */
+  const koseNoktalari = cerceve
+    ? [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+      ].map(([u, v], i) => ({ x: cerceve.x + (u + kose[i].x) * cerceve.w, y: cerceve.y + (v + kose[i].y) * cerceve.h }))
+    : null
+  const bukuluMu = kose.some((k) => Math.abs(k.x) > 1e-4 || Math.abs(k.y) > 1e-4)
+  const bukme = (() => {
+    if (!cerceve || !bukuluMu) return undefined
+    const m = koseDonusumu(
+      cerceve.w,
+      cerceve.h,
+      koseNoktalari.map((k) => ({ x: k.x - cerceve.x, y: k.y - cerceve.y })),
+    )
+    return m ? `translate(${cerceve.x}px, ${cerceve.y}px) ${m} translate(${-cerceve.x}px, ${-cerceve.y}px)` : undefined
+  })()
 
   /*
    * KÜP KAPALI BİR KUTU — ZİNCİR DEĞİL.
@@ -180,6 +241,14 @@ export default function FotoYerlesim3D({
 
   const bas = (e) => {
     if (kilitli) return
+    const koseNo = e.target?.dataset?.kose
+    if (koseNo != null && cerceve) {
+      e.preventDefault()
+      e.stopPropagation()
+      e.currentTarget.setPointerCapture?.(e.pointerId)
+      surukle.current = { kip: 'kose', i: Number(koseNo), x: e.clientX, y: e.clientY, bas: d, kose, cerceve }
+      return
+    }
     const uzerinde = !!tasarimRef.current && tasarimRef.current.contains(e.target)
     e.preventDefault()
     e.currentTarget.setPointerCapture?.(e.pointerId)
@@ -190,6 +259,13 @@ export default function FotoYerlesim3D({
     if (!s) return
     const dx = e.clientX - s.x
     const dy = e.clientY - s.y
+    if (s.kip === 'kose') {
+      const yeni = s.kose.map((k, i) =>
+        i === s.i ? { x: k.x + dx / s.cerceve.w, y: k.y + dy / s.cerceve.h } : k,
+      )
+      yaz({ kose: yeni })
+      return
+    }
     if (s.kip === 'tasi') {
       yaz({
         ux: Math.min(1.2, Math.max(-0.2, s.bas.ux + dx / tuvalW)),
@@ -209,6 +285,7 @@ export default function FotoYerlesim3D({
 
   return (
     <div
+      ref={kokRef}
       style={{
         position: 'absolute',
         inset: 0,
@@ -222,9 +299,15 @@ export default function FotoYerlesim3D({
       onPointerUp={birak}
       onPointerCancel={birak}
     >
+      {/* Bükme katmanı: köşe tutamaklarının perspektifi bütün tasarıma uygulanıyor. */}
+      <div
+        ref={bukRef}
+        style={{ position: 'absolute', inset: 0, transformOrigin: '0 0', transform: bukme, pointerEvents: 'none' }}
+      >
       <div
         style={{
           position: 'absolute',
+          pointerEvents: 'auto',
           left: d.ux * tuvalW,
           top: d.uy * tuvalH,
           width: 0,
@@ -375,6 +458,45 @@ export default function FotoYerlesim3D({
         </div>
         )}
       </div>
+      </div>
+      {/* Çerçeve çizgisi ve dört köşe tutamağı. */}
+      {koseTutamagi && !kilitli && koseNoktalari && (
+        <>
+          <svg
+            width={tuvalW}
+            height={tuvalH}
+            style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', overflow: 'visible' }}
+          >
+            <polygon
+              points={koseNoktalari.map((k) => k.x + ',' + k.y).join(' ')}
+              fill="none"
+              stroke="#2563eb"
+              strokeWidth={1.5}
+              strokeDasharray="6 4"
+            />
+          </svg>
+          {koseNoktalari.map((k, i) => (
+            <div
+              key={i}
+              data-kose={i}
+              title="Köşeyi sürükle: perspektif"
+              style={{
+                position: 'absolute',
+                left: k.x - 9,
+                top: k.y - 9,
+                width: 18,
+                height: 18,
+                borderRadius: 9,
+                background: '#fff',
+                border: '3px solid #2563eb',
+                boxShadow: '0 1px 4px rgba(0,0,0,.35)',
+                cursor: 'crosshair',
+                zIndex: 2,
+              }}
+            />
+          ))}
+        </>
+      )}
     </div>
   )
 }
