@@ -150,7 +150,8 @@ function Oda({ en, boy, derin, ayar }) {
   const tas = Math.max(0.6, en * 0.25)
   const zSol = -en / 2 - (sol ? 0 : tas)
   const zSag = en / 2 + (sag ? 0 : tas)
-  const supurgelik = Math.min(0.08, boy * 0.04)
+  /* Rabia: pervaz/süpürgelik çıkıntısı olmasın (boy 0 = çizilmiyor). */
+  const supurgelik = 0
   return (
     <group>
       {/* Tıklamayı durduruyor: arkadan bakarken duvarın ardındaki ekran tutulmasın. */}

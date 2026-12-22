@@ -81,7 +81,7 @@ export default function GirisKapisi() {
   const hazir = kip === 'davet' ? ad.trim() && kod.trim() : eposta.trim() && parola
 
   return (
-    <div className="min-h-screen bg-neutral-50 dark:bg-[#12161d] flex flex-col">
+    <div className="min-h-dvh bg-neutral-50 dark:bg-[#12161d] flex flex-col">
       <BrandStripe />
       <div className="flex-1 flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-[420px]">

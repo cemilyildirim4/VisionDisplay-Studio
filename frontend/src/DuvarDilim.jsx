@@ -20,6 +20,9 @@
  * batmıyor; panolar biraz genişliyor ya da daralıyor, o kadar.
  */
 
+/* Duvar kenarı/kaidesi çizilmiyor (bkz. aşağıda). */
+const DUVAR_KENARI = false
+
 export default function DuvarDilim({ sahne, kutu, tuvalW, tuvalH, duvarWpx, duvarHpx, disOlcek }) {
   const { w: kw, h: kh } = sahne.kaynak
   const sol = kutu.x0
@@ -99,7 +102,12 @@ export default function DuvarDilim({ sahne, kutu, tuvalW, tuvalH, duvarWpx, duva
    * Bu katman yalnızca duvarın dikdörtgenini işaretliyor: ince bir kenar
    * çizgisi ve dışa düşen gölge. Tıklamaya kapalı, ekranın altında kalıyor.
    */
-  if (sahne.duvarYuzeyi) {
+  /*
+   * Rabia: ekranın arkasındaki duvarın kenar çizgisi, gölgesi ve kaidesi
+   * (pervaz/basamak) AVM ve meydanda ayrı bir yüzey gibi belli oluyordu.
+   * Kaldırıldı; true yapılınca geri gelir.
+   */
+  if (DUVAR_KENARI && sahne.duvarYuzeyi) {
     /*
      * KAİDE VE TEMAS GÖLGESİ — YALNIZCA AYRIK DURAN DUVARDA.
      *

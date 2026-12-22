@@ -75,7 +75,8 @@ self.addEventListener('activate', (event) => {
         description: 'LED video duvarı boyutlandırma, fiyatlandırma ve 3D önizleme aracı',
         theme_color: '#2962ad',
         background_color: '#0b0f16',
-        display: 'standalone',
+        display: 'fullscreen',
+        display_override: ['fullscreen', 'standalone'],
         start_url: '/',
         /*
           Şeffaf PNG ikonlar (kare, logo ortalanmış). Eski favicon.svg'nin siyah

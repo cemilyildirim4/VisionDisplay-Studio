@@ -185,7 +185,7 @@ export default function ChatHelp({ open, onClose }) {
     <>
       {/* Sohbet penceresi */}
       {open && (
-        <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] sm:w-96 max-h-[min(78vh,560px)] bg-white dark:bg-[#161a21] rounded-2xl shadow-2xl border border-neutral-200 dark:border-[#2c333f] flex flex-col overflow-hidden">
+        <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-50 w-[calc(100vw-2rem)] sm:w-96 max-h-[min(78dvh,560px)] bg-white dark:bg-[#161a21] rounded-2xl shadow-2xl border border-neutral-200 dark:border-[#2c333f] flex flex-col overflow-hidden">
           {/* Başlık */}
           {/*
             Başlık kendi katmanında (z-10) ve opak: kaydırırken mesajların

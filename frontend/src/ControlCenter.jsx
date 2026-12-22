@@ -441,7 +441,7 @@ export default function ControlCenter() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f7f9fc] dark:bg-[#0b0f16] text-[#1c1c2b] dark:text-neutral-100 font-sans">
+    <div className="min-h-dvh bg-[#f7f9fc] dark:bg-[#0b0f16] text-[#1c1c2b] dark:text-neutral-100 font-sans">
       <header className="border-b border-neutral-200/80 dark:border-[#2a3342] bg-white dark:bg-[#121821] w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3">
         <BrandMark title={t('cc.title')} subtitle={t('app.tagline')} size="lg" />
         <a

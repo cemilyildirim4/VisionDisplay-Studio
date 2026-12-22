@@ -51,6 +51,7 @@ body,
 #root {
   width: 100%;
   min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   padding: 0;
   background-color: #f7f9fc;
@@ -571,3 +572,10 @@ html, body {
 .arac-serit::-webkit-scrollbar {
   display: none;
 }
+
+/* Elle çevirme yönergesi: telefon imi dikten yataya dönüyor. */
+@keyframes dondur-anim { 0%, 20% { transform: rotate(0) } 55%, 85% { transform: rotate(-90deg) } 100% { transform: rotate(0) } }
+.dondur-anim svg { animation: dondur-anim 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .dondur-anim svg { animation: none; } }
+/* Telefonun alt çubuğu / ev çizgisi altta yer kaplamasın. */
+.guvenli-alt { padding-bottom: env(safe-area-inset-bottom); }

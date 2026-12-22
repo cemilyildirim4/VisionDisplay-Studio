@@ -30,6 +30,28 @@ export default function DikeyUyari() {
   const [dik, setDik] = useState(() => dikTelefonMu())
   /* Kullanıcı "yine de devam et" dediyse tam ekran uyarı bir daha çıkmıyor. */
   const [gecildi, setGecildi] = useState(false)
+  /* Otomatik döndürme desteklenmiyorsa (iPhone) elle çevirme yönergesi. */
+  const [elle, setElle] = useState(false)
+
+  /*
+   * "ÇEVİR": Android'de tam ekrana geçip yatay kilitliyor. iPhone'da
+   * screen.orientation.lock yok; hata vermeden elle çevirme yönergesi
+   * ve döndürme animasyonu gösteriliyor.
+   */
+  const cevir = async () => {
+    try {
+      const el = document.documentElement
+      if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen()
+      if (screen.orientation?.lock) {
+        await screen.orientation.lock('landscape')
+        setDik(dikTelefonMu())
+        return
+      }
+    } catch {
+      /* desteklenmiyor: aşağıda elle yönerge */
+    }
+    setElle(true)
+  }
 
   useEffect(() => {
     const guncelle = () => {
@@ -61,14 +83,14 @@ export default function DikeyUyari() {
 
   return (
     <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-white px-8 text-center dark:bg-[#12161d]">
-      <span className="text-brand">
-        <Dondur boy={54} />
+      <span className={`text-brand ${elle ? 'dondur-anim' : ''}`}>
+        {elle ? <Telefon boy={64} /> : <Dondur boy={54} />}
       </span>
-      <h2 className="m-0 text-[20px] font-bold text-neutral-900 dark:text-neutral-50">{t('dik.baslik')}</h2>
+      <h2 className="m-0 text-[20px] font-bold text-neutral-900 dark:text-neutral-50">{elle ? t('dik.elle') : t('dik.baslik')}</h2>
       <p className="m-0 text-[13px] text-neutral-500 dark:text-neutral-400">{t('dik.masaustu')}</p>
       <button
         type="button"
-        onClick={() => setDik(dikTelefonMu())}
+        onClick={cevir}
         className="mt-1 rounded-xl bg-brand px-6 py-3 text-[15px] font-semibold text-white transition-opacity hover:opacity-90"
       >
         {t('dik.cevirdim')}
@@ -81,6 +103,16 @@ export default function DikeyUyari() {
         {t('dik.yinede')}
       </button>
     </div>
+  )
+}
+
+/** Telefon imi — elle çevirme animasyonunda dönüyor. */
+function Telefon({ boy }) {
+  return (
+    <svg viewBox="0 0 24 24" width={boy} height={boy} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="7" y="2.5" width="10" height="19" rx="2" />
+      <path d="M11 18.5h2" />
+    </svg>
   )
 }
 

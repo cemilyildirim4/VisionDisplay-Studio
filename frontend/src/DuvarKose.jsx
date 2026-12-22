@@ -25,6 +25,8 @@
 
 import { Fragment } from 'react'
 import { koseDonusumu } from './homografi.js'
+/* Basamak (pervaz) çizilmiyor; false yapılınca geri gelir. */
+const PERVAZ_YOK = true
 
 /*
  * Çizilmiş kaide (bkz. DuvarDilim duvar-kaide). Orada yarı saydam ve döşemenin
@@ -97,7 +99,8 @@ export default function DuvarKose({ sahne, kutu, yuz, tuvalH = 0, duvarHpx = 0 }
   const ayrikDuvar = sahne.duvarKaide !== false
   const supurgelik = sahne.supurgelikPx || 0
   const altPay = sahne.kaynak.h - kutu.y1
-  const basamakPx = !(duvarHpx > 0)
+  /* Rabia: mekânlarda pervaz/basamak çıkıntısı olmasın. */
+  const basamakPx = PERVAZ_YOK || !(duvarHpx > 0)
     ? 0
     : ayrikDuvar
       ? Math.max(3, duvarHpx * 0.045)

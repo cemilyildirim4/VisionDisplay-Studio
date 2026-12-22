@@ -37,7 +37,7 @@ export default function ConnectionBanner() {
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-0 bottom-3 z-[55] flex justify-center px-3"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-[55] flex justify-center px-3"
     >
       <span
         className={`max-w-[92vw] rounded-full px-3.5 py-1.5 text-center text-[12.5px] font-medium text-white shadow-lg ${

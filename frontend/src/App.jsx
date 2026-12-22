@@ -2904,7 +2904,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      * bu yüzden iki dizilim sık sık BİREBİR aynı çıkıyor. Eşitlik bir
      * üstünlük değil: yatay varsayılan kalıyor.
      */
-    const dikeySec = enIyiYerlesim({ yatay, dikey }) === 'dikey'
+    const dikeySec = !yatay && !!dikey /* LED varsayılanı yatay; dikey yalnızca kartta seçilince */
     const kazanan = dikeySec ? dikey : yatay
     setOrientation(dikeySec ? 'portrait' : 'landscape')
     setCols(kazanan.cols)
@@ -2977,7 +2977,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      * dikeye dönebiliyordu. Eşitlik bir üstünlük değil: yatay varsayılan
      * kalıyor, dikeye geçmek isteyen YAPILANDIRMA kartından seçiyor.
      */
-    const dikeySec = enIyiYerlesim({ yatay, dikey }) === 'dikey'
+    const dikeySec = !yatay && !!dikey /* LED varsayılanı yatay; dikey yalnızca kartta seçilince */
       const kazanan = dikeySec ? dikey : yatay
       setOrientation(dikeySec ? 'portrait' : 'landscape')
       setCols(kazanan.cols)
@@ -6533,6 +6533,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const yeniEkranaBasla = () => {
     setAktifEkranId(yeniEkranKimligi())
     setAktifSira(sonrakiSira())
+    /* Yeni ekran her zaman yatay kabin yönüyle başlıyor. */
+    setOrientation('landscape')
     /*
      * YENİ EKRAN BOŞ BAŞLIYOR.
      *
@@ -6611,7 +6613,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     const secenek = yerlesimSecenekleri(m, duvarW / adet, duvarH)
     if (!secenek) return
     const { yatay, dikey } = secenek
-    const dikeySec = enIyiYerlesim({ yatay, dikey }) === 'dikey'
+    const dikeySec = !yatay && !!dikey /* LED varsayılanı yatay; dikey yalnızca kartta seçilince */
     const kazanan = dikeySec ? dikey : yatay
     setOrientation(dikeySec ? 'portrait' : 'landscape')
     setCols(kazanan.cols)
@@ -6646,7 +6648,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     /* Tek ekran eklenirken yön değişmiyor: duran ekranların boyu değişirdi. */
     const yon = tekDuvar
       ? orientation === 'portrait' ? 'dikey' : 'yatay'
-      : enIyiYerlesim({ yatay: topla('yatay'), dikey: topla('dikey') }) === 'dikey' ? 'dikey' : 'yatay'
+      : topla('yatay').sigar || !topla('dikey').sigar ? 'yatay' : 'dikey' /* varsayılan yatay */
     setOrientation(yon === 'dikey' ? 'portrait' : 'landscape')
     const yeni = new Map(liste.map((x) => [x.id, { ...x.s[yon] }]))
     /*
@@ -8693,7 +8695,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     const secenek = yerlesimSecenekleri(m, kalanWm > 0.01 ? kalanWm : duvarOlcu.wm, duvarOlcu.hm)
     if (!secenek) return
     const { yatay, dikey } = secenek
-    const dikeySec = enIyiYerlesim({ yatay, dikey }) === 'dikey'
+    const dikeySec = !yatay && !!dikey /* LED varsayılanı yatay; dikey yalnızca kartta seçilince */
     const kazanan = dikeySec ? dikey : yatay
     /* Kazanan yönün kabin ölçüsü: dikeyde kabin yan yatıyor. */
     const cwM2 = ((dikeySec ? m.heightMm : m.widthMm) || 500) / 1000
@@ -12925,7 +12927,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       )}
       {/* Konfigüratör — tek ekran yüksekliği */}
       {/* Masaüstü: tek ekran yüksekliği. Mobil: içerik alt alta dizilip sayfa kayar. */}
-      <div className="yatay-sayfa min-h-screen lg:h-screen lg:overflow-hidden flex flex-col">
+      <div className="yatay-sayfa guvenli-alt min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col">
       {/* Başlık çubuğu — kurumsal logo + sayfa adı */}
       <header ref={antetRef} className="bg-white dark:bg-[#121821] border-b border-neutral-200/80 dark:border-[#2a3342] px-3 sm:px-6 lg:px-6 py-2 sm:py-2.5 shrink-0 flex flex-row items-center justify-between gap-2 sm:gap-4">
         {/*
@@ -17956,7 +17958,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
         görsel/video geri gelememiş olabilir).
       */}
       {taslakUyari && (
-        <div className="fixed bottom-4 inset-x-0 z-[70] flex justify-center px-4 pointer-events-none">
+        <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] inset-x-0 z-[70] flex justify-center px-4 pointer-events-none">
           <div className="pointer-events-auto max-w-md rounded-xl bg-neutral-900 text-white text-[13px] px-4 py-3 shadow-2xl flex items-start gap-3">
             <span className="flex-1">{taslakUyari}</span>
             <button
