@@ -1982,7 +1982,7 @@ export default function WallPreview({
               ref={duvarRef}
               style={{ width: wallW, height: wallH, transform: yonDonusumu(yon, wallW) || undefined }}
               /* Taşan tasarım kesilmiyor: duvardan büyükse dışarıda görünüyor. */
-              className={`${sahneVar ? '' : 'bg-white dark:bg-[#dfe3e9] border border-neutral-300 dark:border-[#9aa2ae]'} relative overflow-visible`}
+              className={`${sahneVar ? '' : 'bg-white dark:bg-[#dfe3e9] outline-1 outline-solid -outline-offset-1 outline-neutral-300 dark:outline-[#9aa2ae]'} relative overflow-visible`}
             >
               {/*
                 KÜP — ŞERİT DEĞİL KUTU.

@@ -616,7 +616,8 @@ export default function Birlesim2D({
          * 0,02 derken çizimde 0,00 / 0,04). Pay geri alınıyor; şerit zaten
          * duvarın ortasında (bkz. WallPreview → stripTop).
          */
-        marginBottom: -(PAY * olcek),
+        /* Küçültme alttan sabitleniyordu: üst boşluk alttakinden büyük kalıyordu. Küçülen payın yarısı kadar yukarı: çizim dikeyde ortalı. */
+        marginBottom: -(PAY * olcek) + (cizimBoy * (1 - olcek)) / 2,
       }}
     >
       {/*

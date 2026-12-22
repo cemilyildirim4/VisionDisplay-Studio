@@ -52,6 +52,22 @@ export default function KoseDuvarlar2D({
   const perspektif = enBuyukDuvarPx * (ucluMu ? 2.4 : 3)
   const sahneH = enBoyM * olcek
 
+  /*
+   * EKRANLAR KÖŞEDE BİRLEŞİK (Rabia). Ortada duran ekranlar köşede
+   * birbirinden kopuk görünüyordu: köşeye bakan kenar duvarın köşe
+   * kenarına yaslanıyor (2 ekranda ikisi de köşede; 3 ekranda yanlar
+   * köşede, arka ekran ortada). Hepsi yerden aynı yükseklikte: kenarları
+   * köşede hizalı buluşsun.
+   */
+  const enUzunEkranM = Math.max(...ekranlar.map((s) => s.hm || 0))
+  const zemindenM = Math.max(0, (enBoyM - enUzunEkranM) / 2)
+  const yatayYer = (i, wallW, sw) => {
+    const kose = ucluMu ? (i === 0 ? 'sag' : i === 2 ? 'sol' : null) : i === 0 ? 'sag' : 'sol'
+    if (kose === 'sag') return wallW - sw
+    if (kose === 'sol') return 0
+    return (wallW - sw) / 2
+  }
+
   /* Her duvarın yeri ve dönüşü: köşe (2 ekran) ya da arka duvar (3 ekran) ortada. */
   const yerlesim = duvarM.map((d, i) => {
     const w = d.en * olcek
@@ -100,7 +116,7 @@ export default function KoseDuvarlar2D({
             <div
               key={s.id ?? i}
               data-kose-duvar={i + 1}
-              className={sade ? 'bg-white dark:bg-[#dfe3e9]' : 'bg-white dark:bg-[#dfe3e9] border border-neutral-300 dark:border-[#9aa2ae]'}
+              className={sade ? 'bg-white dark:bg-[#dfe3e9]' : 'bg-white dark:bg-[#dfe3e9] outline-1 outline-solid -outline-offset-1 outline-neutral-300 dark:outline-[#9aa2ae]'}
               style={{
                 position: 'absolute',
                 left: y.sol,
@@ -121,8 +137,8 @@ export default function KoseDuvarlar2D({
                 onKeyDown={onEkranSec ? (e) => (e.key === 'Enter' || e.key === ' ') && onEkranSec(s.id) : undefined}
                 style={{
                   position: 'absolute',
-                  left: (wallW - sw) / 2,
-                  top: (wallH - sh) / 2,
+                  left: yatayYer(i, wallW, sw),
+                  top: Math.max(0, wallH - zemindenM * olcek - sh),
                   width: sw,
                   height: sh,
                   cursor: onEkranSec ? 'pointer' : undefined,
