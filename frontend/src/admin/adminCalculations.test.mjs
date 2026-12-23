@@ -11,12 +11,14 @@ import {
   screenFitsWall,
   wallGapsMm,
   wallScreenDiffMm,
+  cmToMm,
   dizilimKartlari,
   enIyiYerlesim,
   fmtCm,
   fmtMm,
   fmtWh,
   orientedCabin,
+  wallSizeFromLedAndPads,
   yerlesimSecenekleri,
 } from './adminCalculations.js'
 
@@ -115,6 +117,31 @@ kontrol('en çok LED dikey', enIyiYerlesim(sec) === 'dikey')
 const kart = dizilimKartlari(p320px, 5, 3)
 kontrol('yatay kart cm', kart && Math.abs(kart.yatay.enCm - 480) < 0.01 && Math.abs(kart.yatay.boyCm - 288) < 0.01)
 kontrol('cm yazısı', fmtCm(480) === '480 cm')
+
+kontrol('10 cm = 100 mm', cmToMm(10) === 100)
+const sigdir = wallSizeFromLedAndPads({
+  screenWmm: 4800,
+  screenHmm: 2880,
+  padLcm: 10,
+  padRcm: 10,
+  padTcm: 5,
+  padBcm: 5,
+})
+kontrol('sığdır duvar eni LED + sol + sağ', sigdir.wallWmm === 5000 && sigdir.wallW === 5)
+kontrol('sığdır duvar boyu LED + üst + alt', sigdir.wallHmm === 2980 && Math.abs(sigdir.wallH - 2.98) < 1e-9)
+kontrol('sığdır kenarlar cm payı', sigdir.leftMm === 100 && sigdir.rightMm === 100 && sigdir.topMm === 50 && sigdir.bottomMm === 50)
+const padli = wallScreenDiffMm({
+  wallW: 5,
+  wallH: 2.98,
+  screenWmm: 4800,
+  screenHmm: 2880,
+  padLcm: 10,
+  padRcm: 10,
+  padTcm: 5,
+  padBcm: 5,
+})
+kontrol('paylı boşluk sol/sağ', padli && padli.leftMm === 100 && padli.rightMm === 100)
+kontrol('paylı boşluk üst/alt', padli && padli.topMm === 50 && padli.bottomMm === 50)
 
 if (hata) {
   console.error(`\n${hata} test başarısız.`)

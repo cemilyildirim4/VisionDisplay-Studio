@@ -21,8 +21,8 @@ function BoslukPaneli({ gaps, cols, rows, panelWmm, panelHmm }) {
         Duvar ile ekran arasındaki boşluk
       </h3>
       <p className="m-0 mt-2 text-[13px] leading-snug text-neutral-600 dark:text-neutral-300">
-        LED ekran duvarın tam ortasına yerleştirilir. Duvar LED’den büyükse kalan pay sol-sağ ve üst-alt
-        kenarlara eşit bölünür.
+        Sol / sağ / üst / alt payları (cm) verilmişse LED o boşluklara göre durur. Pay yoksa kalan ölçü
+        kenarlara eşit bölünür. Sığdır, duvarı LED + bu paylar olacak şekilde küçültür.
       </p>
 
       <div className="mt-4 border-t border-neutral-100 pt-3 dark:border-[#242b36]">
@@ -129,8 +129,12 @@ export default function LedHesapGorseli({
   const wallPxH = fit?.wallPxH || 0
   const screenPxW = drawSw > 0 && px ? Math.min(drawSw * px, wallPxW) : 0
   const screenPxH = drawSh > 0 && px ? Math.min(drawSh * px, wallPxH) : 0
-  const left = (wallPxW - screenPxW) / 2
-  const top = (wallPxH - screenPxH) / 2
+  const left = gaps && wallPxW > 0
+    ? (gaps.leftMm / gaps.wallWmm) * wallPxW
+    : (wallPxW - screenPxW) / 2
+  const top = gaps && wallPxH > 0
+    ? (gaps.topMm / gaps.wallHmm) * wallPxH
+    : (wallPxH - screenPxH) / 2
   const dots = screenPxW > 8 && screenPxH > 8 ? ledDotSize(screenPxW / nCols, screenPxH / nRows) : null
 
   const kavisKirp =

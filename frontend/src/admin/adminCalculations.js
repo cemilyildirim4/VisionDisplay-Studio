@@ -8,6 +8,42 @@ export function metersToMm(meters) {
   return Math.round(n * 1000)
 }
 
+/** cm → mm. 0 ve eksi boşluk 0 sayılır. */
+export function cmToMm(cm) {
+  const n = Number(cm)
+  if (!Number.isFinite(n) || n <= 0) return 0
+  return Math.round(n * 10)
+}
+
+/**
+ * LED ölçüsü + sol/sağ/üst/alt boşluk (cm) → duvar (metre) ve kenar payları (mm).
+ * Duvar = LED + boşluklar; küçülebileceği kadar küçülür, verilen pay kadar büyür.
+ */
+export function wallSizeFromLedAndPads({ screenWmm, screenHmm, padLcm = 0, padRcm = 0, padTcm = 0, padBcm = 0 }) {
+  const sw = Math.max(0, Math.round(Number(screenWmm) || 0))
+  const sh = Math.max(0, Math.round(Number(screenHmm) || 0))
+  const leftMm = cmToMm(padLcm)
+  const rightMm = cmToMm(padRcm)
+  const topMm = cmToMm(padTcm)
+  const bottomMm = cmToMm(padBcm)
+  const wallWmm = sw + leftMm + rightMm
+  const wallHmm = sh + topMm + bottomMm
+  return {
+    wallWmm,
+    wallHmm,
+    wallW: wallWmm / 1000,
+    wallH: wallHmm / 1000,
+    leftMm,
+    rightMm,
+    topMm,
+    bottomMm,
+    leftoverWmm: leftMm + rightMm,
+    leftoverHmm: topMm + bottomMm,
+    screenWmm: sw,
+    screenHmm: sh,
+  }
+}
+
 /** Ekran ölçüsü / panel ölçüsü, yukarı yuvarlanır. Mevcut motorla aynı. */
 export function modulesAlong(screenM, moduleMm) {
   const screenMm = metersToMm(screenM)
@@ -157,7 +193,16 @@ export function actualScreenM(cols, rows, cabin) {
  * Duvar, LED ve fark tek mm hesabından.
  * LED + yatay boşluk = duvar genişliği, LED + dikey boşluk = duvar yüksekliği.
  */
-export function wallScreenDiffMm({ wallW, wallH, screenWmm, screenHmm }) {
+export function wallScreenDiffMm({
+  wallW,
+  wallH,
+  screenWmm,
+  screenHmm,
+  padLcm,
+  padRcm,
+  padTcm,
+  padBcm,
+}) {
   const wallWmm = metersToMm(wallW)
   const wallHmm = metersToMm(wallH)
   const sw = Math.max(0, Math.round(Number(screenWmm) || 0))
@@ -165,8 +210,28 @@ export function wallScreenDiffMm({ wallW, wallH, screenWmm, screenHmm }) {
   if (!(wallWmm > 0) || !(wallHmm > 0) || !(sw > 0) || !(sh > 0)) return null
   const leftoverWmm = Math.max(0, wallWmm - sw)
   const leftoverHmm = Math.max(0, wallHmm - sh)
-  const leftMm = Math.floor(leftoverWmm / 2)
-  const topMm = Math.floor(leftoverHmm / 2)
+  const wantL = cmToMm(padLcm)
+  const wantR = cmToMm(padRcm)
+  const wantT = cmToMm(padTcm)
+  const wantB = cmToMm(padBcm)
+  let leftMm
+  let rightMm
+  let topMm
+  let bottomMm
+  if (wantL + wantR === 0) {
+    leftMm = Math.floor(leftoverWmm / 2)
+    rightMm = leftoverWmm - leftMm
+  } else {
+    leftMm = Math.min(leftoverWmm, wantL)
+    rightMm = leftoverWmm - leftMm
+  }
+  if (wantT + wantB === 0) {
+    topMm = Math.floor(leftoverHmm / 2)
+    bottomMm = leftoverHmm - topMm
+  } else {
+    topMm = Math.min(leftoverHmm, wantT)
+    bottomMm = leftoverHmm - topMm
+  }
   return {
     wallWmm,
     wallHmm,
@@ -175,9 +240,9 @@ export function wallScreenDiffMm({ wallW, wallH, screenWmm, screenHmm }) {
     leftoverWmm,
     leftoverHmm,
     leftMm,
-    rightMm: leftoverWmm - leftMm,
+    rightMm,
     topMm,
-    bottomMm: leftoverHmm - topMm,
+    bottomMm,
   }
 }
 

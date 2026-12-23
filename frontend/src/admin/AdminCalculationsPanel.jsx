@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { API_URL, apiFetch } from '../apiClient.js'
 import { money, normalizeProduct } from './campaignForm.js'
 import { HARDWARE_LABELS, pickDefaultCabin } from './campaignSimulate.js'
@@ -21,6 +21,7 @@ import {
   powerPair,
   screenFitsWall,
   wallScreenDiffMm,
+  wallSizeFromLedAndPads,
 } from './adminCalculations.js'
 
 const inputCls =
@@ -59,7 +60,12 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
   const [portrait, setPortrait] = useState(false)
   const [screenType, setScreenType] = useState('flat')
   const [curveAmount, setCurveAmount] = useState(60)
+  const [padL, setPadL] = useState(0)
+  const [padR, setPadR] = useState(0)
+  const [padT, setPadT] = useState(0)
+  const [padB, setPadB] = useState(0)
   const [hasMiniPc, setHasMiniPc] = useState(false)
+  const duvarLedKaynak = useRef(null)
   const [miniPcId, setMiniPcId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -113,8 +119,10 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
     () => dizilimKartlari(cabin, wallW, wallH),
     [cabin, wallW, wallH],
   )
-  const maxCols = oriented ? modulesAlongFit(wallW, cabinModuleMm(oriented).widthMm) : 1
-  const maxRows = oriented ? modulesAlongFit(wallH, cabinModuleMm(oriented).heightMm) : 1
+  const wallFitCols = oriented ? modulesAlongFit(wallW, cabinModuleMm(oriented).widthMm) : 1
+  const wallFitRows = oriented ? modulesAlongFit(wallH, cabinModuleMm(oriented).heightMm) : 1
+  const maxCols = 99
+  const maxRows = 99
 
   useEffect(() => {
     if (!cabin) return
@@ -122,15 +130,17 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
     if (!kart) return
     const yon = kart.kazanan === 'dikey' ? 'dikey' : 'yatay'
     const d = kart[yon]
+    duvarLedKaynak.current = 'duvar'
     setPortrait(yon === 'dikey')
     setCols(d.cols)
     setRows(d.rows)
   }, [cabinId]) // eslint-disable-line react-hooks/exhaustive-deps -- model değişince duvara sığdır
 
   useEffect(() => {
-    setCols((c) => Math.min(c, maxCols))
-    setRows((r) => Math.min(r, maxRows))
-  }, [wallW, wallH]) // eslint-disable-line react-hooks/exhaustive-deps -- duvar küçülünce kes; yön değişiminde dizilim kendi cols/rows yazar
+    if (duvarLedKaynak.current === 'led') return
+    setCols((c) => Math.min(c, wallFitCols))
+    setRows((r) => Math.min(r, wallFitRows))
+  }, [wallW, wallH, wallFitCols, wallFitRows])
 
   const actual = useMemo(
     () => actualScreenM(cols, rows, oriented),
@@ -146,8 +156,12 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
       wallH,
       screenWmm: actualMm.widthMm,
       screenHmm: actualMm.heightMm,
+      padLcm: padL,
+      padRcm: padR,
+      padTcm: padT,
+      padBcm: padB,
     }),
-    [wallW, wallH, actualMm.widthMm, actualMm.heightMm],
+    [wallW, wallH, actualMm.widthMm, actualMm.heightMm, padL, padR, padT, padB],
   )
   const fits = screenFitsWall(actual.widthM, actual.heightM, wallW, wallH)
   const ekranYazi = fmtWh(actualMm.widthMm, actualMm.heightMm)
@@ -155,15 +169,32 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
     () => computeSpecs(oriented, cols, rows),
     [oriented, cols, rows],
   )
-  const duvarDolu = cols >= maxCols || rows >= maxRows
+  const duvarDolu = fits === false
   const panelMm = oriented ? cabinModuleMm(oriented) : null
   const panelCmYazi = panelMm
     ? `${cmSayi(panelMm.widthMm)} × ${cmSayi(panelMm.heightMm)} cm`
     : '—'
 
-  const uygulaDizilim = (yon) => {
+  const uygulaDuvarLedden = (screenMm = actualMm) => {
+    if (!(screenMm?.widthMm > 0) || !(screenMm?.heightMm > 0)) return
+    duvarLedKaynak.current = 'led'
+    const s = wallSizeFromLedAndPads({
+      screenWmm: screenMm.widthMm,
+      screenHmm: screenMm.heightMm,
+      padLcm: padL,
+      padRcm: padR,
+      padTcm: padT,
+      padBcm: padB,
+    })
+    if (!(s.wallW > 0) || !(s.wallH > 0)) return
+    setWallW(String(s.wallW))
+    setWallH(String(s.wallH))
+  }
+
+  const uygulaDizilim = (yon, kaynak = 'led') => {
     const d = dizilim?.[yon]
     if (!d) return
+    duvarLedKaynak.current = kaynak
     setPortrait(yon === 'dikey')
     setCols(d.cols)
     setRows(d.rows)
@@ -171,8 +202,35 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
   const duvaraSigdir = () => {
     if (!dizilim) return
     const yon = dizilim.kazanan === 'dikey' ? 'dikey' : 'yatay'
-    uygulaDizilim(yon)
+    uygulaDizilim(yon, 'duvar')
   }
+
+  const yazDuvar = (yon, v) => {
+    duvarLedKaynak.current = 'duvar'
+    if (yon === 'en') setWallW(String(v))
+    else setWallH(String(v))
+  }
+  const yazPad = (setPad) => (v) => {
+    duvarLedKaynak.current = 'led'
+    setPad(v)
+  }
+
+  useEffect(() => {
+    if (duvarLedKaynak.current !== 'duvar') return
+    duvarLedKaynak.current = null
+    if (!dizilim) return
+    const yon = dizilim.kazanan === 'dikey' ? 'dikey' : 'yatay'
+    const d = dizilim[yon]
+    if (!d) return
+    setPortrait(yon === 'dikey')
+    setCols(d.cols)
+    setRows(d.rows)
+  }, [wallW, wallH]) // eslint-disable-line react-hooks/exhaustive-deps -- kullanıcı duvarı değiştirince LED duvara oturur
+
+  useEffect(() => {
+    if (duvarLedKaynak.current !== 'led') return
+    uygulaDuvarLedden()
+  }, [cols, rows, padL, padR, padT, padB, portrait]) // eslint-disable-line react-hooks/exhaustive-deps -- LED veya pay değişince duvar LED+pay olur
 
   const run = async () => {
     const ready = calculationsReadyError({
@@ -253,20 +311,35 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
             <EkranAyarKarti
               wallW={wallW}
               wallH={wallH}
-              onWallW={(v) => setWallW(String(v))}
-              onWallH={(v) => setWallH(String(v))}
+              onWallW={(v) => yazDuvar('en', v)}
+              onWallH={(v) => yazDuvar('boy', v)}
               screenType={screenType}
               onScreenType={setScreenType}
               curveAmount={curveAmount}
               onCurveAmount={setCurveAmount}
               cols={cols}
               rows={rows}
-              onCols={setCols}
-              onRows={setRows}
+              onCols={(c) => {
+                duvarLedKaynak.current = 'led'
+                setCols(c)
+              }}
+              onRows={(r) => {
+                duvarLedKaynak.current = 'led'
+                setRows(r)
+              }}
               maxCols={maxCols}
               maxRows={maxRows}
               duvarDolu={duvarDolu}
               onFitToWall={duvaraSigdir}
+              onSigdir={() => uygulaDuvarLedden()}
+              padL={padL}
+              padR={padR}
+              padT={padT}
+              padB={padB}
+              onPadL={yazPad(setPadL)}
+              onPadR={yazPad(setPadR)}
+              onPadT={yazPad(setPadT)}
+              onPadB={yazPad(setPadB)}
               actualMm={actualMm}
               panelMm={panelMm}
               specs={specs}

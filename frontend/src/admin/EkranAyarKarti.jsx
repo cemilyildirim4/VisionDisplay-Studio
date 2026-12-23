@@ -196,6 +196,15 @@ export default function EkranAyarKarti({
   maxRows,
   duvarDolu,
   onFitToWall,
+  onSigdir,
+  padL,
+  padR,
+  padT,
+  padB,
+  onPadL,
+  onPadR,
+  onPadT,
+  onPadB,
   actualMm,
   panelMm,
   specs,
@@ -289,6 +298,29 @@ export default function EkranAyarKarti({
           >
             Duvara sığdır
           </button>
+          <div className="mt-2 rounded-lg border border-neutral-300 p-1.5 dark:border-[#39414f]">
+            <div className="mb-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
+              LED’e sığdır
+            </div>
+            <button
+              type="button"
+              onClick={onSigdir}
+              className="w-full rounded-lg bg-brand py-1.5 text-[13.5px] font-semibold text-white transition-colors hover:bg-brand-dark"
+            >
+              Sığdır
+            </button>
+            <div className="mt-1.5 text-[12px] text-neutral-500 dark:text-neutral-400">
+              Boşluk (cm) — duvar LED + bu paylar olur
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <SayiKutusu sik etiket="Sol" deger={Number(padL) || 0} onChange={onPadL} min={0} max={500} adim={1} birim="cm" />
+              <SayiKutusu sik etiket="Sağ" deger={Number(padR) || 0} onChange={onPadR} min={0} max={500} adim={1} birim="cm" />
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <SayiKutusu sik etiket="Üst" deger={Number(padT) || 0} onChange={onPadT} min={0} max={500} adim={1} birim="cm" />
+              <SayiKutusu sik etiket="Alt" deger={Number(padB) || 0} onChange={onPadB} min={0} max={500} adim={1} birim="cm" />
+            </div>
+          </div>
           {panelMm && (
             <div className="mt-1 text-[13px] tabular-nums text-neutral-500 dark:text-neutral-400">
               Panel {cmYazi(panelMm.widthMm / 10)} × {cmYazi(panelMm.heightMm / 10)} cm
