@@ -471,6 +471,17 @@ html, body {
   .yatay-panel.yatay-acik {
     transform: translateX(0);
   }
+  /*
+   * Çekmecede içerik kutusu küçülmesin: küçülünce alttaki İletişim/PDF/
+   * Gizlilik alanı sahne düğmelerinin üstüne biniyordu. Hepsi normal akışta,
+   * çekmece tek parça kaydırılıyor.
+   */
+  .yatay-panel-ayar > * {
+    flex-shrink: 0;
+  }
+  .yatay-panel-ayar {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
   /* Kenar düğmeleri panelin de perdenin de üstünde: kapatmak için basılıyor. */
   .yatay-dugme {
     position: fixed;
@@ -579,3 +590,10 @@ html, body {
 @media (prefers-reduced-motion: reduce) { .dondur-anim svg { animation: none; } }
 /* Telefonun alt çubuğu / ev çizgisi altta yer kaplamasın. */
 .guvenli-alt { padding-bottom: env(safe-area-inset-bottom); }
+
+/* Dar ekranda sağ panelin parçaları küçülüp üst üste binmesin. */
+@media (max-width: 1023px) {
+  .yatay-panel-ayar > * {
+    flex-shrink: 0;
+  }
+}

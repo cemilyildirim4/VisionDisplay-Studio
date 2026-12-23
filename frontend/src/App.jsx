@@ -8960,6 +8960,16 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * pikselinde metre karşılığı çıkıyor. Kullanıcıya büyütme/küçültme
    * verilmiyor: tasarım fotoğrafta her zaman gerçek boyutunda duruyor.
    */
+  /* Fotoğrafın tuvalde görünen kısmı (ilk yerleşim bunun içinde). */
+  const yer3dFoto = (() => {
+    const tw = tuvalBoyut?.w || 0
+    const th = tuvalBoyut?.h || 0
+    const ust = Math.max(0, fotoYer?.ust || 0)
+    const alt = fotoYer?.yukseklik > 0 ? Math.min(th, (fotoYer.ust || 0) + fotoYer.yukseklik) : th
+    const sol = Math.max(0, fotoYer?.sol || 0)
+    const sag = fotoYer?.genislik > 0 ? Math.min(tw, (fotoYer.sol || 0) + fotoYer.genislik) : tw
+    return { ust, h: Math.max(0, alt - ust), w: Math.max(0, sag - sol) }
+  })()
   const yer3dOlcek = (() => {
     const kw = ozelSahne?.kaynak?.w
     const carpan = Number(yer3d?.olcek) > 0 ? Number(yer3d.olcek) : 1
@@ -8975,7 +8985,13 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     const tw = tuvalBoyut?.w || fotoYer?.genislik || 0
     const th = tuvalBoyut?.h || 0
     if (!(tw > 0) || !(tasarimWm > 0) || !(tasarimHm > 0)) return 0
-    const taban = Math.min((tw * 0.5) / tasarimWm, th > 0 ? (th * 0.5) / tasarimHm : Infinity)
+    /*
+     * İLK GELİŞ: yükseklik fotoğrafın ~%35'i (devasa gelmesin), genişlik
+     * fotoğrafın %80'ini aşmasın. Tek sayı: en/boy oranı hiç değişmiyor.
+     */
+    const fw = yer3dFoto.w || tw
+    const fh = yer3dFoto.h || th
+    const taban = Math.min((fw * 0.8) / tasarimWm, fh > 0 ? (fh * 0.35) / tasarimHm : Infinity)
     return taban * carpan
   })()
   /* Referans yoksa ölçek de yok: düğme pasif kalıyor. */
@@ -14013,6 +14029,53 @@ function App({ theme, onToggleTheme: temaDegistir }) {
               onDegis={(y) => setYer3d((eski) => ({ ...eski, ...y }))}
             />
           )}
+          {/*
+            MOBİL ARAÇ ÇUBUĞU — perspektif ayarları fotoğrafın altında.
+            Çekmece açmadan kullanılıyor; tasarım hep görünür kalıyor.
+            Masaüstünde aynı ayarlar sağ panelde.
+          */}
+          {yer3dAcik && !alanKipi && (
+            <div
+              data-mobil-arac
+              className="absolute inset-x-1.5 bottom-1.5 z-30 rounded-lg bg-black/45 px-2 py-1 text-white backdrop-blur-sm lg:hidden"
+              style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
+            >
+              <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
+                {[
+                  { k: 'yaw', e: t('persp.yaw'), min: -80, max: 80 },
+                  { k: 'egim', e: t('persp.egim'), min: -35, max: 55 },
+                  { k: 'donme', e: t('persp.donme'), min: -45, max: 45 },
+                  { k: 'olcek', e: t('persp.olcek'), min: 0.2, max: 3, adim: 0.01, yuzde: true },
+                ].map((x) => (
+                  <label key={x.k} className="flex min-w-0 items-center gap-1.5 text-[11px] leading-none">
+                    <span className="w-[62px] shrink-0 truncate">{x.e}</span>
+                    <input
+                      type="range"
+                      min={x.min}
+                      max={x.max}
+                      step={x.adim || 0.5}
+                      value={x.k === 'olcek' ? Number(yer3d?.olcek) || 1 : Number(yer3d?.[x.k]) || 0}
+                      onChange={(ev) => setYer3d((y) => ({ ...y, [x.k]: Number(ev.target.value) }))}
+                      className="h-5 min-w-0 flex-1 accent-white"
+                    />
+                    <span className="w-[32px] shrink-0 text-right tabular-nums">
+                      {x.yuzde ? `%${Math.round((Number(yer3d?.olcek) || 1) * 100)}` : `${Math.round(Number(yer3d?.[x.k]) || 0)}°`}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <div className="mt-0.5 flex items-center gap-2">
+                <p className="m-0 min-w-0 flex-1 truncate text-[10px] leading-tight text-white/80">{t('yer3d.ipucu')}</p>
+                <button
+                  type="button"
+                  onClick={() => setYer3d((y) => ({ ...y, yaw: 0, egim: 0, donme: refEgimDerece, olcek: 1, kose: null }))}
+                  className="shrink-0 rounded border border-white/40 px-2 py-0.5 text-[11px] font-medium"
+                >
+                  {t('persp.sifirla')}
+                </button>
+              </div>
+            </div>
+          )}
 
           {/*
             EKRANI YERLEŞTİRME — DÖRT KÖŞE.
@@ -16324,7 +16387,21 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                             setYer3d({
                               ux: 0.5,
                               /* Alt kenar zemin payının üstünde (fotoğrafın %82si): zeminin altına inmiyor. */
-                              uy: tuvalBoyut.h > 0 && yer3dOlcek > 0 ? Math.max(0.15, Math.min(0.5, 0.82 - (tasarimHm * yer3dOlcek) / 2 / tuvalBoyut.h)) : 0.5,
+                              /*
+                               * Fotoğrafın ortasında; alt kenar fotoğrafın en alt
+                               * %20'sine inmiyor (gerekirse yukarı alınıyor).
+                               */
+                              uy: (() => {
+                                const th = tuvalBoyut.h
+                                const carpan = Number(yer3d?.olcek) > 0 ? Number(yer3d.olcek) : 1
+                                if (!(th > 0) || !(yer3dOlcek > 0)) return 0.5
+                                const hPx = (tasarimHm * yer3dOlcek) / carpan
+                                const fh = yer3dFoto.h || th
+                                const orta = yer3dFoto.ust + fh / 2
+                                const sinir = yer3dFoto.ust + fh * 0.8 - hPx / 2
+                                const y = Math.max(hPx / 2, Math.min(orta, sinir))
+                                return Math.max(0.05, Math.min(0.95, y / th))
+                              })(),
                               olcek: 1,
                               yaw: 0,
                               egim: 0,
@@ -16438,7 +16515,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                           bakış açısı ayarlanıyor. Köşe tutamakları fotoğrafta,
                           tasarımın çevresinde (bkz. FotoYerlesim3D).
                         */}
-                        <div data-perspektif className="mt-1 rounded-lg border border-neutral-200 p-2.5 dark:border-[#2c333f]">
+                        <div data-perspektif className="mt-1 hidden rounded-lg border border-neutral-200 p-2.5 lg:block dark:border-[#2c333f]">
                           <div className="mb-1.5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
                             {t('persp.baslik')}
                           </div>
@@ -16474,7 +16551,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                             </button>
                           </div>
                         </div>
-                        <p className="m-0 mt-1 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
+                        <p className="m-0 mt-1 hidden text-[12px] leading-snug text-neutral-500 lg:block dark:text-neutral-400">
                           {t('yer3d.ipucu')}
                         </p>
                         {/*

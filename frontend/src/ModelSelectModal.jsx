@@ -647,8 +647,8 @@ export default function ModelSelectModal({ open, onClose, cabinets, onChoose, on
             </div>
           )}
 
-          <div className={`mb-3 flex-wrap items-center gap-2 shrink-0 ${tab === 'kiosk' ? 'hidden' : 'flex'}`}>
-            <div className="relative min-w-[160px] flex-1">
+          <div className={`mb-3 items-center gap-2 shrink-0 ${kucukEkran ? 'flex-nowrap' : 'flex-wrap'} ${tab === 'kiosk' ? 'hidden' : 'flex'}`}>
+            <div className={`relative flex-1 ${kucukEkran ? 'min-w-0' : 'min-w-[160px]'}`}>
               <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-neutral-500">
                 <circle cx="11" cy="11" r="7" />
                 <line x1="21" y1="21" x2="16.65" y2="16.65" />
@@ -660,7 +660,18 @@ export default function ModelSelectModal({ open, onClose, cabinets, onChoose, on
                 className="w-full max-w-full bg-neutral-100 dark:bg-[#222833] rounded-lg py-2 min-h-[40px] pl-10 pr-3 text-sm text-neutral-800 dark:text-neutral-200 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-brand/25"
               />
             </div>
-            {[
+            {kucukEkran && (
+              <select
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value)}
+                className="shrink-0 rounded-full border border-neutral-300 bg-white px-2 py-2 min-h-[40px] text-[12px] font-semibold text-neutral-700 dark:border-[#39414f] dark:bg-[#161a21] dark:text-neutral-200"
+              >
+                <option value="all">{t('msm.allTypes')}</option>
+                <option value={PRODUCT_TYPES.CABINET}>{t('type.cabinet')}</option>
+                <option value={PRODUCT_TYPES.MODULE}>{t('type.panel')}</option>
+              </select>
+            )}
+            {!kucukEkran && [
               { v: 'all', labelKey: 'msm.allTypes' },
               { v: PRODUCT_TYPES.CABINET, labelKey: 'type.cabinet' },
               { v: PRODUCT_TYPES.MODULE, labelKey: 'type.panel' },
@@ -682,7 +693,7 @@ export default function ModelSelectModal({ open, onClose, cabinets, onChoose, on
               type="button"
               onClick={() => setFiltreAcik((a) => !a)}
               aria-expanded={filtreAcik}
-              className={`flex items-center gap-1.5 rounded-full border px-3 py-2 min-h-[40px] text-[12px] font-semibold transition-colors ${
+              className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 min-h-[40px] text-[12px] font-semibold transition-colors ${
                 filtreAcik || filterCount > 0
                   ? 'border-brand text-brand'
                   : 'border-neutral-300 dark:border-[#39414f] text-neutral-600 dark:text-neutral-300 hover:border-brand'
@@ -777,7 +788,66 @@ export default function ModelSelectModal({ open, onClose, cabinets, onChoose, on
             Taban yükseklik verilince gövde taşıyor ve DİKEY KAYIYOR — liste
             kaydırarak erişilebilir hale geliyor.
           */}
-          <div className={`flex-1 flex-col min-h-[220px] overflow-x-auto ${tab === 'kiosk' ? 'hidden' : 'flex'}`}>
+          {kucukEkran && tab !== 'kiosk' && (
+            <div className="grid grid-cols-1 gap-2 pb-3 min-[480px]:grid-cols-2 min-[720px]:grid-cols-3">
+              {sortedRows.length === 0 ? (
+                <div className="col-span-full py-10 text-center text-sm text-neutral-400 dark:text-neutral-500">{t('msm.empty')}</div>
+              ) : (
+                sortedRows.map((c) => {
+                  const isSel = c.id === selectedId
+                  const kars = compareIds.includes(c.id)
+                  return (
+                    <div
+                      key={c.id}
+                      className={`flex flex-col gap-1.5 rounded-xl border p-2.5 ${
+                        isSel ? 'border-brand bg-brand-tint' : 'border-neutral-200 dark:border-[#2c333f]'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2">
+                        <UrunGorseli kaynak={c.imageUrl} />
+                        <span className={`min-w-0 flex-1 break-words text-[13.5px] font-semibold leading-snug ${isSel ? 'text-brand dark:text-brand-light' : 'text-neutral-900 dark:text-neutral-100'}`}>
+                          {c.modelCode}
+                        </span>
+                        <ProductTypeBadge productType={c.productType} />
+                      </div>
+                      <dl className="m-0 grid grid-cols-3 gap-1 text-[11.5px]">
+                        {[
+                          ['compare.pitch', c.pixelPitchMm ? `${mmYazi(c.pixelPitchMm)} mm` : '—'],
+                          ['compare.brightness', c.brightnessNits ? `${c.brightnessNits} nit` : '—'],
+                          ['compare.viewingDistance', `${viewingDistance(c)} m`],
+                        ].map(([k, v]) => (
+                          <div key={k} className="min-w-0">
+                            <dt className="truncate text-neutral-400 dark:text-neutral-500">{t(k)}</dt>
+                            <dd className="m-0 font-medium tabular-nums text-neutral-700 dark:text-neutral-200">{v}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <div className="mt-auto flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => confirmChoice(c)}
+                          className="flex-1 rounded-lg bg-brand px-2 py-1.5 min-h-[36px] text-[12.5px] font-semibold text-white"
+                        >
+                          {t('msm.choose')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleCompare(c.id)}
+                          aria-pressed={kars}
+                          className={`flex-1 rounded-lg border px-2 py-1.5 min-h-[36px] text-[12.5px] font-semibold ${
+                            kars ? 'border-brand bg-brand text-white' : 'border-neutral-300 text-neutral-700 dark:border-[#39414f] dark:text-neutral-200'
+                          }`}
+                        >
+                          {t('msm.karsilastir')}
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })
+              )}
+            </div>
+          )}
+          <div className={`flex-1 flex-col min-h-[220px] overflow-x-auto ${tab === 'kiosk' || kucukEkran ? 'hidden' : 'flex'}`}>
           <div className="min-w-[680px] flex-1 flex flex-col min-h-[220px]">
           {/* Tablo başlığı — sıralanabilir sütunlar */}
           <div
