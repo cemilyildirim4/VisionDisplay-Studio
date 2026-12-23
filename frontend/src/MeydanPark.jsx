@@ -79,7 +79,8 @@ export default function MeydanPark({
   const alt = ust + wH
 
   /* Kaidenin ön yüzü 8 cm daha yakın: biraz büyük ve aşağıda görünüyor. */
-  const D = Math.max(0.5, kam.mesafeM)
+  /* Yakın kamerada kaidenin üst yüzü derin görünüp ~20 cm taşıyordu; 8 cm'de kalsın. */
+  const D = Math.max(4, kam.mesafeM)
   const Pon = (P * D) / Math.max(0.2, D - KAIDE_TASMA_M)
   const yariArka = (duvarWm / 2 + KAIDE_TASMA_M) * P
   const yariOn = (duvarWm / 2 + KAIDE_TASMA_M) * Pon
@@ -120,9 +121,9 @@ export default function MeydanPark({
         aria-hidden="true"
         style={{
           position: 'absolute',
-          left: cx - yariOn * 1.08,
+          left: cx - yariOn * 1.02,
           top: onAlt - Math.max(3, 0.05 * P),
-          width: yariOn * 2.16,
+          width: yariOn * 2.04,
           height: Math.max(10, 0.32 * P),
           background:
             'radial-gradient(50% 50% at 50% 30%, rgba(10,12,20,0.55) 0%, rgba(10,12,20,0.25) 50%, rgba(10,12,20,0) 100%)',

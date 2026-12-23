@@ -57,7 +57,7 @@ function MenuItem({ href, onClick, icon, children, danger }) {
  *  Tester → (yalnızca beta/dev) Kontrol Merkezi, Test Araçları, Çıkış
  *  Guest  → Kontrol Merkezi, Giriş yap
  */
-export default function ProfileMenu() {
+export default function ProfileMenu({ adGoster = true }) {
   const { t } = useLang()
   const { role, displayName, email, initials, isAdmin, isTester, isDealer, isAuthenticated, logout } = useSession()
   const [open, setOpen] = useState(false)
@@ -111,16 +111,17 @@ export default function ProfileMenu() {
         aria-expanded={open}
         aria-haspopup="menu"
         title={t('profile.menu')}
-        className={`h-9 pl-1 pr-2.5 rounded-full border border-neutral-300 dark:border-[#39414f] inline-flex items-center gap-2 hover:border-brand transition-colors ${open ? 'border-brand' : ''}`}
+        className={`h-9 pl-1 ${adGoster ? 'pr-2.5' : 'pr-1'} rounded-full border border-neutral-300 dark:border-[#39414f] inline-flex items-center gap-2 hover:border-brand transition-colors ${open ? 'border-brand' : ''}`}
       >
         <span className={`h-7 w-7 rounded-full ${style.avatar} inline-flex items-center justify-center text-[11px] font-bold tracking-wide ring-2 ${style.ring}`}>
           {initials}
         </span>
         {/* Ad yalnızca 1280 px üstünde: dar tablette şerit başlığa biniyordu. */}
-        <span className="hidden xl:inline text-[11px] font-semibold uppercase tracking-wide text-neutral-600 dark:text-neutral-300 max-w-[72px] truncate">
+        {/* Şerit sığmayınca yalnız rozet kalıyor (bkz. App aracYazisi). */}
+        <span className={`arac-etiket profil-ad ${adGoster ? 'inline' : 'hidden'} text-[11px] font-semibold uppercase tracking-wide text-neutral-600 dark:text-neutral-300 max-w-[72px] truncate`}>
           {roleLabel}
         </span>
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" className={`text-neutral-400 transition-transform ${open ? 'rotate-180' : ''}`}>
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" className={`profil-ok text-neutral-400 transition-transform ${adGoster ? '' : 'hidden'} ${open ? 'rotate-180' : ''}`}>
           <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>

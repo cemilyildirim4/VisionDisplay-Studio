@@ -1156,11 +1156,33 @@ export const ODA_DERINLIK_M = 10
 const FOTO_PAYI = 1.6
 
 function Oda3D({ olcu, doku = null }) {
+  /* Oda tasarımdan her yönde en az 2 m büyük; tasarım büyüdükçe büyüyor. */
+  const odaW = olcu ? Math.max(ODA_EN_M, olcu.w + 4) : ODA_EN_M
+  const odaH = olcu ? Math.max(ODA_BOY_M, olcu.h + 2) : ODA_BOY_M
+  const odaD = olcu ? Math.max(ODA_DERINLIK_M, olcu.d + 4) : ODA_DERINLIK_M
+  /*
+   * FOTOĞRAF ESNEMİYOR.
+   * Doku duvar boyuna oturuyor, eni kendi oranından; kenarlarda kenar
+   * pikseli uzatılınca çizgili görünüyordu — artık aynalanarak devam ediyor.
+   */
+  const duvarW = doku ? odaW * FOTO_PAYI : odaW
+  const arkaDoku = useMemo(() => {
+    if (!doku) return null
+    const g = doku.image
+    const oran = g?.width > 0 && g?.height > 0 ? g.width / g.height : 1.5
+    const fotoW = odaH * oran
+    const tekrar = duvarW / fotoW
+    const d2 = doku.clone()
+    d2.wrapS = THREE.MirroredRepeatWrapping
+    d2.wrapT = THREE.ClampToEdgeWrapping
+    d2.repeat.set(tekrar, 1)
+    d2.offset.set((1 - tekrar) / 2, 0)
+    d2.needsUpdate = true
+    return d2
+  }, [doku, duvarW, odaH])
+  useEffect(() => () => arkaDoku?.dispose?.(), [arkaDoku])
   if (!olcu) return null
-  const { w, h, d, merkez } = olcu
-  const odaW = Math.max(ODA_EN_M, w + 2)
-  const odaH = Math.max(ODA_BOY_M, h + 0.6)
-  const odaD = Math.max(ODA_DERINLIK_M, d + 6)
+  const { d, merkez } = olcu
   /* Zemin yüksekliği ölçüyle birlikte geliyor; kamera da aynı sayıya bakıyor. */
   const zeminY = olcu.zeminY
   const arkaZ = merkez.z - d / 2 - 0.02
@@ -1185,9 +1207,9 @@ function Oda3D({ olcu, doku = null }) {
       */}
       <mesh position={[merkez.x, zeminY + odaH / 2, arkaZ]} receiveShadow>
         {/* Fotoğraf varken kadrajı dolduruyor (bkz. FOTO_PAYI). */}
-        <planeGeometry args={[doku ? odaW * FOTO_PAYI : odaW, odaH]} />
-        {doku ? (
-          <meshBasicMaterial map={doku} toneMapped={false} />
+        <planeGeometry args={[duvarW, odaH]} />
+        {arkaDoku ? (
+          <meshBasicMaterial map={arkaDoku} toneMapped={false} />
         ) : (
           <meshStandardMaterial color="#e9ebef" roughness={0.95} metalness={0} />
         )}
@@ -1351,7 +1373,7 @@ function SceneContent({ model, cols, rows, content, contentUrl, onReady, screenT
      * tavanın 10 cm altında kalacak biçimde sınırlanıyor.
      */
     const yariBoy = boyut.y / 2
-    const odaYuksek = Math.max(ODA_BOY_M, boyut.y + 0.6)
+    const odaYuksek = Math.max(ODA_BOY_M, boyut.y + 2)
     const enAzMerkez = 0.1 + yariBoy
     const enCokMerkez = Math.max(enAzMerkez, odaYuksek - 0.1 - yariBoy)
     const merkezYer = Math.min(Math.max(1.5, enAzMerkez), enCokMerkez)

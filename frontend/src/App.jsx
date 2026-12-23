@@ -4460,7 +4460,12 @@ function App({ theme, onToggleTheme: temaDegistir }) {
         duvarWm: mekanDuvarWm,
         duvarHm: mekanDuvarHm,
         izlemeM: izlemeMesafesi,
-        ekWm: 2 * kanatTasmaM,
+        /*
+         * Kadraj tek ekrana değil TASARIMIN TAMAMINA göre: L/U/Küp kanatları
+         * ve derinliği de sığsın (kenarlarda boşlukla).
+         */
+        ekWm: Math.max(2 * kanatTasmaM, butunWm - mekanDuvarWm, grupDerinligiVar ? 0.35 * butunWm : 0, 0),
+        ekHm: Math.max(0, butunHm - mekanDuvarHm),
       })
     : null
   const fotoOlcek = (() => {
@@ -13185,7 +13190,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
           {/* Profil / rol menüsü — eski dişli (ayarlar) ikonunun yerini alır */}
           <div className="ust-menu-satir">
             <span className="ust-menu-yazi">{t('ustMenu.hesap')}</span>
-            <ProfileMenu />
+            <ProfileMenu adGoster={aracYazisi || dikeyTel} />
           </div>
         </div>
         {dikeyTel && (
@@ -13213,8 +13218,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
         bant yeniden açılıyor, aynı sorun için ikinci kez açılmıyor.
       */}
       {hasModel && hwMatchError && hwMatchError !== kapatilanUyari && (
-        <div className="flex items-start gap-3 px-4 sm:px-6 lg:px-10 py-2 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-900 text-sm text-amber-900 dark:text-amber-200">
-          <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-3 px-3 sm:px-6 lg:px-10 py-1 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-900 text-[11.5px] leading-tight text-amber-900 dark:text-amber-200">
+          <div className="min-w-0 flex-1 truncate" title={`${t('uyari.donanim')} ${hwMatchError} ${t('uyari.donanimNeYap')}`}>
             <strong className="font-semibold">{t('uyari.donanim')}</strong> {hwMatchError}{' '}
             <span className="opacity-80">{t('uyari.donanimNeYap')}</span>
           </div>
@@ -14110,7 +14115,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                   { k: 'olcek', e: t('persp.olcek'), min: 0.2, max: 3, adim: 0.01, yuzde: true },
                 ].map((x) => (
                   <label key={x.k} className="flex min-w-0 items-center gap-1.5 text-[11px] leading-none">
-                    <span className="w-[62px] shrink-0 truncate">{x.e}</span>
+                    <span className="w-[66px] shrink-0 whitespace-normal break-words leading-tight">{x.e}</span>
                     <input
                       type="range"
                       min={x.min}
@@ -14127,7 +14132,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                 ))}
               </div>
               <div className="mt-0.5 flex items-center gap-2">
-                <p className="m-0 min-w-0 flex-1 truncate text-[10px] leading-tight text-white/80">{t('yer3d.ipucu')}</p>
+                <p className="m-0 min-w-0 flex-1 text-[10px] leading-tight text-white/80">{t('yer3d.ipucu')}</p>
                 <button
                   type="button"
                   onClick={() => setYer3d((y) => ({ ...y, yaw: 0, egim: 0, donme: refEgimDerece, olcek: 1, kose: null }))}
@@ -15076,7 +15081,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                         >
                           {/* Ayrı duvarda ekranın duvarı yazıyor; sütun × satır kartta. */}
                           {ayriDuvar && e.ayar.duvar?.en > 0
-                            ? `${sayiYaz(e.ayar.duvar.en, 1)}×${sayiYaz(e.ayar.duvar.boy, 1)}`
+                            ? `${(Number(e.ayar.duvar.en) || 0).toFixed(2).replace('.', ',')}×${(Number(e.ayar.duvar.boy) || 0).toFixed(2).replace('.', ',')} m`
                             : `${e.ayar.cols || 1}×${e.ayar.rows || 1}`}
                         </span>
                       </button>
@@ -15180,28 +15185,30 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                             <SayiKutusu
                               sik
                               etiket={t('wall.width')}
-                              /* Ekranda santimetre; içeride metre tutuluyor. */
-                              deger={Math.round((Number(kartDuvarEn) || 0) * 100)}
-                              onChange={(v) => kartDuvarYaz('en', v / 100)}
-                              onAltSinir={(enAz) => setDuvarUyari(enAz == null ? null : { yon: 'en', enAz: enAz / 100 })}
-                              min={Math.ceil((Number(kartDuvarEnAz) || 0) * 100)}
+                              /* Duvar ölçüsü metre (ör. 6,00 m; adım 0,10 m). */
+                              deger={Number(kartDuvarEn) || 0}
+                              onChange={(v) => kartDuvarYaz('en', v)}
+                              onAltSinir={(enAz) => setDuvarUyari(enAz == null ? null : { yon: 'en', enAz })}
+                              min={Math.ceil((Number(kartDuvarEnAz) || 0) * 100 - 1e-6) / 100}
                               altIpucu={t('duvar.tasarimdanKucuk')}
-                              max={4000}
-                              adim={10}
-                              birim="cm"
+                              max={40}
+                              adim={0.1}
+                              ondalik
+                              birim="m"
                             />
                             <SayiKutusu
                               sik
                               etiket={t('wall.height')}
-                              /* Ekranda santimetre; içeride metre tutuluyor. */
-                              deger={Math.round((Number(kartDuvarBoy) || 0) * 100)}
-                              onChange={(v) => kartDuvarYaz('boy', v / 100)}
-                              onAltSinir={(enAz) => setDuvarUyari(enAz == null ? null : { yon: 'boy', enAz: enAz / 100 })}
-                              min={Math.ceil((Number(kartDuvarBoyAz) || 0) * 100)}
+                              /* Duvar ölçüsü metre (ör. 6,00 m; adım 0,10 m). */
+                              deger={Number(kartDuvarBoy) || 0}
+                              onChange={(v) => kartDuvarYaz('boy', v)}
+                              onAltSinir={(enAz) => setDuvarUyari(enAz == null ? null : { yon: 'boy', enAz })}
+                              min={Math.ceil((Number(kartDuvarBoyAz) || 0) * 100 - 1e-6) / 100}
                               altIpucu={t('duvar.tasarimdanKucuk')}
-                              max={2000}
-                              adim={10}
-                              birim="cm"
+                              max={20}
+                              adim={0.1}
+                              ondalik
+                              birim="m"
                             />
                           </div>
                           {/*
@@ -15213,7 +15220,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                           */}
                           {duvarUyari && (
                             <p className="m-0 mt-0.5 text-[12.5px] leading-snug text-red-600 dark:text-red-400">
-                              {t('wall.enAz').replace('{0}', sayiYaz(Math.round(duvarUyari.enAz * 100)))}
+                              {t('wall.enAz').replace('{0}', (Math.ceil(duvarUyari.enAz * 100 - 1e-6) / 100).toFixed(2).replace('.', ','))}
                             </p>
                           )}
                           {/* Duvar tasarımdan küçük: çizimde taşan kısım zaten görünüyor. */}
@@ -16460,8 +16467,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                                 const hPx = (tasarimHm * yer3dOlcek) / carpan
                                 const fh = yer3dFoto.h || th
                                 const orta = yer3dFoto.ust + fh / 2
-                                const sinir = yer3dFoto.ust + fh * 0.8 - hPx / 2
-                                const y = Math.max(hPx / 2, Math.min(orta, sinir))
+                                /* Alt kenar fotoğraf yüksekliğinin %65'inden aşağı inmiyor (zemine taşmıyor). */
+                                const sinir = yer3dFoto.ust + fh * 0.65 - hPx / 2
+                                const y = Math.max(yer3dFoto.ust + hPx / 2, Math.min(orta, sinir))
                                 return Math.max(0.05, Math.min(0.95, y / th))
                               })(),
                               olcek: 1,
@@ -18081,9 +18089,10 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             screenType={screenType}
             lYon={lYon}
             curveAmount={curveAmount}
-            screens={cokluAktif ? ekranSeridi : null}
+            /* Çoklu tasarımda bütün ekranlar (kendi fotoğrafım dâhil): 3D tasarımla aynı. */
+            screens={ekranParcalari.length > 1 ? ekranSeridi : null}
             /* Küp gerçek kutu olarak çizilsin: birleşim tipi 3B'ye de gidiyor. */
-            grupTipi={cokluAktif ? grup?.tip || null : null}
+            grupTipi={ekranParcalari.length > 1 ? grup?.tip || null : null}
             /* Tasarım ekranındaki bakış açısıyla açılıyor (3D = tasarım). */
             bakis={cokluAktif ? grupDonus : null}
             /*
@@ -18808,7 +18817,7 @@ function Sigdir({ children, className = '', sarmal = '', kaydir = false }) {
   return (
     <div
       ref={disRef}
-      className={`flex-1 min-h-0 ${kaydir ? 'lg:overflow-y-auto' : 'lg:overflow-hidden'} ${sarmal}`}
+      className={`flex-none lg:flex-1 lg:min-h-0 ${kaydir ? 'lg:overflow-y-auto' : 'lg:overflow-hidden'} ${sarmal}`}
       /*
        * KAYDIRMA DENEMESİ DE KALKIYOR.
        *
@@ -18929,7 +18938,7 @@ function KutuSarmali({ etiket, etiketUstte, sik, children }) {
  * altIpucu / ustIpucu: düğme sınıra dayanıp pasifleştiğinde SEBEBİ.
  * Pasif <button> fare olaylarını almadığı için title kabına konuyor.
  */
-function SayiKutusu({ etiket, deger, onChange, min = 1, max = 99, adim = 1, birim = null, etiketUstte = false, sik = false, onAltSinir = null, altIpucu = null, ustIpucu = null }) {
+function SayiKutusu({ etiket, deger, onChange, min = 1, max = 99, adim = 1, birim = null, etiketUstte = false, sik = false, onAltSinir = null, altIpucu = null, ustIpucu = null, ondalik = false }) {
   const sarmala = (govde, ipucu, pasif) =>
     pasif && ipucu ? (
       <span title={ipucu} className="flex shrink-0">
@@ -18951,7 +18960,8 @@ function SayiKutusu({ etiket, deger, onChange, min = 1, max = 99, adim = 1, biri
    * çıkınca çekiliyor, yoksa "3" yazarken sayı anında en küçük değere düşer.
    */
   /* Kutu her zaman ÇİZİLEN değeri gösteriyor; dile göre nokta ya da virgül. */
-  const bicim = (v) => (adim < 1 ? sayiYaz(v || 0, 2) : String(v ?? ''))
+  const bicim = (v) =>
+    ondalik ? (Number(v) || 0).toFixed(2).replace('.', ',') : adim < 1 ? sayiYaz(v || 0, 2) : String(v ?? '')
   /* Virgül de nokta da kabul: kullanıcı hangisini yazarsa. */
   const sayiya = (m) => Number(String(m).replace(',', '.'))
   /*

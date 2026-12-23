@@ -304,7 +304,7 @@ const dict = {
   // ---------- Duvar bölümü ----------
   'olcu.grupToplam': { tr: 'Grup toplamı', en: 'Group total', ar: 'إجمالي المجموعة' },
   'wall.heading': { tr: 'Duvar', en: 'Wall', ar: 'الجدار' },
-  'wall.enAz': { tr: 'En az {0} cm olabilir.', en: 'Minimum is {0} cm.', ar: 'الحد الأدنى {0} سم.' },
+  'wall.enAz': { tr: 'En az {0} m olabilir.', en: 'Minimum is {0} m.', ar: 'الحد الأدنى {0} م.' },
   'wall.width': { tr: 'Genişlik', en: 'Width', ar: 'العرض' },
   'wall.height': { tr: 'Yükseklik', en: 'Height', ar: 'الارتفاع' },
 

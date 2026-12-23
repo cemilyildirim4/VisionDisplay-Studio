@@ -287,7 +287,7 @@ function Ekran({ urun, konum, yer, onOlcu, onTut, koseTipi, koseTaraf }) {
 
 /* ───────────────────────── sahnedeki ölçüler ───────────────────────── */
 
-function Olcu({ a, b, metin, renk = OLCU_RENGI }) {
+function Olcu({ a, b, metin, renk = OLCU_RENGI, kaydir = null }) {
   return (
     <group>
       <Line points={[a, b]} color={renk} lineWidth={1.6} />
@@ -296,6 +296,8 @@ function Olcu({ a, b, metin, renk = OLCU_RENGI }) {
           style={{
             background: renk, color: '#fff', font: '600 11.5px Poppins, system-ui', padding: '1px 7px',
             borderRadius: 6, whiteSpace: 'nowrap', pointerEvents: 'none',
+            /* Kısa ölçülerin etiketi çizginin yanına: duvar ölçüsüyle üst üste binmesin. */
+            transform: kaydir ? `translate(${kaydir[0]}px, ${kaydir[1]}px)` : undefined,
           }}
         >
           {metin}
@@ -343,10 +345,19 @@ function Olculer({ en, boy, derin, k, b, yer, solVar, tavanVar }) {
   ].filter((p) => p.v > 0.015)
   return (
     <group>
-      {!arkada && l.map((p) => <Olcu key={p.ad} a={p.a} b={p.b} metin={m(p.v)} />)}
+      {!arkada &&
+        l.map((p) => (
+          <Olcu
+            key={p.ad}
+            a={p.a}
+            b={p.b}
+            metin={m(p.v)}
+            kaydir={p.v < 0.35 ? (p.ad === 'sol' || p.ad === 'sag' ? [0, 16] : [p.ad === 'ust' || p.ad === 'arka' ? 46 : -46, 0]) : null}
+          />
+        ))}
       {!arkada && !yatik && k.z > 0.03 && <Olcu a={[x1 + 0.03, k.y, 0]} b={[x1 + 0.03, k.y, k.z]} metin={m(k.z)} />}
       {/* Duvarın kendi ölçüsü: dışında; o yanda duvar/tavan varsa iç kenarda. */}
-      <Olcu a={[sol, ustY, onZ]} b={[en / 2, ustY, onZ]} metin={m(en)} renk={gri} />
+      <Olcu a={[sol, ustY, onZ]} b={[en / 2, ustY, onZ]} metin={m(en)} renk={gri} kaydir={[0, -8]} />
       <Olcu a={[solX, 0, onZ]} b={[solX, boy, onZ]} metin={m(boy)} renk={gri} />
     </group>
   )
@@ -388,10 +399,19 @@ function Sahne({
       : [0, yer === 'tavan' ? boy : yer === 'zemin' ? 0 : boy * 0.44, yer === 'duvar' ? 0 : derin / 2]
     const tanV = Math.tan((FOV * Math.PI) / 360)
     const tanH = tanV * Math.max(0.3, oran)
-    const yatay = en * 0.58
+    /*
+     * TASARIMIN TAMAMI SIĞIYOR.
+     * Kadraj duvarın yanında tasarımın taştığı yeri ve dışarıdaki ölçü
+     * etiketlerini de alıyor; tasarımın öne çıkan derinliği uzaklığa ekleniyor.
+     */
+    const tx0 = -en / 2 + k.x
+    const tx1 = tx0 + b.x
+    const etiketPay = Math.max(0.08, Math.min(en, boy) * 0.05) + 0.12
+    const yatay = (Math.max(en / 2, Math.abs(tx0), Math.abs(tx1)) + etiketPay) * 1.16
     /* Göz hizası: duvarın ortası kadrajın biraz üstünde, alttaki düğmelerden uzakta. */
-    const dikey = boy * 0.7
-    const u = Math.max(dikey / tanV, yatay / tanH) * 1.06
+    const ustSinir = Math.max(boy, k.y + b.y) + etiketPay
+    const dikey = Math.max(ustSinir - boy * 0.44, boy * 0.44 + 0.1) * 1.25
+    const u = Math.max(dikey / tanV, yatay / tanH) * 1.06 + (yer === 'duvar' ? Math.max(0, k.z + b.z) : 0)
     camera.fov = FOV
     if (yer === 'tavan' && gorunum !== 'kose') {
       /* Odada durup başını kaldıran biri. */
@@ -774,7 +794,7 @@ export default function SanalOda({
             />
           </Canvas>
           </div>
-          <div className="sanal-gorunum absolute bottom-3 left-1/2 z-20 flex max-w-[95%] -translate-x-1/2 gap-1 whitespace-nowrap rounded-xl border border-neutral-200 bg-white/95 p-1 shadow-sm dark:border-[#2c333f] dark:bg-[#161b24]/95">
+          <div className="sanal-gorunum absolute bottom-3 left-1/2 z-20 flex max-w-[95%] -translate-x-1/2 gap-1 whitespace-nowrap max-sm:inset-x-1 max-sm:bottom-1.5 max-sm:max-w-none max-sm:translate-x-0 max-sm:justify-center max-sm:gap-0.5 rounded-xl border border-neutral-200 bg-white/95 p-1 shadow-sm dark:border-[#2c333f] dark:bg-[#161b24]/95">
             {[
               ['karsi', 'oda.karsidan'],
               ['kose', 'oda.koseden'],
@@ -786,7 +806,7 @@ export default function SanalOda({
                 type="button"
                 onClick={() => bak(g)}
                 aria-pressed={gorunum === g}
-                className={`sanal-gorunum-dugme rounded-lg px-3 py-1.5 text-[12.5px] font-semibold ${
+                className={`sanal-gorunum-dugme rounded-lg px-3 py-1.5 text-[12.5px] font-semibold max-sm:min-w-0 max-sm:px-1.5 max-sm:py-1 max-sm:text-[10px] ${
                   gorunum === g ? 'bg-brand text-white' : 'text-neutral-600 hover:text-brand dark:text-neutral-300'
                 }`}
               >

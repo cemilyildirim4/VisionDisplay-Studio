@@ -26,14 +26,21 @@ export const ODAK_PX = 1115
 export const KAMERA_M = 1.6
 export const KAIDE_M = 0.25
 export const KAIDE_TASMA_M = 0.08
-export const EN_COK_YAKIN = 3.5
+export const EN_COK_YAKIN = 2
+/*
+ * GÖKYÜZÜ VE AĞAÇ SIRASI HEP KADRAJDA.
+ * Ufkun üstünde kaynak fotoğrafın en az bu kadar pikseli görünüyor: ağaç
+ * tepeleri ~340. pikselde, ufuk 648'de; 400 piksel ağaçları ve üstündeki
+ * gökyüzünü birlikte bırakıyor.
+ */
+const GOK_PX = 400
 /* Fotoğrafın 1x hâli kameranın duvara bu kadar uzak olduğu an (m). */
 export const UZAK_M = 10.5
 
 const PAY_EN = 0.7
 const PAY_BOY = 0.62
 
-export function meydanKamerasi({ tuvalW, tuvalH, duvarWm, duvarHm, izlemeM, ekWm = 0 }) {
+export function meydanKamerasi({ tuvalW, tuvalH, duvarWm, duvarHm, izlemeM, ekWm = 0, ekHm = 0 }) {
   if (!(tuvalW > 0) || !(tuvalH > 0) || !(duvarWm > 0) || !(duvarHm > 0)) return null
   const { w: kw, h: kh } = MEYDAN_KAYNAK
   const k = Math.max(tuvalW / kw, tuvalH / kh) // z = 1'de tuvali kaplayan oran
@@ -42,7 +49,7 @@ export function meydanKamerasi({ tuvalW, tuvalH, duvarWm, duvarHm, izlemeM, ekWm
   /* Duvar (kaidesiyle) kadraja sığacak en büyük ölçek. */
   const pSigma = Math.min(
     (tuvalW * PAY_EN) / (duvarWm + ekWm + 2 * KAIDE_TASMA_M),
-    (tuvalH * PAY_BOY) / (duvarHm + KAIDE_M),
+    (tuvalH * PAY_BOY) / (duvarHm + ekHm + KAIDE_M),
   )
   let P = pSigma
   /* Kamera izleme mesafesine yaklaştıkça arka plan büyüyor (en fazla 3,5 kat). */
@@ -52,13 +59,20 @@ export function meydanKamerasi({ tuvalW, tuvalH, duvarWm, duvarHm, izlemeM, ekWm
   const kaplamaZ = (hY) =>
     Math.max(k, hY / UFUK_Y, (tuvalH - hY) / (kh - UFUK_Y)) / k
 
-  let ufukY = ufukIcin(P)
-  let z = Math.max(kaplamaZ(ufukY), zMesafe)
-  for (let i = 0; i < 40 && z > EN_COK_YAKIN; i++) {
-    P *= 0.93
-    ufukY = ufukIcin(P)
-    z = Math.max(kaplamaZ(ufukY), zMesafe)
+  /* z: kaplama şart; gökyüzü sınırı ve en çok yakınlaşma içinde mesafeye göre. */
+  const hesapla = (p) => {
+    const hY = ufukIcin(p)
+    const zAlt = kaplamaZ(hY)
+    const zUst = Math.min(EN_COK_YAKIN, hY / (GOK_PX * k))
+    return { hY, zAlt, zUst, z: Math.max(zAlt, Math.min(zMesafe, zUst)) }
   }
+  let h = hesapla(P)
+  for (let i = 0; i < 60 && h.zAlt > h.zUst + 1e-6; i++) {
+    P *= 0.93
+    h = hesapla(P)
+  }
+  const ufukY = h.hY
+  let z = h.z
   z = Math.min(EN_COK_YAKIN, Math.max(1, z))
   const S = k * z
   const fotoW = kw * S
