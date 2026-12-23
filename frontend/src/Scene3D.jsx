@@ -1736,6 +1736,9 @@ function ArkaPlanDugme({ onClick, etiket, deger, aktif = false, pasif = false })
   )
 }
 
+/* "AR'da Gör" düğmesi kaldırıldı; geri açmak için true yap. */
+const AR_DUGMESI = false
+
 export default function Scene3D({ open, onClose, model, cols, rows, content, contentUrl, screenType = 'flat', curveAmount = 60, leftCols, rightCols, lYon = 'ice', screens, grupTipi = null, sahneFoto = null, kullaniciFoto = null, onOpenCamera, onSaved, bakis = null }) {
   const { t } = useLang()
   const { onReady, exportAndOpen, close, viewerUrl, iosUrl, busy, uyari, setUyari } = useGlbAr()
@@ -2095,7 +2098,7 @@ export default function Scene3D({ open, onClose, model, cols, rows, content, con
   useEffect(() => {
     if (!open) return undefined
     setIpucu(true)
-    const z = setTimeout(() => setIpucu(false), 6000)
+    const z = setTimeout(() => setIpucu(false), 3000)
     return () => clearTimeout(z)
   }, [open])
 
@@ -2257,7 +2260,7 @@ export default function Scene3D({ open, onClose, model, cols, rows, content, con
         <span className="text-white/50 text-[11px] min-w-0 max-w-full">
           {cabinetCount > MAX_DETAILED_CABINETS ? t('scene3d.lodLow') : t('scene3d.lodHigh')}
         </span>
-        <div className="ml-auto w-full sm:w-auto flex flex-col items-stretch sm:items-end">
+        {AR_DUGMESI && <div className="ml-auto w-full sm:w-auto flex flex-col items-stretch sm:items-end">
           <button
             type="button"
             onClick={exportAndOpen}
@@ -2275,7 +2278,7 @@ export default function Scene3D({ open, onClose, model, cols, rows, content, con
           {arEngeli && (
             <span className="mt-1 text-[11px] text-white/55 text-center sm:text-right">{arEngeli}</span>
           )}
-        </div>
+        </div>}
       </div>
 
       {/*
@@ -2363,16 +2366,16 @@ export default function Scene3D({ open, onClose, model, cols, rows, content, con
       </Canvas>
 
       {/* Döndürme ipucu — sahnenin üstünde, ilk dokunuşta kayboluyor. */}
-      {ipucu && sahneHazir && (
-        <div className="pointer-events-none absolute top-14 left-1/2 z-20 -translate-x-1/2 px-3">
-          <div className="flex items-center gap-2 rounded-full bg-black/70 px-4 py-2 text-[12.5px] text-white/90 shadow-lg backdrop-blur-sm">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {sahneHazir && (
+        <div className={`pointer-events-none absolute top-14 left-1/2 z-20 -translate-x-1/2 max-w-[calc(100%-1.5rem)] transition-opacity duration-1000 ${ipucu ? 'opacity-100' : 'opacity-0'}`}>
+          <div className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-black/60 px-2.5 py-1 text-[11px] text-white/85 backdrop-blur-sm">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M3.5 12a8.5 8.5 0 0 1 14.5-6" />
               <path d="M20.5 12a8.5 8.5 0 0 1-14.5 6" />
               <path d="M18 2.5V6h-3.5" />
               <path d="M6 21.5V18h3.5" />
             </svg>
-            <span>{t('scene3d.hint')}</span>
+            <span className="truncate">{t('scene3d.hint')}</span>
           </div>
         </div>
       )}
@@ -2441,9 +2444,6 @@ export default function Scene3D({ open, onClose, model, cols, rows, content, con
             {t('scene3d.fotoYok')}
           </p>
         )}
-        <p className="mt-2 text-center text-[11px] text-white/50 px-4 sm:px-8 m-0 pointer-events-none max-w-full">
-          {t('scene3d.hint')}
-        </p>
       </div>
 
       {/* model-viewer, gerçek cihazda dokunulduğunda Android'de Scene Viewer'ı,

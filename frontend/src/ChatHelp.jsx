@@ -59,10 +59,20 @@ export default function ChatHelp({ open, onClose }) {
     const kap = bodyRef.current
     const son = sonBalonRef.current
     if (!kap) return
+    /*
+     * AÇILIŞTA EN ÜST.
+     * Tek mesaj (karşılama) varken pencere en üstte açılıyor; ilk satır
+     * başlığın altında kalıp kesilmiyor.
+     */
+    if (msgs.length <= 1) {
+      kap.scrollTop = 0
+      return
+    }
     if (!son) {
       kap.scrollTop = kap.scrollHeight
       return
     }
+    /* offsetTop artık mesaj alanına göre (alan relative): başlık payı eklenmiyor. */
     kap.scrollTop = Math.max(0, son.offsetTop - 8)
   }, [msgs, open])
 
@@ -215,7 +225,7 @@ export default function ChatHelp({ open, onClose }) {
           </div>
 
           {/* Mesajlar */}
-          <div ref={bodyRef} className="flex-1 overflow-y-auto px-3.5 py-3 bg-neutral-50/70 dark:bg-[#12161d] flex flex-col gap-2.5">
+          <div ref={bodyRef} className="relative min-h-0 flex-1 overflow-y-auto px-3.5 py-3 bg-neutral-50/70 dark:bg-[#12161d] flex flex-col gap-2.5">
             {msgs.map((m, i) =>
               m.who === 'me' ? (
                 <div

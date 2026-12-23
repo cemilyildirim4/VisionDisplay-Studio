@@ -27,7 +27,6 @@ export default function DuvarIzgara({ dunya, tuvalW, tuvalH }) {
    * çıkmıyor.
    */
   const adim = enM > 24 ? 5 : enM > 10 ? 2 : enM > 2 ? 1 : enM > 0.8 ? 0.25 : 0.1
-  const yaz = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')).replace('.', ',')
 
   /*
    * SON KENAR HER ZAMAN ÇİZİLİYOR.
@@ -96,7 +95,7 @@ export default function DuvarIzgara({ dunya, tuvalW, tuvalH }) {
           strokeWidth="2.5"
           paintOrder="stroke"
         >
-          {yaz(c.x)} m
+          {Math.round(c.x * 100)} cm
         </text>
       ))}
     </svg>

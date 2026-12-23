@@ -55,7 +55,8 @@ const TAB_META = {
 
 // Model listesinde ekran yapılandırması yok; modelin KENDİ mesafesi gösterilir.
 // Ekran boyutuna göre değişen değer tuvalde ve Teknik Özellikler'de görünür.
-const viewingDistance = baseViewingDistance
+/* İzleme mesafesi cm olarak gösteriliyor. */
+const viewingDistance = (c) => Math.round((Number(baseViewingDistance(c)) || 0) * 100)
 
 // Bir seçenek: string veya { l, info, min, max }
 const optLabel = (o) => (typeof o === 'string' ? o : o.l)
@@ -329,7 +330,7 @@ const COMPARE_ROWS = [
   { key: 'compare.powerTypical', get: (c) => (c.powerTypicalWatts ? `${c.powerTypicalWatts} W` : '—') },
   { key: 'compare.powerMax', get: (c) => (c.powerMaxWatts ? `${c.powerMaxWatts} W` : '—') },
   { key: 'compare.refreshRate', get: (c) => (c.refreshRateHz ? `${c.refreshRateHz} Hz` : '—') },
-  { key: 'compare.viewingDistance', get: (c) => `${viewingDistance(c)} m` },
+  { key: 'compare.viewingDistance', get: (c) => `${viewingDistance(c)} cm` },
 ]
 
 const MAX_COMPARE = 4
@@ -523,7 +524,7 @@ export default function ModelSelectModal({ open, onClose, cabinets, onChoose, on
           `${c.brightnessNits} nit`,
           `${mmYazi(c.widthMm)} x ${mmYazi(c.heightMm)} x ${mmYazi(c.depthMm)} mm`,
           `${c.refreshRateHz} Hz`,
-          `${viewingDistance(c)} m`,
+          `${viewingDistance(c)} cm`,
         ]
 
   return (
@@ -814,7 +815,7 @@ export default function ModelSelectModal({ open, onClose, cabinets, onChoose, on
                         {[
                           ['compare.pitch', c.pixelPitchMm ? `${mmYazi(c.pixelPitchMm)} mm` : '—'],
                           ['compare.brightness', c.brightnessNits ? `${c.brightnessNits} nit` : '—'],
-                          ['compare.viewingDistance', `${viewingDistance(c)} m`],
+                          ['compare.viewingDistance', `${viewingDistance(c)} cm`],
                         ].map(([k, v]) => (
                           <div key={k} className="min-w-0">
                             <dt className="truncate text-neutral-400 dark:text-neutral-500">{t(k)}</dt>

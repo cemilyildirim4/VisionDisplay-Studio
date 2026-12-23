@@ -1024,7 +1024,7 @@ function HumanSilhouette({ height, showMeasure = true }) {
               whiteSpace: 'nowrap',
             }}
           >
-            {HUMAN_HEIGHT_M.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} m
+            {Math.round(HUMAN_HEIGHT_M * 100)} cm
           </span>
         </div>
       )}

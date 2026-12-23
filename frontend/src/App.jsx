@@ -190,7 +190,7 @@ import { icDortgen, duvarDunyasi, dunyaDortgeni } from './homografi.js'
 import { bolmeDilimleri } from './icerikBolme.js'
 import { kenarHaritasiCikar, yapisacakNokta } from './kenarBulucu.js'
 import { dogruKesisimi } from './alanKenar.js'
-import { viewingDistanceFor, mesafeYazisi } from './viewingDistance.js'
+import { viewingDistanceFor } from './viewingDistance.js'
 import { useSurukleme, kaymayiSinirla } from './hooks/useSurukleme.js'
 import { useYon } from './hooks/useYon.js'
 import { panoOlculeri, PANO_SAHNE_EN_M } from './Pano.jsx'
@@ -3046,6 +3046,37 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * ═══════════════════════════════════════════════════════════════
    */
   const [aracYazisi, setAracYazisi] = useState(false)
+  /*
+   * DİKEY TELEFONDA TEK MENÜ (☰).
+   * Üst şeritteki düğmeler dikey telefonda tek bir menü düğmesinde
+   * toplanıyor; basınca ikon + yazı olarak alt alta açılıyor, dışarı
+   * tıklayınca kapanıyor. Yatay telefonda ve masaüstünde düzen aynı.
+   */
+  const [dikeyTel, setDikeyTel] = useState(
+    () => typeof window !== 'undefined' && !!window.matchMedia?.('(orientation: portrait) and (max-width: 639px)').matches,
+  )
+  const [ustMenuAcik, setUstMenuAcik] = useState(false)
+  const ustMenuDugmeRef = useRef(null)
+  useEffect(() => {
+    if (!ustMenuAcik) return undefined
+    const disari = (e) => {
+      const hedef = e.target
+      if (ustMenuDugmeRef.current?.contains(hedef)) return
+      if (seritRef.current?.contains(hedef)) return
+      /* Dil ve hesap menülerinin açılır panelleri de içeride sayılıyor. */
+      if (hedef?.closest?.('[role="menu"], [role="listbox"], [role="dialog"]')) return
+      setUstMenuAcik(false)
+    }
+    document.addEventListener('pointerdown', disari)
+    return () => document.removeEventListener('pointerdown', disari)
+  }, [ustMenuAcik])
+  useEffect(() => {
+    const mq = window.matchMedia?.('(orientation: portrait) and (max-width: 639px)')
+    if (!mq) return undefined
+    const guncelle = () => { setDikeyTel(mq.matches); if (!mq.matches) setUstMenuAcik(false) }
+    mq.addEventListener?.('change', guncelle)
+    return () => mq.removeEventListener?.('change', guncelle)
+  }, [])
   const aracYaziRef = useRef(false)
   aracYaziRef.current = aracYazisi
   /*
@@ -9772,11 +9803,12 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   /* Panelde yazılan mesafenin ham metni (bkz. OlcuSihirbazi, aynı gerekçe). */
   const [mesafeYazi, setMesafeYazi] = useState(null)
   const mesafeGoster =
-    mesafeYazi ?? (izlemeMesafesi == null ? '' : mesafeYazisi(izlemeMesafesi))
+    mesafeYazi ?? (izlemeMesafesi == null ? '' : String(Math.round((Number(izlemeMesafesi) || 0) * 100)))
+  /* Mesafe kutuda cm yazılıyor; içeride metre. */
   const mesafeYaz = (metin) => {
     setMesafeYazi(metin)
     const n = Number(String(metin).replace(',', '.'))
-    if (Number.isFinite(n) && n >= 0.2) setIzlemeM(Math.round(n * 100) / 100)
+    if (Number.isFinite(n) && n >= 20) setIzlemeM(Math.round(n) / 100)
   }
   const mesafeAdim = (fark) => {
     setMesafeYazi(null)
@@ -12968,7 +13000,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       {/* Masaüstü: tek ekran yüksekliği. Mobil: içerik alt alta dizilip sayfa kayar. */}
       <div className="yatay-sayfa guvenli-alt min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col">
       {/* Başlık çubuğu — kurumsal logo + sayfa adı */}
-      <header ref={antetRef} className="bg-white dark:bg-[#121821] border-b border-neutral-200/80 dark:border-[#2a3342] px-3 sm:px-6 lg:px-6 py-2 sm:py-2.5 shrink-0 flex flex-row items-center justify-between gap-2 sm:gap-4">
+      <header ref={antetRef} className="relative bg-white dark:bg-[#121821] border-b border-neutral-200/80 dark:border-[#2a3342] px-3 sm:px-6 lg:px-6 py-2 sm:py-2.5 shrink-0 flex flex-row items-center justify-between gap-2 sm:gap-4">
         {/*
           ANTET VE MODEL YAN YANA.
 
@@ -13047,15 +13079,23 @@ function App({ theme, onToggleTheme: temaDegistir }) {
           olduğunda (1700 px ve üstü) açılıyor; altında düğmeler yalnız
           ikon ve adları ipucunda duruyor.
         */}
-        <div ref={seritRef} className="arac-serit flex min-w-0 flex-1 flex-nowrap items-center gap-1 sm:gap-1.5 2xl:gap-2 w-auto overflow-x-auto">
-<IconButton yazi={aracYazisi} active={hasModel} pasifNot={t('tool.modelGerek')} label={t('tool.reset')} onClick={() => hasModel && setResetConfirmOpen(true)}>
+        <div
+          ref={seritRef}
+          onClick={(e) => { if (dikeyTel && e.target.closest?.('.arac-dugme, .tema-dugme')) setUstMenuAcik(false) }}
+          className={
+            dikeyTel
+              ? `ust-menu absolute right-2 top-full z-[95] mt-1 w-[250px] flex-col items-stretch gap-1 rounded-xl border border-neutral-200 bg-white p-2 shadow-xl dark:border-[#2c333f] dark:bg-[#161b24] ${ustMenuAcik ? 'flex' : 'hidden'}`
+              : 'arac-serit flex min-w-0 flex-1 flex-nowrap items-center gap-1 sm:gap-1.5 2xl:gap-2 w-auto overflow-x-auto'
+          }
+        >
+<IconButton yazi={aracYazisi || dikeyTel} active={hasModel} pasifNot={t('tool.modelGerek')} label={t('tool.reset')} onClick={() => hasModel && setResetConfirmOpen(true)}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
               <path d="M4 4v4h4" />
             </svg>
           </IconButton>
           <IconButton
-            yazi={aracYazisi}
+            yazi={aracYazisi || dikeyTel}
             active={hasModel}
             pasifNot={t('tool.modelGerek')}
             label={showMeasurements ? t('tool.hideMeasures') : t('tool.showMeasures')}
@@ -13076,7 +13116,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             kopyaları aynı yere çıkıyordu; hangisinin ne yaptığı belli
             değildi. Tek giriş kaldı.
           */}
-          <IconButton yazi={aracYazisi} active={hasModel} pasifNot={t('tool.modelGerek')} label={t('cam.open')} onClick={() => hasModel && setArAcik(true)}>
+          <IconButton yazi={aracYazisi || dikeyTel} active={hasModel} pasifNot={t('tool.modelGerek')} label={t('cam.open')} onClick={() => hasModel && setArAcik(true)}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M3 8a2 2 0 0 1 2-2h2.2l1.2-2h7.2l1.2 2H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
               <circle cx="12" cy="12.5" r="3.4" />
@@ -13084,7 +13124,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
           </IconButton>
 
           {/* Gerçek 3D sahne (HDRI ışıklandırma + WebXR/model-viewer AR dışa aktarma) */}
-          <IconButton yazi={aracYazisi} active={hasModel} pasifNot={t('tool.modelGerek')} label={t('scene3d.open')} onClick={() => hasModel && setScene3dOpen(true)}>
+          <IconButton yazi={aracYazisi || dikeyTel} active={hasModel} pasifNot={t('tool.modelGerek')} label={t('scene3d.open')} onClick={() => hasModel && setScene3dOpen(true)}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
               <path d="M12 3v18M4 7.5l8 4.5 8-4.5" />
@@ -13094,7 +13134,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
           <span className="w-px h-6 bg-neutral-200 dark:bg-[#2c333f] mx-1 hidden xl:block" />
 
           {/* Teknik Özellikler (Bileşenler de içinde) */}
-          <IconButton yazi={aracYazisi} active={hasModel} pasifNot={t('tool.modelGerek')} label={t('sp.title')} onClick={() => hasModel && setSpecsOpen(true)}>
+          <IconButton yazi={aracYazisi || dikeyTel} active={hasModel} pasifNot={t('tool.modelGerek')} label={t('sp.title')} onClick={() => hasModel && setSpecsOpen(true)}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M5 6h14M5 12h14M5 18h9" />
             </svg>
@@ -13103,7 +13143,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
           <span className="w-px h-6 bg-neutral-200 dark:bg-[#2c333f] mx-1 hidden xl:block" />
 
           {/* Asistan — her zaman kullanılabilir, model gerekmez */}
-          <IconButton yazi={aracYazisi} active label={t('chat.button')} onClick={() => setChatOpen((o) => !o)}>
+          <IconButton yazi={aracYazisi || dikeyTel} active label={t('chat.button')} onClick={() => setChatOpen((o) => !o)}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4L3 21l1.1-4.4A8.4 8.4 0 1 1 21 11.5z" />
               <path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01" />
@@ -13118,8 +13158,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             onClick={temaDegistir}
             title={t(theme === 'dark' ? 'theme.toLight' : 'theme.toDark')}
             aria-label={t(theme === 'dark' ? 'theme.toLight' : 'theme.toDark')}
-            className="h-9 w-9 rounded-full border border-neutral-300 dark:border-[#39414f] text-neutral-500 dark:text-neutral-300 hover:border-brand hover:text-brand inline-flex items-center justify-center transition-colors shrink-0"
+            className="tema-dugme h-9 w-9 rounded-full border border-neutral-300 dark:border-[#39414f] text-neutral-500 dark:text-neutral-300 hover:border-brand hover:text-brand inline-flex items-center justify-center transition-colors shrink-0"
           >
+            <span className="ust-menu-yazi order-2">{t(theme === 'dark' ? 'theme.toLight' : 'theme.toDark')}</span>
             {theme === 'dark' ? (
               // Güneş — tıklayınca açık temaya döner
               <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -13134,13 +13175,34 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             )}
           </button>
 
-          <LanguageSelect value={lang} onChange={setLang} />
+          <div className="ust-menu-satir">
+            <span className="ust-menu-yazi">{t('ustMenu.dil')}</span>
+            <LanguageSelect value={lang} onChange={setLang} />
+          </div>
 
           <span className="w-px h-6 bg-neutral-200 dark:bg-[#2c333f] mx-1 hidden xl:block" />
 
           {/* Profil / rol menüsü — eski dişli (ayarlar) ikonunun yerini alır */}
-          <ProfileMenu />
+          <div className="ust-menu-satir">
+            <span className="ust-menu-yazi">{t('ustMenu.hesap')}</span>
+            <ProfileMenu />
+          </div>
         </div>
+        {dikeyTel && (
+          <button
+            ref={ustMenuDugmeRef}
+            type="button"
+            onClick={() => setUstMenuAcik((a) => !a)}
+            aria-expanded={ustMenuAcik}
+            aria-label={t('ustMenu.ac')}
+            title={t('ustMenu.ac')}
+            className={`ml-auto inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors ${ustMenuAcik ? 'border-brand bg-brand text-white' : 'border-neutral-300 text-neutral-600 dark:border-[#39414f] dark:text-neutral-300'}`}
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              {ustMenuAcik ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+            </svg>
+          </button>
+        )}
       </header>
       <BrandStripe />
       {/*
@@ -17319,10 +17381,10 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                                             value={mesafeGoster}
                                             onChange={(e) => mesafeYaz(e.target.value)}
                                             onBlur={() => setMesafeYazi(null)}
-                                            className="w-12 rounded-md border border-neutral-300 bg-white px-1 py-1 text-center text-[14px] font-semibold tabular-nums text-neutral-800 outline-none focus:border-brand dark:border-[#39414f] dark:bg-[#232936] dark:text-neutral-200"
+                                            className="w-14 rounded-md border border-neutral-300 bg-white px-1 py-1 text-center text-[14px] font-semibold tabular-nums text-neutral-800 outline-none focus:border-brand dark:border-[#39414f] dark:bg-[#232936] dark:text-neutral-200"
                                           />
                                           <span className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">
-                                            m
+                                            cm
                                           </span>
                                           <button
                                             type="button"
@@ -17601,8 +17663,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                       (izlemeM == null && !(scene === 'ozel' && ozelSahne)) ||
                         (scene === 'ozel' && ozelSahne && taslakKutu) ? (
                         <span className="text-[15px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-200">
-                          {mesafeYazisi(izlemeMesafesi)}{' '}
-                          m
+                          {Math.round((Number(izlemeMesafesi) || 0) * 100)}{' '}
+                          cm
                         </span>
                       ) : (
                         /*
@@ -17614,14 +17676,17 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                           Alt sınır 0,2 m'ye indi ve adım 0,1 m oldu; kutuya
                           elle istenen değer de yazılabiliyor.
                         */
-                        <Stepper
-                          value={izlemeMesafesi}
-                          onChange={setIzlemeM}
-                          min={0.2}
-                          max={scene === 'ozel' && ozelSahne ? 300 : 60}
-                          step={0.1}
-                          decimals={1}
-                        />
+                        <span className="flex items-center gap-1.5">
+                          <Stepper
+                            value={Math.round((Number(izlemeMesafesi) || 0) * 100)}
+                            onChange={(v) => setIzlemeM(Math.round(v) / 100)}
+                            min={20}
+                            max={scene === 'ozel' && ozelSahne ? 30000 : 6000}
+                            step={10}
+                            decimals={0}
+                          />
+                          <span className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">cm</span>
+                        </span>
                       )}
                     </div>
                     {/*
@@ -17696,10 +17761,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                           sığdığı en küçük mesafe doğrudan hesaplanabiliyor.
                         */}
                         {t('scene.needDistance')}{' '}
-                        {(Math.ceil((tasarimWm / KADRAJ_KATSAYISI) * 10) / 10)
-                          .toFixed(1)
-                          .replace('.', ',')}{' '}
-                        m
+                        {Math.ceil((tasarimWm / KADRAJ_KATSAYISI) * 10) * 10}{' '}
+                        cm
                       </p>
                     )}
                     {/* Fotoğrafta otomatik mesafe yok: ölçek ondan geliyor. */}

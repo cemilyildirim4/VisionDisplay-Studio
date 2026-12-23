@@ -557,12 +557,14 @@ function Sahne({
 /* ───────────────────────── panel parçaları ───────────────────────── */
 
 /* Sayı yazılırken değil Enter'da ya da kutudan çıkınca uygulanıyor. */
-function Sayi({ etiket, deger, onBitir, kapali = false, dar = false }) {
+function Sayi({ etiket, deger, onBitir, kapali = false, dar = false, metre = false }) {
   const [yazi, setYazi] = useState(null)
+  /* Yalnız duvar ölçüsü metre; diğer alanlar cm yazılıp metreye çevriliyor. */
+  const kat = metre ? 1 : 100
   const bitir = () => {
     if (yazi == null) return
     const v = oku(yazi)
-    if (yazi.trim() !== '' && Number.isFinite(v)) onBitir(v)
+    if (yazi.trim() !== '' && Number.isFinite(v)) onBitir(v / kat)
     setYazi(null)
   }
   return (
@@ -570,7 +572,7 @@ function Sayi({ etiket, deger, onBitir, kapali = false, dar = false }) {
       <span className={`text-[12px] leading-tight text-neutral-500 dark:text-neutral-400 ${dar ? 'font-semibold' : ''}`}>{etiket}</span>
       <span className="flex min-w-0 items-center rounded-lg border border-neutral-300 bg-white px-2 focus-within:border-brand dark:border-[#39414f] dark:bg-[#121821]">
         <input
-          value={yazi ?? yaz(deger)}
+          value={yazi ?? (metre ? yaz(deger) : cm(deger))}
           onFocus={(e) => e.currentTarget.select()}
           onChange={(e) => setYazi(e.target.value)}
           onBlur={bitir}
@@ -579,7 +581,7 @@ function Sayi({ etiket, deger, onBitir, kapali = false, dar = false }) {
           disabled={kapali}
           className="w-full min-w-0 bg-transparent py-1.5 text-[14px] tabular-nums text-neutral-800 outline-none disabled:opacity-45 dark:text-neutral-100"
         />
-        <span className="text-[12px] text-neutral-400">m</span>
+        <span className="text-[12px] text-neutral-400">{metre ? 'm' : 'cm'}</span>
       </span>
     </label>
   )
@@ -698,6 +700,12 @@ export default function SanalOda({
   }, [onKapat])
 
   const bak = (g) => { setGorunum(g); setSayac((n) => n + 1) }
+  /* Üstteki ipucu 3 sn sonra yavaşça kayboluyor; sahneyi kapatmasın. */
+  const [ipucuAcik, setIpucuAcik] = useState(true)
+  useEffect(() => {
+    const z = setTimeout(() => setIpucuAcik(false), 3000)
+    return () => clearTimeout(z)
+  }, [])
   const yerSec = (y) => {
     if (y === yer) return
     degis({
@@ -732,7 +740,7 @@ export default function SanalOda({
       <header className="flex shrink-0 items-center gap-3 border-b border-neutral-200 px-4 py-2.5 dark:border-[#2c333f]">
         <b className="text-[16px] font-semibold">{t('oda.baslik')}</b>
         <span className="hidden text-[13px] text-neutral-500 sm:inline dark:text-neutral-400">
-          {t('sanal.tasarim')}: {yaz(enM)} × {yaz(boyM)} m
+          {t('sanal.tasarim')}: {cm(enM)} × {cm(boyM)} cm
         </span>
         <button
           type="button"
@@ -743,8 +751,9 @@ export default function SanalOda({
         </button>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className="relative h-[45vh] shrink-0 touch-none lg:h-auto lg:min-w-0 lg:flex-1">
+      <div className="sanal-govde flex min-h-0 flex-1 flex-col lg:flex-row">
+        <div className="sanal-sahne relative flex h-[45vh] shrink-0 touch-none flex-col lg:h-auto lg:min-w-0 lg:flex-1">
+          <div className="relative min-h-0 flex-1">
           <Canvas shadows="soft" flat dpr={[1, 2]} camera={{ fov: FOV, near: 0.03, far: 400, position: [0, 1, 6] }}>
             <Sahne
               en={en}
@@ -764,7 +773,8 @@ export default function SanalOda({
               onKonum={dayamaYaz}
             />
           </Canvas>
-          <div className="absolute bottom-3 left-1/2 z-20 flex max-w-[95%] -translate-x-1/2 gap-1 whitespace-nowrap rounded-xl border border-neutral-200 bg-white/95 p-1 shadow-sm dark:border-[#2c333f] dark:bg-[#161b24]/95">
+          </div>
+          <div className="sanal-gorunum absolute bottom-3 left-1/2 z-20 flex max-w-[95%] -translate-x-1/2 gap-1 whitespace-nowrap rounded-xl border border-neutral-200 bg-white/95 p-1 shadow-sm dark:border-[#2c333f] dark:bg-[#161b24]/95">
             {[
               ['karsi', 'oda.karsidan'],
               ['kose', 'oda.koseden'],
@@ -776,7 +786,7 @@ export default function SanalOda({
                 type="button"
                 onClick={() => bak(g)}
                 aria-pressed={gorunum === g}
-                className={`rounded-lg px-3 py-1.5 text-[12.5px] font-semibold ${
+                className={`sanal-gorunum-dugme rounded-lg px-3 py-1.5 text-[12.5px] font-semibold ${
                   gorunum === g ? 'bg-brand text-white' : 'text-neutral-600 hover:text-brand dark:text-neutral-300'
                 }`}
               >
@@ -784,20 +794,22 @@ export default function SanalOda({
               </button>
             ))}
           </div>
-          <p className="pointer-events-none absolute left-1/2 top-3 z-20 m-0 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/80 px-3 py-1 text-[12px] text-neutral-600 dark:bg-black/50 dark:text-neutral-300">
+          <p className={`pointer-events-none absolute left-1/2 top-3 z-20 m-0 max-w-[95%] -translate-x-1/2 truncate whitespace-nowrap rounded-full bg-white/80 px-3 py-1 text-[12px] text-neutral-600 transition-opacity duration-1000 dark:bg-black/50 dark:text-neutral-300 ${ipucuAcik ? 'opacity-100' : 'opacity-0'}`}>
             {t('sanal.ipucuDon')}
           </p>
         </div>
 
-        <aside className="min-h-0 flex-1 overflow-y-auto border-t border-neutral-200 bg-[#f7f9fc] lg:w-[340px] lg:flex-none lg:border-l lg:border-t-0 dark:border-[#2c333f] dark:bg-[#121821]">
+        <aside className="sanal-panel min-h-0 flex-1 overflow-y-auto border-t border-neutral-200 bg-[#f7f9fc] lg:w-[340px] lg:flex-none lg:border-l lg:border-t-0 dark:border-[#2c333f] dark:bg-[#121821]">
           <Bolum baslik={t('oda.duvarOlcusu')}>
             <div className="flex gap-2">
               <Sayi
+                metre
                 etiket={t('sanal.duvarEn')}
                 deger={en}
                 onBitir={(v) => v > 0 && onDuvar?.(sinirla(v, duvarEnAz, 40), boy)}
               />
               <Sayi
+                metre
                 etiket={t('sanal.duvarBoy')}
                 deger={boy}
                 onBitir={(v) => v > 0 && onDuvar?.(en, sinirla(v, duvarBoyAz, 40))}

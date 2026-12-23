@@ -55,6 +55,9 @@ const dict = {
   'app.langLabel': { tr: 'Dil seçimi', en: 'Language', ar: 'اللغة' },
 
   // ---------- Profil menüsü / roller ----------
+  'ustMenu.ac': { tr: 'Menü', en: 'Menu', ar: 'القائمة' },
+  'ustMenu.dil': { tr: 'Dil', en: 'Language', ar: 'اللغة' },
+  'ustMenu.hesap': { tr: 'Hesap', en: 'Account', ar: 'الحساب' },
   'profile.menu': { tr: 'Hesap menüsü', en: 'Account menu', ar: 'قائمة الحساب' },
   'profile.controlCenter': { tr: 'Kontrol Merkezi', en: 'Control Center', ar: 'مركز التحكم' },
   'profile.adminPanel': { tr: 'Yönetim Paneli', en: 'Admin Panel', ar: 'لوحة الإدارة' },
@@ -641,7 +644,7 @@ const dict = {
   'sanal.sigmiyor': { tr: 'Ekran duvardan büyük. Duvar ölçüsünü büyütün.', en: 'The screen is larger than the wall. Enlarge the wall.', ar: 'الشاشة أكبر من الجدار. كبّر مقاس الجدار.' },
   'sanal.ortala': { tr: 'Duvarın ortasına al', en: 'Center on the wall', ar: 'توسيط على الجدار' },
   'sanal.konum': { tr: 'Ekranın konumu', en: 'Screen position', ar: 'موضع الشاشة' },
-  'sanal.konumNot': { tr: 'Duvarın kenarlarına kaç metre boşluk kalacağını yazın ya da ekranı sürükleyin.', en: 'Enter it as you would measure on site. Clicking the wall fills the boxes too.', ar: 'أدخله كما تقيسه في الموقع. النقر على الجدار يملأ الحقول أيضًا.' },
+  'sanal.konumNot': { tr: 'Duvarın kenarlarına kaç santimetre boşluk kalacağını yazın ya da ekranı sürükleyin.', en: 'Enter it as you would measure on site. Clicking the wall fills the boxes too.', ar: 'أدخله كما تقيسه في الموقع. النقر على الجدار يملأ الحقول أيضًا.' },
   'sanal.bosluk_sol': { tr: 'Sol boşluk', en: 'Left gap', ar: 'الفراغ الأيسر' },
   'sanal.bosluk_sag': { tr: 'Sağ boşluk', en: 'Right gap', ar: 'الفراغ الأيمن' },
   'sanal.bosluk_alt': { tr: 'Alt boşluk (yerden)', en: 'Bottom gap (from floor)', ar: 'الفراغ السفلي (من الأرض)' },
@@ -2025,7 +2028,7 @@ const dict = {
   'wiz.budget': { tr: 'Kabin bütçesi (USD, isteğe bağlı)', en: 'Cabinet budget (USD, optional)', ar: 'ميزانية الخزانة (دولار، اختياري)' },
   'wiz.budgetPlaceholder': { tr: 'Boş bırakılırsa fiyat sıralamayı etkilemez', en: 'Leave empty to ignore price', ar: 'اتركه فارغًا لتجاهل السعر' },
   'wiz.featuredHint': { tr: ' Stokta öne çıkan model.', en: ' Featured stock model.', ar: ' طراز مميز في المخزون.' },
-  'wiz.whyPrimary': { tr: '{place} kullanımı için uygun; P{pitch} izleme mesafesi (~{distance} m) kuralına oturuyor.{featured}', en: 'Fits {place} use; P{pitch} matches the ~{distance} m viewing-distance rule.{featured}', ar: 'يناسب الاستخدام {place}؛ P{pitch} يوافق قاعدة مسافة المشاهدة (~{distance} م).{featured}' },
+  'wiz.whyPrimary': { tr: '{place} kullanımı için uygun; P{pitch} izleme mesafesi (~{distance} cm) kuralına oturuyor.{featured}', en: 'Fits {place} use; P{pitch} matches the ~{distance} cm viewing-distance rule.{featured}', ar: 'يناسب الاستخدام {place}؛ P{pitch} يوافق قاعدة مسافة المشاهدة (~{distance} سم).{featured}' },
   'wiz.whyAltCheaper': { tr: '{code} ana öneriden daha ekonomik bir kabin fiyatı sunar.', en: '{code} is a more economical cabinet price than the primary pick.', ar: '{code} يقدم سعر خزانة أكثر اقتصادية من الاختيار الرئيسي.' },
   'wiz.whyAltFiner': { tr: '{code} daha ince pitch ile aynı mesafede daha keskin görüntü verir.', en: '{code} uses a finer pitch for a sharper image at the same distance.', ar: '{code} يستخدم مسافة بكسل أدق لصورة أحدّ على نفس المسافة.' },
   'wiz.whyAltOther': { tr: '{code} teknik uyum veya stok önceliği açısından bir sonraki uygun seçenek.', en: '{code} is the next-best fit on technical match or stock priority.', ar: '{code} هو الخيار المناسب التالي من حيث التوافق التقني أو أولوية المخزون.' },
@@ -2041,9 +2044,9 @@ const dict = {
   'wiz.purpose.studio': { tr: 'Stüdyo / Sanal Prodüksiyon', en: 'Studio / Virtual Production', ar: 'استوديو / إنتاج افتراضي' },
   'wiz.place.indoor': { tr: 'İç Mekan', en: 'Indoor', ar: 'داخلي' },
   'wiz.place.outdoor': { tr: 'Dış Mekan', en: 'Outdoor', ar: 'خارجي' },
-  'wiz.distance.close': { tr: 'Yakın (< 3 m)', en: 'Close (< 3 m)', ar: 'قريب (< 3 م)' },
-  'wiz.distance.mid': { tr: 'Orta (3–8 m)', en: 'Medium (3–8 m)', ar: 'متوسط (3–8 م)' },
-  'wiz.distance.far': { tr: 'Uzak (8 m+)', en: 'Far (8 m+)', ar: 'بعيد (8 م+)' },
+  'wiz.distance.close': { tr: 'Yakın (< 300 cm)', en: 'Close (< 300 cm)', ar: 'قريب (< 300 سم)' },
+  'wiz.distance.mid': { tr: 'Orta (300–800 cm)', en: 'Medium (300–800 cm)', ar: 'متوسط (300–800 سم)' },
+  'wiz.distance.far': { tr: 'Uzak (800 cm+)', en: 'Far (800 cm+)', ar: 'بعيد (800 سم+)' },
 
   // Tablo sütunları
   'col.modelName': { tr: 'Model Adı', en: 'Model Name', ar: 'اسم الطراز' },
