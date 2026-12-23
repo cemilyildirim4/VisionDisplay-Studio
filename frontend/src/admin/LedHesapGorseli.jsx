@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { LED_GRADIENT, ledDotSize } from '../content.js'
 import LedDotsCanvas from '../LedDotsCanvas.jsx'
-import { fitPreview, fmtMm, fmtNum, wallGapsMm } from './adminCalculations.js'
+import { cmSayi, fitPreview, fmtMm, fmtNum, wallGapsMm } from './adminCalculations.js'
 
 function Satir({ etiket, deger }) {
   return (
@@ -12,7 +12,7 @@ function Satir({ etiket, deger }) {
   )
 }
 
-function BoslukPaneli({ gaps, cols, rows }) {
+function BoslukPaneli({ gaps, cols, rows, panelWmm, panelHmm }) {
   const yataySifir = !(gaps.leftoverWmm > 0)
   const dikeySifir = !(gaps.leftoverHmm > 0)
   return (
@@ -39,7 +39,7 @@ function BoslukPaneli({ gaps, cols, rows }) {
             <Satir etiket="Sol kenar" deger={fmtMm(gaps.leftMm)} />
             <Satir etiket="Sağ kenar" deger={fmtMm(gaps.rightMm)} />
             <p className="m-0 mt-1 text-[12.5px] tabular-nums text-neutral-500 dark:text-neutral-400">
-              {gaps.screenWmm} + {gaps.leftMm} + {gaps.rightMm} = {gaps.wallWmm} mm
+              {cmSayi(gaps.screenWmm)} + {cmSayi(gaps.leftMm)} + {cmSayi(gaps.rightMm)} = {cmSayi(gaps.wallWmm)} cm
             </p>
           </>
         )}
@@ -59,7 +59,7 @@ function BoslukPaneli({ gaps, cols, rows }) {
             <Satir etiket="Üst kenar" deger={fmtMm(gaps.topMm)} />
             <Satir etiket="Alt kenar" deger={fmtMm(gaps.bottomMm)} />
             <p className="m-0 mt-1 text-[12.5px] tabular-nums text-neutral-500 dark:text-neutral-400">
-              {gaps.screenHmm} + {gaps.topMm} + {gaps.bottomMm} = {gaps.wallHmm} mm
+              {cmSayi(gaps.screenHmm)} + {cmSayi(gaps.topMm)} + {cmSayi(gaps.bottomMm)} = {cmSayi(gaps.wallHmm)} cm
             </p>
           </>
         )}
@@ -67,6 +67,9 @@ function BoslukPaneli({ gaps, cols, rows }) {
 
       <div className="mt-auto border-t border-neutral-100 pt-3 dark:border-[#242b36]">
         <Satir etiket="Kabin" deger={`${cols} × ${rows}`} />
+        {panelWmm > 0 && panelHmm > 0 && (
+          <Satir etiket="Panel" deger={`${cmSayi(panelWmm)} × ${cmSayi(panelHmm)} cm`} />
+        )}
         <p className="m-0 mt-2 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
           Soldaki çerçeve duvarın oranı; içindeki siyah yüzey LED ekrandır. Duvar ölçüsü değişince çerçeve
           aynı alanda kalır, LED onun içinde küçülür veya büyür.
@@ -89,6 +92,8 @@ export default function LedHesapGorseli({
   overflow = false,
   measure = null,
   screenType = 'flat',
+  panelWmm = 0,
+  panelHmm = 0,
 }) {
   const boxRef = useRef(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
@@ -221,7 +226,7 @@ export default function LedHesapGorseli({
         </div>
 
         {gaps && (
-          <BoslukPaneli gaps={gaps} cols={nCols} rows={nRows} />
+          <BoslukPaneli gaps={gaps} cols={nCols} rows={nRows} panelWmm={panelWmm} panelHmm={panelHmm} />
         )}
       </div>
     </div>

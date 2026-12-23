@@ -102,8 +102,8 @@ kontrol('320 mm panelde LED 4800×2880', mm320.widthMm === 4800 && mm320.heightM
 kontrol('5×3 duvarda yatay boşluk 200', d320 && d320.leftoverWmm === 200 && d320.leftMm === 100 && d320.rightMm === 100)
 kontrol('5×3 duvarda dikey boşluk 120', d320 && d320.leftoverHmm === 120 && d320.topMm === 60 && d320.bottomMm === 60)
 kontrol('LED + boşluk = duvar 5000×3000', d320.screenWmm + d320.leftoverWmm === 5000 && d320.screenHmm + d320.leftoverHmm === 3000)
-kontrol('2880 mm 2,88 m sanılmasın', fmtMm(2880) === '2880 mm')
-kontrol('ölçü metre ve mm birlikte', fmtWh(4800, 2880).m.includes('4,80') && fmtWh(4800, 2880).mm === '4800 × 2880 mm')
+kontrol('2880 mm cm yazılır', fmtMm(2880) === '288 cm')
+kontrol('ölçü metre ve cm birlikte', fmtWh(4800, 2880).m.includes('4,80') && fmtWh(4800, 2880).cm === '480 × 288 cm')
 
 const p320px = { widthMm: 320, heightMm: 160, pixelWidth: 256, pixelHeight: 128 }
 const ory = orientedCabin(p320px, true)

@@ -12,6 +12,7 @@ import {
   calculationsReadyError,
   cabinModuleMm,
   dizilimKartlari,
+  cmSayi,
   fmtNum,
   fmtPx,
   fmtWh,
@@ -155,6 +156,10 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
     [oriented, cols, rows],
   )
   const duvarDolu = cols >= maxCols || rows >= maxRows
+  const panelMm = oriented ? cabinModuleMm(oriented) : null
+  const panelCmYazi = panelMm
+    ? `${cmSayi(panelMm.widthMm)} × ${cmSayi(panelMm.heightMm)} cm`
+    : '—'
 
   const uygulaDizilim = (yon) => {
     const d = dizilim?.[yon]
@@ -231,11 +236,17 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
             {cabins.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
-                {c.widthMm && c.heightMm ? ` · ${c.widthMm}×${c.heightMm} mm` : ''}
+                {c.widthMm && c.heightMm ? ` · ${c.widthMm / 10}×${c.heightMm / 10} cm` : ''}
               </option>
             ))}
           </select>
         </label>
+        {panelMm && (
+          <p className="m-0 -mt-2 max-w-xl text-[13px] tabular-nums text-neutral-600 dark:text-neutral-300">
+            Panel: <strong>{panelCmYazi}</strong>
+            {portrait ? ' (dikey)' : ' (yatay)'}
+          </p>
+        )}
 
         {cabin && (
           <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(280px,22rem)_minmax(0,1fr)]">
@@ -257,6 +268,7 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
               duvarDolu={duvarDolu}
               onFitToWall={duvaraSigdir}
               actualMm={actualMm}
+              panelMm={panelMm}
               specs={specs}
               dizilim={dizilim}
               portrait={portrait}
@@ -272,6 +284,8 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
               overflow={fits === false}
               measure={measure}
               screenType={screenType}
+              panelWmm={panelMm?.widthMm}
+              panelHmm={panelMm?.heightMm}
             />
           </div>
         )}
@@ -307,10 +321,11 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
         </span>
         <span>
           Panel: <strong className="tabular-nums">{cols * rows}</strong>
+          <span className="text-neutral-500"> ({panelCmYazi})</span>
         </span>
         <span>
           Gerçek ekran: <strong className="tabular-nums">{ekranYazi.m}</strong>
-          <span className="text-neutral-500"> ({ekranYazi.mm})</span>
+          <span className="text-neutral-500"> ({ekranYazi.cm})</span>
         </span>
         {fits === false && (
           <span className="text-amber-700 dark:text-amber-300">LED ölçüleri duvarı aşıyor.</span>
@@ -335,6 +350,7 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
               Özellikler
             </h3>
             <SpecRow label="Kabin / panel" value={result?.cabinModelName || cabin?.name || '—'} />
+            <SpecRow label="Panel ölçüsü" value={panelCmYazi} />
             <SpecRow label="Ekran türü" value={screenType === 'curved' ? 'Dışa kavisli' : screenType === 'curvedIn' ? 'İçe kavisli' : 'Düz'} />
             <SpecRow label="Dizilim" value={portrait ? 'Dikey' : 'Yatay'} />
             <SpecRow

@@ -197,6 +197,7 @@ export default function EkranAyarKarti({
   duvarDolu,
   onFitToWall,
   actualMm,
+  panelMm,
   specs,
   dizilim,
   portrait,
@@ -288,7 +289,12 @@ export default function EkranAyarKarti({
           >
             Duvara sığdır
           </button>
-          <div className="mt-1 text-[13.5px] tabular-nums text-neutral-600 dark:text-neutral-300">
+          {panelMm && (
+            <div className="mt-1 text-[13px] tabular-nums text-neutral-500 dark:text-neutral-400">
+              Panel {cmYazi(panelMm.widthMm / 10)} × {cmYazi(panelMm.heightMm / 10)} cm
+            </div>
+          )}
+          <div className="mt-0.5 text-[13.5px] tabular-nums text-neutral-600 dark:text-neutral-300">
             En {cmYazi(actualMm.widthMm / 10)} × Boy {cmYazi(actualMm.heightMm / 10)} cm
             {specs?.resW > 0 && ` · ${fmtPx(specs.resW)} × ${fmtPx(specs.resH)} piksel`}
           </div>

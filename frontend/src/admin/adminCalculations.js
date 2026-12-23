@@ -217,20 +217,32 @@ export function fmtNum(n, digits = 2) {
   return v.toLocaleString('tr-TR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 
-export function fmtMm(n) {
-  const v = Math.round(Number(n))
+/** mm değeri, gruplamasız cm yazısı (2880 mm → "288 cm"). */
+export function cmSayi(mm) {
+  const v = Number(mm)
   if (!Number.isFinite(v)) return '—'
-  /* Grup yok: 2880 → "2.880 mm" 2,88 m sanılıyordu. */
-  return `${v} mm`
+  const cm = v / 10
+  const d = Math.abs(cm - Math.round(cm)) < 0.05 ? 0 : 1
+  return cm.toLocaleString('tr-TR', {
+    minimumFractionDigits: d,
+    maximumFractionDigits: d,
+    useGrouping: false,
+  })
 }
 
-/** Duvar / LED tam ölçü: metre ve milimetre birlikte. */
+export function fmtMm(n) {
+  const s = cmSayi(n)
+  return s === '—' ? '—' : `${s} cm`
+}
+
+/** Duvar / LED tam ölçü: metre ve santimetre birlikte. */
 export function fmtWh(wMm, hMm) {
   const w = Math.round(Number(wMm) || 0)
   const h = Math.round(Number(hMm) || 0)
   return {
     m: `${fmtNum(w / 1000, 2)} × ${fmtNum(h / 1000, 2)} m`,
-    mm: `${w} × ${h} mm`,
+    mm: `${cmSayi(w)} × ${cmSayi(h)} cm`,
+    cm: `${cmSayi(w)} × ${cmSayi(h)} cm`,
   }
 }
 
