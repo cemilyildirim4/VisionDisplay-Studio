@@ -89,7 +89,7 @@ function RecCard({ rec, badge, why, pickLabel, onPick }) {
           ) : null}
           <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
             {cab.pixelPitchMm ? `P${mmYazi(cab.pixelPitchMm)} · ` : ''}
-            {cab.brightnessNits ? `${cab.brightnessNits} nits · ` : ''}
+            {cab.brightnessNits ? `${cab.brightnessNits} nit · ` : ''}
             {cab.ipRating ? `IP${cab.ipRating} · ` : ''}
             {Math.round((Number(baseViewingDistance(cab)) || 0) * 100)} cm
           </div>
@@ -154,7 +154,7 @@ export default function RecommendationWizard({ open, onClose, cabinets, onChoose
     ? fill(t('wiz.whyPrimary'), {
         place: t(place.labelKey),
         pitch: String(ranked.primary.cab.pixelPitchMm ?? '—'),
-        distance: String(Math.round(distance.meters * 100)),
+        distance: String(Math.round((Number(baseViewingDistance(ranked.primary.cab)) || 0) * 100)),
         featured: ranked.primary.cab.featured ? t('wiz.featuredHint') : '',
       })
     : ''
@@ -279,6 +279,11 @@ export default function RecommendationWizard({ open, onClose, cabinets, onChoose
               </label>
               {/* Kartlar alt alta: yan yana dizilince ikisi de daralıyordu. */}
               <div className="flex flex-col gap-2.5">
+                {ranked.vitrinParlakYok && (
+                  <p className="m-0 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                    {t('wiz.vitrinParlaklik')}
+                  </p>
+                )}
                 {ranked.primary && (
                   <RecCard
                     rec={ranked.primary}

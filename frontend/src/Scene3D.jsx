@@ -1153,7 +1153,7 @@ export const ODA_DERINLIK_M = 10
  * Fotoğraf GERİLMİYOR: dokunun ortası birebir duruyor, uzayan paylarda
  * kenar pikseli devam ediyor (bkz. SceneContent, ClampToEdgeWrapping).
  */
-const FOTO_PAYI = 1.6
+const FOTO_PAYI = 3
 
 function Oda3D({ olcu, doku = null }) {
   /* Oda tasarımdan her yönde en az 2 m büyük; tasarım büyüdükçe büyüyor. */
@@ -1270,7 +1270,7 @@ function Oda3D({ olcu, doku = null }) {
   )
 }
 
-function SceneContent({ model, cols, rows, content, contentUrl, onReady, screenType, curveAmount, leftCols, rightCols, lYon, screens, grupTipi, oda = false, arkaFoto = null, bakis = null }) {
+function SceneContent({ model, cols, rows, content, contentUrl, onReady, screenType, curveAmount, leftCols, rightCols, lYon, screens, grupTipi, oda = false, arkaFoto = null, bakis = null, fotoYerlesim = null }) {
   const { camera } = useThree()
   /* Arka plan fotoğrafı arka duvarın dokusu (bkz. Oda3D). */
   const [odaDoku, setOdaDoku] = useState(null)
@@ -1307,6 +1307,33 @@ function SceneContent({ model, cols, rows, content, contentUrl, onReady, screenT
   const kontrol = useThree((d) => d.controls)
   /* Tasarımın gerçek sınır kutusu — hem kamera hem oda buradan. */
   const [olcu, setOlcu] = useState(null)
+  /* Kendi fotoğrafım: fotoğraf düzlemi (bkz. fotoYerlesim). */
+  const [fotoDuzlem, setFotoDuzlem] = useState(null)
+  /*
+   * Fotoğraf ortada kendi oranında; çevresi aynalanarak devam ediyor:
+   * döndürünce kenarda siyah boşluk görünmüyor.
+   */
+  const FOTO_KAT = 7
+  const fotoVar = !!fotoYerlesim
+  const fotoDoku = useMemo(() => {
+    if (!odaDoku || !fotoVar) return null
+    const d2 = odaDoku.clone()
+    d2.wrapS = THREE.MirroredRepeatWrapping
+    d2.wrapT = THREE.MirroredRepeatWrapping
+    d2.repeat.set(FOTO_KAT, FOTO_KAT)
+    d2.offset.set(-(FOTO_KAT - 1) / 2, -(FOTO_KAT - 1) / 2)
+    d2.needsUpdate = true
+    return d2
+  }, [odaDoku, fotoVar])
+  useEffect(() => () => fotoDoku?.dispose?.(), [fotoDoku])
+  const fotoDonus = fotoYerlesim
+    ? new THREE.Euler(
+        (fotoYerlesim.egim * Math.PI) / 180,
+        (fotoYerlesim.yaw * Math.PI) / 180,
+        (-fotoYerlesim.donme * Math.PI) / 180,
+        'ZXY',
+      )
+    : null
   const cabinetCount = screens?.length
     ? screens.reduce((acc, s) => acc + Math.max(1, s.cols || 1) * Math.max(1, s.rows || 1), 0)
     : cols * rows
@@ -1354,6 +1381,32 @@ function SceneContent({ model, cols, rows, content, contentUrl, onReady, screenT
     const boyut = kutu.getSize(new THREE.Vector3())
     const merkez = kutu.getCenter(new THREE.Vector3())
     if (!(boyut.x > 0) || !(boyut.y > 0)) return
+    /*
+     * KENDİ FOTOĞRAFIM — YERLEŞİM AYNEN.
+     * Fotoğraf tasarımın hemen arkasında, fotoğraftaki ölçeğiyle duruyor;
+     * tasarımın merkezi fotoğrafta yerleştirildiği noktada. Kamera fotoğrafın
+     * tamamını görecek uzaklıkta, ortasına bakıyor.
+     */
+    if (fotoYerlesim) {
+      const pz = kutu.min.z - 0.03
+      const cx = merkez.x + (0.5 - fotoYerlesim.fx) * fotoYerlesim.enM
+      const cy = merkez.y + (fotoYerlesim.fy - 0.5) * fotoYerlesim.boyM
+      setFotoDuzlem({ cx, cy, z: pz, w: fotoYerlesim.enM, h: fotoYerlesim.boyM })
+      setOlcu(null)
+      const dYari = ((camera.fov || 45) / 2) * (Math.PI / 180)
+      const yYari = Math.atan(Math.tan(dYari) * (camera.aspect || 1.6))
+      const L = Math.max(fotoYerlesim.boyM / 2 / Math.tan(dYari), fotoYerlesim.enM / 2 / Math.tan(yYari)) * 1.02
+      camera.position.set(cx, cy, pz + L)
+      camera.near = Math.max(0.02, L / 200)
+      camera.far = Math.max(60, L * 20)
+      camera.updateProjectionMatrix()
+      if (kontrol?.target) {
+        kontrol.target.set(cx, cy, pz)
+        kontrol.update?.()
+      }
+      return
+    }
+    setFotoDuzlem(null)
     /*
      * EKRAN DUVARA ASILI, ZEMİNE DEĞİL.
      *
@@ -1429,7 +1482,7 @@ function SceneContent({ model, cols, rows, content, contentUrl, onReady, screenT
       kontrol.update?.()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [camera, kontrol, screens, cols, rows, screenType, curveAmount, grupTipi, model, oda, bakis?.yaw, bakis?.egim])
+  }, [camera, kontrol, screens, cols, rows, screenType, curveAmount, grupTipi, model, oda, bakis?.yaw, bakis?.egim, fotoYerlesim?.enM, fotoYerlesim?.boyM, fotoYerlesim?.fx, fotoYerlesim?.fy, fotoYerlesim?.yaw, fotoYerlesim?.egim, fotoYerlesim?.donme])
 
   return (
     <>
@@ -1443,7 +1496,7 @@ function SceneContent({ model, cols, rows, content, contentUrl, onReady, screenT
       <ambientLight intensity={0.35} />
       <directionalLight position={[3, 4, 5]} intensity={1.1} castShadow />
 
-      <group ref={urunRef}>
+      <group ref={urunRef} rotation={fotoDonus || [0, 0, 0]}>
         <CabinetGrid
           model={model}
           cols={cols}
@@ -1462,7 +1515,13 @@ function SceneContent({ model, cols, rows, content, contentUrl, onReady, screenT
       </group>
 
       {/* Çizilmiş oda — fotoğraf varsa arka duvarın dokusu (bkz. Oda3D). */}
-      {oda && <Oda3D olcu={olcu} doku={odaDoku} />}
+      {oda && !fotoYerlesim && <Oda3D olcu={olcu} doku={odaDoku} />}
+      {fotoYerlesim && fotoDuzlem && fotoDoku && (
+        <mesh position={[fotoDuzlem.cx, fotoDuzlem.cy, fotoDuzlem.z]}>
+          <planeGeometry args={[fotoDuzlem.w * FOTO_KAT, fotoDuzlem.h * FOTO_KAT]} />
+          <meshBasicMaterial map={fotoDoku} toneMapped={false} />
+        </mesh>
+      )}
 
       {/*
         ZEMİN GÖLGESİ — tasarımın hemen altında.
@@ -1476,7 +1535,7 @@ function SceneContent({ model, cols, rows, content, contentUrl, onReady, screenT
         Sabit 10 m'lik düzlem, tasarımın hemen altında havada duran koyu bir
         levha gibi görünüyordu (ekran duvara asılı olduğu için altı boş).
       */}
-      <ContactShadows
+      {!fotoYerlesim && <ContactShadows
         position={[
           oda ? olcu?.merkez?.x || 0 : 0,
           oda
@@ -1488,7 +1547,7 @@ function SceneContent({ model, cols, rows, content, contentUrl, onReady, screenT
         scale={oda ? Math.max(4, (olcu?.w || 1) * 2.4) : 10}
         blur={2}
         far={oda ? 3 : 2}
-      />
+      />}
     </>
   )
 }
@@ -1761,7 +1820,7 @@ function ArkaPlanDugme({ onClick, etiket, deger, aktif = false, pasif = false })
 /* "AR'da Gör" düğmesi kaldırıldı; geri açmak için true yap. */
 const AR_DUGMESI = false
 
-export default function Scene3D({ open, onClose, model, cols, rows, content, contentUrl, screenType = 'flat', curveAmount = 60, leftCols, rightCols, lYon = 'ice', screens, grupTipi = null, sahneFoto = null, kullaniciFoto = null, onOpenCamera, onSaved, bakis = null }) {
+export default function Scene3D({ open, onClose, model, cols, rows, content, contentUrl, screenType = 'flat', curveAmount = 60, leftCols, rightCols, lYon = 'ice', screens, grupTipi = null, sahneFoto = null, kullaniciFoto = null, onOpenCamera, onSaved, bakis = null, fotoYerlesim = null }) {
   const { t } = useLang()
   const { onReady, exportAndOpen, close, viewerUrl, iosUrl, busy, uyari, setUyari } = useGlbAr()
   /* Tasarımda köşe var mı: tek ekranın kendi türü ya da listedeki herhangi biri. */
@@ -2335,6 +2394,7 @@ export default function Scene3D({ open, onClose, model, cols, rows, content, con
           screens={screens}
           grupTipi={grupTipi}
           bakis={bakis}
+          fotoYerlesim={kullaniciFoto && arkaFoto === kullaniciFoto ? fotoYerlesim : null}
           /*
            * ODA HER ZAMAN ÇİZİLİYOR — ÖLÇEK BURADAN OKUNUYOR.
            *

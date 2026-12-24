@@ -14,6 +14,8 @@
 
 export const PITCH_COARSE_RATIO = 1.5
 export const PITCH_FINE_RATIO = 0.35
+/* Vitrin / güneş alan cam: en az bu kadar parlaklık önerilir (nit). */
+export const VITRIN_NIT = 2500
 
 function clamp01(n) {
   return Math.max(0, Math.min(1, n))
@@ -81,8 +83,11 @@ function techScore(cab, { outdoor, distanceM, purpose }) {
   const pitchPts = finerOk ? Math.max(pitchFit, 0.62) : pitchFit
 
   const nits = Number(cab.brightnessNits) || 0
-  const ideal = outdoor ? 5500 : 800
-  const nitsFit = 1 - clamp01(Math.abs(nits - ideal) / Math.max(ideal, 1))
+  const ideal = outdoor ? 5500 : purpose?.id === 'retail' ? VITRIN_NIT : 800
+  /* Vitrinde ideali aşan parlaklık ceza değil: güneş alan camda fazlası iyidir. */
+  const nitsFit = purpose?.id === 'retail' && nits >= ideal
+    ? 1
+    : 1 - clamp01(Math.abs(nits - ideal) / Math.max(ideal, 1))
 
   let cat = 0.5
   if (purpose?.category && cab.category === purpose.category) cat = 1
@@ -121,11 +126,22 @@ export function rankCabinets(cabinets, query) {
     const total = reason ? 0 : 0.4 * targetPts + 0.4 * techPts + 0.2 * pricePts
     return { cab, reason, targetPts, techPts, pricePts, total }
   })
-  const passed = scored.filter((x) => !x.reason).sort((a, b) => b.total - a.total)
+  /*
+   * VİTRİNDE PARLAKLIK ÖNDE.
+   * Perakende vitrin seçilince en az VITRIN_NIT parlaklıktaki modeller
+   * listenin başına geçiyor; kendi aralarında puanla sıralanıyor.
+   */
+  const vitrin = query?.purpose?.id === 'retail'
+  const parlak = (x) => (vitrin && (Number(x.cab.brightnessNits) || 0) >= VITRIN_NIT ? 1 : 0)
+  const passed = scored
+    .filter((x) => !x.reason)
+    .sort((a, b) => parlak(b) - parlak(a) || b.total - a.total)
   return {
     passed,
     eliminated: scored.filter((x) => x.reason),
     primary: passed[0] || null,
+    /* Vitrin seçildi ama yeterince parlak model yok: uyarı gösterilsin. */
+    vitrinParlakYok: vitrin && passed.length > 0 && !passed.some((x) => parlak(x)),
     alternative: passed[1] || null,
   }
 }

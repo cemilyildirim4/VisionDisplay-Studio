@@ -267,6 +267,8 @@ const dict = {
   'secim.ipucu': { tr: 'Birden fazla ekran seçmek için Shift + tıkla', en: 'Shift + click to select several screens', ar: 'Shift + نقر لتحديد عدة شاشات' },
   'icerik.tekGorsel': { tr: 'Tek görsel', en: 'One image', ar: 'صورة واحدة' },
   'icerik.ayriGorsel': { tr: 'Her ekran ayrı', en: 'Separate per screen', ar: 'صورة لكل شاشة' },
+  'icerik.ekranNo': { tr: '{n}. ekran', en: 'Screen {n}', ar: 'الشاشة {n}' },
+  'icerik.birlesimUyari': { tr: 'Logo/yazıyı birleşim çizgisine koymayın.', en: 'Keep logos and text off the seam lines.', ar: 'لا تضع الشعار أو النص على خط الوصل.' },
   'icerik.boluns': { tr: 'Ekranlara böl', en: 'Split across screens', ar: 'تقسيم على الشاشات' },
   'icerik.bolNot': {
     tr: 'Tek görsel bütün ekranlara bölünerek dağıtılıyor.',
@@ -2028,6 +2030,7 @@ const dict = {
   'wiz.budget': { tr: 'Kabin bütçesi (USD, isteğe bağlı)', en: 'Cabinet budget (USD, optional)', ar: 'ميزانية الخزانة (دولار، اختياري)' },
   'wiz.budgetPlaceholder': { tr: 'Boş bırakılırsa fiyat sıralamayı etkilemez', en: 'Leave empty to ignore price', ar: 'اتركه فارغًا لتجاهل السعر' },
   'wiz.featuredHint': { tr: ' Stokta öne çıkan model.', en: ' Featured stock model.', ar: ' طراز مميز في المخزون.' },
+  'wiz.vitrinParlaklik': { tr: 'Vitrin için yüksek parlaklık önerilir (en az ~2500 nit). Bu kriterlere uyan yeterince parlak model bulunamadı.', en: 'High brightness is recommended for shop windows (at least ~2500 nits). No bright enough model matched these criteria.', ar: 'يوصى بسطوع عالٍ للواجهات (2500 نت على الأقل). لم يُعثر على طراز ساطع بما يكفي.' },
   'wiz.whyPrimary': { tr: '{place} kullanımı için uygun; P{pitch} izleme mesafesi (~{distance} cm) kuralına oturuyor.{featured}', en: 'Fits {place} use; P{pitch} matches the ~{distance} cm viewing-distance rule.{featured}', ar: 'يناسب الاستخدام {place}؛ P{pitch} يوافق قاعدة مسافة المشاهدة (~{distance} سم).{featured}' },
   'wiz.whyAltCheaper': { tr: '{code} ana öneriden daha ekonomik bir kabin fiyatı sunar.', en: '{code} is a more economical cabinet price than the primary pick.', ar: '{code} يقدم سعر خزانة أكثر اقتصادية من الاختيار الرئيسي.' },
   'wiz.whyAltFiner': { tr: '{code} daha ince pitch ile aynı mesafede daha keskin görüntü verir.', en: '{code} uses a finer pitch for a sharper image at the same distance.', ar: '{code} يستخدم مسافة بكسل أدق لصورة أحدّ على نفس المسافة.' },

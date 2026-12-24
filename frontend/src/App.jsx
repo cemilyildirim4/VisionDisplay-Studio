@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, Suspense } from 'react'
+import { Fragment, useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
 import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR } from './featureFlags.js'
@@ -2235,10 +2235,18 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       return
     }
     /* Havuza giriyor: eski adres başka bir ekranda kullanılıyor olabilir. */
+    /* Aynı dosya yeniden seçildiyse havuzdakini kullan: aynı görsel birikmesin. */
+    const imza = file.name + '|' + file.size + '|' + file.lastModified
+    const varOlan = icerikHavuzu.find((x) => x.imza === imza)
+    if (varOlan) {
+      setContentUrl(varOlan.url)
+      setContent('video')
+      return
+    }
     const adres = URL.createObjectURL(file)
     setIcerikHavuzu((l) => [
       ...l,
-      { id: 'y' + Date.now() + '-' + l.length, ad: file.name, tip: 'video', url: adres },
+      { id: 'y' + Date.now() + '-' + l.length, ad: file.name, tip: 'video', url: adres, imza },
     ])
     setContentUrl(adres)
     setContent('video')
@@ -2266,10 +2274,18 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      * bir işaretçi; dosya diskte kalır, tarayıcı gerektiği kadarını okur.
      * Video zaten böyle çalışıyordu, görsel de artık aynı yolu kullanıyor.
      */
+    /* Aynı dosya yeniden seçildiyse havuzdakini kullan: aynı görsel birikmesin. */
+    const imza = file.name + '|' + file.size + '|' + file.lastModified
+    const varOlan = icerikHavuzu.find((x) => x.imza === imza)
+    if (varOlan) {
+      setContentUrl(varOlan.url)
+      setContent('upload')
+      return
+    }
     const adres = URL.createObjectURL(file)
     setIcerikHavuzu((l) => [
       ...l,
-      { id: 'y' + Date.now() + '-' + l.length, ad: file.name, tip: 'gorsel', url: adres },
+      { id: 'y' + Date.now() + '-' + l.length, ad: file.name, tip: 'gorsel', url: adres, imza },
     ])
     setContentUrl(adres)
     setContent('upload')
@@ -10462,6 +10478,25 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * en uzun ekranınki, ekranlar alttan hizalı. İki hesabın ayrışmaması
    * için ikisi de aynı iki sayıya bakıyor (en ve boy).
    */
+  /*
+   * FOTOĞRAFTAKİ YERLEŞİM 3D'YE AYNEN TAŞINIYOR.
+   * Fotoğrafın tasarım ölçeğindeki gerçek boyutu (m), tasarımın fotoğraftaki
+   * yeri (0..1) ve bakış açıları. 3D sahne fotoğrafı bu ölçüde, tasarımın
+   * arkasına, aynı noktaya koyuyor.
+   */
+  const fotoYerlesim3d =
+    scene === 'ozel' && ozelSahne && yer3d && yer3dOlcek > 0 && fotoYer?.genislik > 0 && fotoYer?.yukseklik > 0
+      ? {
+          enM: fotoYer.genislik / yer3dOlcek,
+          boyM: fotoYer.yukseklik / yer3dOlcek,
+          fx: ((Number(yer3d.ux) || 0.5) * tuvalBoyut.w - fotoYer.sol) / fotoYer.genislik,
+          fy: ((Number(yer3d.uy) || 0.5) * tuvalBoyut.h - fotoYer.ust) / fotoYer.yukseklik,
+          yaw: Number(yer3d.yaw) || 0,
+          egim: Number(yer3d.egim) || 0,
+          donme: Number(yer3d.donme) || 0,
+        }
+      : null
+
   const tasarimDilimleri = (() => {
     const harita = new Map()
     for (const kume of paylasimKumeleri) {
@@ -12836,15 +12871,23 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const duvarEnAzEn = duvarSinirli ? Math.max(widthMin, yukariYuvarla(butunWm)) : widthMin
   const duvarEnAzBoy = duvarSinirli ? Math.max(heightMin, yukariYuvarla(butunHm)) : heightMin
   /* Ekran kartındaki duvar: ayrı duvarda ekranın kendisi, yoksa ortak duvar. */
-  const kartDuvarEnAz = aktifDuvarOlcu
+  /*
+   * KARTTAKİ DUVAR HER MEKÂNDA EKRANIN KENDİ DUVARI.
+   * Kendi fotoğrafımda ayrı duvar kapalı olduğu için kart iki duvarın
+   * TOPLAMINI gösteriyordu (1,60 m → 3,20 m). Fotoğraf duvar ölçüsünü
+   * değiştirmiyor; kart da ekranın kendi duvarını okuyor.
+   */
+  const kartDuvarOlcu =
+    aktifDuvarOlcu || (ekranParcalari.length > 1 && grup?.tip !== 'kutu' ? ekranDuvari(aktifParca) : null)
+  const kartDuvarEnAz = kartDuvarOlcu
     ? Math.max(widthMin, yukariYuvarla(aktifParca?.gercekWm ?? aktifParca?.wm ?? 0))
     : duvarEnAzEn
-  const kartDuvarBoyAz = aktifDuvarOlcu ? Math.max(heightMin, yukariYuvarla(aktifParca?.hm ?? 0)) : duvarEnAzBoy
-  const kartDuvarEn = aktifDuvarOlcu ? aktifDuvarOlcu.en : width
-  const kartDuvarBoy = aktifDuvarOlcu ? aktifDuvarOlcu.boy : height
+  const kartDuvarBoyAz = kartDuvarOlcu ? Math.max(heightMin, yukariYuvarla(aktifParca?.hm ?? 0)) : duvarEnAzBoy
+  const kartDuvarEn = kartDuvarOlcu ? kartDuvarOlcu.en : width
+  const kartDuvarBoy = kartDuvarOlcu ? kartDuvarOlcu.boy : height
   const kartDuvarYaz = (alan, v) => {
     setDuvarUyari(null)
-    if (aktifDuvarOlcu) setAktifDuvar((o) => ({ ...(o || aktifDuvarOlcu), [alan]: v }))
+    if (kartDuvarOlcu) setAktifDuvar((o) => ({ ...(o || kartDuvarOlcu), [alan]: v }))
     else if (alan === 'en') setWidth(v)
     else setHeight(v)
   }
@@ -14107,30 +14150,15 @@ function App({ theme, onToggleTheme: temaDegistir }) {
               className="absolute inset-x-1.5 bottom-1.5 z-30 rounded-lg bg-black/45 px-2 py-1 text-white backdrop-blur-sm lg:hidden"
               style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
             >
-              <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
-                {[
-                  { k: 'yaw', e: t('persp.yaw'), min: -80, max: 80 },
-                  { k: 'egim', e: t('persp.egim'), min: -35, max: 55 },
-                  { k: 'donme', e: t('persp.donme'), min: -45, max: 45 },
-                  { k: 'olcek', e: t('persp.olcek'), min: 0.2, max: 3, adim: 0.01, yuzde: true },
-                ].map((x) => (
-                  <label key={x.k} className="flex min-w-0 items-center gap-1.5 text-[11px] leading-none">
-                    <span className="w-[66px] shrink-0 whitespace-normal break-words leading-tight">{x.e}</span>
-                    <input
-                      type="range"
-                      min={x.min}
-                      max={x.max}
-                      step={x.adim || 0.5}
-                      value={x.k === 'olcek' ? Number(yer3d?.olcek) || 1 : Number(yer3d?.[x.k]) || 0}
-                      onChange={(ev) => setYer3d((y) => ({ ...y, [x.k]: Number(ev.target.value) }))}
-                      className="h-5 min-w-0 flex-1 accent-white"
-                    />
-                    <span className="w-[32px] shrink-0 text-right tabular-nums">
-                      {x.yuzde ? `%${Math.round((Number(yer3d?.olcek) || 1) * 100)}` : `${Math.round(Number(yer3d?.[x.k]) || 0)}°`}
-                    </span>
-                  </label>
-                ))}
-              </div>
+              <PerspAyarlari
+                t={t}
+                yer3d={yer3d}
+                setYer3d={setYer3d}
+                refEgimDerece={refEgimDerece}
+                tasarimWm={tasarimWm}
+                tasarimHm={tasarimHm}
+                arac
+              />
               <div className="mt-0.5 flex items-center gap-2">
                 <p className="m-0 min-w-0 flex-1 text-[10px] leading-tight text-white/80">{t('yer3d.ipucu')}</p>
                 <button
@@ -15413,7 +15441,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                               setIcerikSurukle(false)
                               dosyayiHavuzaAl(ev.dataTransfer?.files?.[0])
                             }}
-                            className={`flex gap-1 overflow-x-auto rounded-lg pb-0.5 ${
+                            className={`flex gap-1.5 overflow-x-auto rounded-lg pb-0.5 pl-0.5 pr-1.5 pt-1.5 ${
                               icerikSurukle ? 'ring-2 ring-brand' : ''
                             }`}
                           >
@@ -15438,10 +15466,13 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                                 {h.id.startsWith('y') && (
                                   <button
                                     type="button"
-                                    onClick={() => havuzdanCikar(h.id)}
+                                    onClick={(ev) => {
+                                      ev.stopPropagation()
+                                      havuzdanCikar(h.id)
+                                    }}
                                     aria-label={t('content.havuzCikar')}
                                     title={t('content.havuzCikar')}
-                                    className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-neutral-700 text-[11px] leading-none text-white hover:bg-red-600"
+                                    className="absolute -right-1.5 -top-1.5 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-neutral-700 text-[11px] leading-none text-white hover:bg-red-600"
                                   >
                                     ×
                                   </button>
@@ -15492,6 +15523,59 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                               <div className="mt-1 text-[12.5px] leading-snug text-neutral-500 dark:text-neutral-400">
                                 {t(grup.tekGorsel === false ? 'icerik.ayriNot' : 'icerik.bolNot')}
                               </div>
+                              {(() => {
+                                /*
+                                 * BİRLEŞİM ÖNİZLEMESİ.
+                                 * Bölünen görselin üstünde ekranların birleşim yerleri
+                                 * kesik çizgiyle; logo/yazı oraya denk gelmesin.
+                                 */
+                                if (grup.tekGorsel === false) return null
+                                const h = icerikHavuzuTam.find((x) => x.id === e.havuzId)
+                                if (!h || !String(h.id).startsWith('y')) return null
+                                const kume = paylasimKumesi(e.id)
+                                const uyeler = (kume || [])
+                                  .map((id) => ekranParcalari.find((x) => x.id === id))
+                                  .filter((x) => x && x.wm > 0 && x.hm > 0)
+                                if (uyeler.length < 2) return null
+                                const toplam = uyeler.reduce((s, x) => s + x.wm, 0)
+                                const boy = Math.max(...uyeler.map((x) => x.hm))
+                                let akan = 0
+                                return (
+                                  <div className="mt-1.5">
+                                    <div
+                                      className="relative w-full overflow-hidden rounded border border-neutral-300 bg-black dark:border-[#39414f]"
+                                      style={{ aspectRatio: `${toplam} / ${boy}`, maxHeight: 120 }}
+                                    >
+                                      <div className="absolute inset-0">
+                                        <IcerikOnizleme oge={h} />
+                                      </div>
+                                      {uyeler.map((u, i) => {
+                                        const sol = (akan / toplam) * 100
+                                        akan += u.wm
+                                        return (
+                                          <Fragment key={u.id}>
+                                            {i > 0 && (
+                                              <span
+                                                className="pointer-events-none absolute inset-y-0 border-l-2 border-dashed border-white"
+                                                style={{ left: `${sol}%`, filter: 'drop-shadow(0 0 1px rgba(0,0,0,0.9))' }}
+                                              />
+                                            )}
+                                            <span
+                                              className="pointer-events-none absolute top-0.5 rounded bg-black/60 px-1 text-[10px] font-semibold leading-tight text-white"
+                                              style={{ left: `calc(${sol}% + 3px)` }}
+                                            >
+                                              {t('icerik.ekranNo').replace('{n}', String(i + 1))}
+                                            </span>
+                                          </Fragment>
+                                        )
+                                      })}
+                                    </div>
+                                    <p className="m-0 mt-1 text-[12px] leading-snug text-amber-600 dark:text-amber-400">
+                                      {t('icerik.birlesimUyari')}
+                                    </p>
+                                  </div>
+                                )
+                              })()}
                             </div>
                           )}
 
@@ -16589,28 +16673,14 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                           <div className="mb-1.5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
                             {t('persp.baslik')}
                           </div>
-                          {[
-                            { k: 'yaw', e: t('persp.yaw'), min: -80, max: 80 },
-                            { k: 'egim', e: t('persp.egim'), min: -35, max: 55 },
-                            { k: 'donme', e: t('persp.donme'), min: -45, max: 45 },
-                            { k: 'olcek', e: t('persp.olcek'), min: 0.2, max: 3, adim: 0.01, yuzde: true },
-                          ].map((x) => (
-                            <label key={x.k} className="mb-1 flex items-center gap-2 text-[12.5px] text-neutral-600 dark:text-neutral-300">
-                              <span className="w-[92px] shrink-0">{x.e}</span>
-                              <input
-                                type="range"
-                                min={x.min}
-                                max={x.max}
-                                step={x.adim || 0.5}
-                                value={x.k === 'olcek' ? Number(yer3d?.olcek) || 1 : Number(yer3d?.[x.k]) || 0}
-                                onChange={(ev) => setYer3d((y) => ({ ...y, [x.k]: Number(ev.target.value) }))}
-                                className="min-w-0 flex-1 accent-[#2563eb]"
-                              />
-                              <span className="w-[38px] shrink-0 text-right tabular-nums">
-                                {x.yuzde ? `%${Math.round((Number(yer3d?.olcek) || 1) * 100)}` : `${Math.round(Number(yer3d?.[x.k]) || 0)}°`}
-                              </span>
-                            </label>
-                          ))}
+                          <PerspAyarlari
+                            t={t}
+                            yer3d={yer3d}
+                            setYer3d={setYer3d}
+                            refEgimDerece={refEgimDerece}
+                            tasarimWm={tasarimWm}
+                            tasarimHm={tasarimHm}
+                          />
                           <div className="mt-1.5 flex gap-1.5">
                             <button
                               type="button"
@@ -16796,7 +16866,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                   değer aşağıdaki MESAFE alanından alınıyor.
                 */}
                 {scene === 'ozel' && ozelSahne && (
-                  <div className="mt-2 border border-neutral-200 dark:border-[#2c333f] rounded-lg p-2.5">
+                  <div className="mt-2 border border-neutral-200 dark:border-[#2c333f] rounded-lg p-2.5 empty:hidden">
                     {/*
                       YERLEŞİM DENETİMLERİ — iş sırasına göre.
 
@@ -17637,7 +17707,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                   !(sihirbazAdim > 0) &&
                   ((!taslakKutu && PANEL.mesafe) ||
                     !((scene === 'ozel' && ozelSahne) || izlemeBilgiSahnesi)) && (
-                  <div className="mt-2 border border-neutral-200 dark:border-[#2c333f] rounded-lg p-2.5">
+                  <div className="mt-2 border border-neutral-200 dark:border-[#2c333f] rounded-lg p-2.5 empty:hidden">
                     {/*
                       TASLAK KUTU VARKEN BU SATIR YOK.
 
@@ -18094,7 +18164,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             /* Küp gerçek kutu olarak çizilsin: birleşim tipi 3B'ye de gidiyor. */
             grupTipi={ekranParcalari.length > 1 ? grup?.tip || null : null}
             /* Tasarım ekranındaki bakış açısıyla açılıyor (3D = tasarım). */
-            bakis={cokluAktif ? grupDonus : null}
+            bakis={fotoYerlesim3d ? null : cokluAktif ? grupDonus : null}
+            fotoYerlesim={fotoYerlesim3d}
             /*
              * ARKA PLAN 2D İLE AYNI.
              * Seçili mekânın kendi fotoğrafı varsa (AVM koridoru, şehir
@@ -19379,3 +19450,91 @@ function Stepper({ value, onChange, min = 0, max = Infinity, step = 1, decimals 
 }
 
 export default App
+
+/*
+ * PERSPEKTİF AYARLARI — kaydırıcı + yazılabilen sayı.
+ * Adımlar tam sayı (0° ve %100 kolayca tutturuluyor); satıra çift
+ * tıklayınca o ayar sıfırlanıyor. Boyutun yanında tasarımın gerçek ölçüsü.
+ */
+function PerspSatiri({ etiket, deger, min, max, birim, onDegis, onSifirla, arac, ek = null }) {
+  const [taslak, setTaslak] = useState(null)
+  const bitir = () => {
+    if (taslak == null) return
+    const v = Number(String(taslak).replace(',', '.').replace(/[%°\s]/g, ''))
+    setTaslak(null)
+    if (String(taslak).trim() !== '' && Number.isFinite(v)) onDegis(Math.round(Math.min(max, Math.max(min, v))))
+  }
+  const kutu = arac
+    ? 'w-9 rounded border border-white/40 bg-black/30 px-0.5 py-0 text-center text-[11px] text-white outline-none focus:border-white'
+    : 'w-11 rounded border border-neutral-300 bg-white px-1 py-0.5 text-center text-[12px] text-neutral-800 outline-none focus:border-brand dark:border-[#39414f] dark:bg-[#1b2029] dark:text-neutral-100'
+  const yuzde = birim === '%'
+  return (
+    <div
+      onDoubleClick={onSifirla}
+      title="Çift tıkla: sıfırla"
+      className={`flex min-w-0 items-center ${arac ? 'gap-1 text-[11px] leading-tight' : 'mb-1 gap-2 text-[12.5px] text-neutral-600 dark:text-neutral-300'}`}
+    >
+      <span className={`shrink-0 ${arac ? 'w-[58px] whitespace-normal break-words' : 'w-[92px]'}`}>{etiket}</span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={1}
+        value={deger}
+        onChange={(ev) => onDegis(Number(ev.target.value))}
+        className={`min-w-0 flex-1 ${arac ? 'h-5 accent-white' : 'accent-[#2563eb]'}`}
+      />
+      <span className="flex shrink-0 items-center gap-0.5 tabular-nums">
+        {yuzde && <span>%</span>}
+        <input
+          value={taslak ?? String(deger)}
+          inputMode="numeric"
+          onFocus={(ev) => ev.currentTarget.select()}
+          onChange={(ev) => setTaslak(ev.target.value)}
+          onBlur={bitir}
+          onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.blur() }}
+          className={kutu}
+        />
+        {!yuzde && <span>{birim}</span>}
+        {ek}
+      </span>
+    </div>
+  )
+}
+
+function PerspAyarlari({ t, yer3d, setYer3d, refEgimDerece = 0, tasarimWm = 0, tasarimHm = 0, arac = false }) {
+  const deger = (k) => (k === 'olcek' ? Math.round((Number(yer3d?.olcek) || 1) * 100) : Math.round(Number(yer3d?.[k]) || 0))
+  const ata = (k, n) => setYer3d((y) => ({ ...y, [k]: k === 'olcek' ? n / 100 : n }))
+  const varsayilan = { yaw: 0, egim: 0, donme: Math.round(Number(refEgimDerece) || 0), olcek: 100 }
+  const olcek = deger('olcek') / 100
+  const enCm = Math.round(tasarimWm * 100 * olcek)
+  const boyCm = Math.round(tasarimHm * 100 * olcek)
+  const satirlar = [
+    { k: 'yaw', e: t('persp.yaw'), min: -80, max: 80, b: '°' },
+    { k: 'egim', e: t('persp.egim'), min: -35, max: 55, b: '°' },
+    { k: 'donme', e: t('persp.donme'), min: -45, max: 45, b: '°' },
+    { k: 'olcek', e: t('persp.olcek'), min: 20, max: 300, b: '%' },
+  ]
+  return (
+    <div className={arac ? 'grid grid-cols-2 gap-x-3 gap-y-0.5' : ''}>
+      {satirlar.map((x) => (
+        <PerspSatiri
+          key={x.k}
+          etiket={x.e}
+          deger={deger(x.k)}
+          min={x.min}
+          max={x.max}
+          birim={x.b}
+          arac={arac}
+          onDegis={(n) => ata(x.k, n)}
+          onSifirla={() => ata(x.k, varsayilan[x.k])}
+        />
+      ))}
+      {tasarimWm > 0 && tasarimHm > 0 && (
+        <div className={arac ? 'col-span-2 text-right text-[10.5px] tabular-nums text-white/85' : 'mb-1 text-right text-[12px] tabular-nums text-neutral-500 dark:text-neutral-400'}>
+          {t('persp.olcek')}: %{deger('olcek')} · {enCm} × {boyCm} cm
+        </div>
+      )}
+    </div>
+  )
+}

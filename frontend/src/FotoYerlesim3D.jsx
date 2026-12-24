@@ -235,7 +235,14 @@ export default function FotoYerlesim3D({
    * BAKIŞ UZAKLIĞI TASARIMIN BOYUNDAN (bkz. Kup2D → bakisUzakligi).
    * Sabit bir uzaklık küçük tasarımda doğal, büyüğünde aşırı kaçıyor.
    */
-  const uzak = Math.max(600, Math.hypot(toplamW, kutuKipi ? kutuBoyPx : boyPx) * 4)
+  /*
+   * GERÇEK KAMERA PERSPEKTİFİ.
+   * Bakış uzaklığı tasarımın 4 katıydı: perspektif neredeyse düz (ortografik)
+   * kalıyor, döndürünce üst/alt kenarlar yatay duruyordu. Uzaklık artık
+   * tasarımın büyük kenarının ~1,3 katı (fotoğraf makinesinin ~50° açısı):
+   * uzak kenar kısalıyor, kenarlar kaybolma noktasına doğru yaklaşıyor.
+   */
+  const uzak = Math.max(260, Math.max(toplamW, kutuKipi ? kutuBoyPx : boyPx) * 1.3)
 
   const yaz = (yeni) => onDegis?.({ ...d, ...yeni })
 
@@ -377,8 +384,8 @@ export default function FotoYerlesim3D({
              */
             const govdeVar = derinlikPx >= 1
             /* Yan yüz yalnızca yüzeyin bittiği kenarda (bkz. ayniYuzey). */
-            const solKenar = i === 0 || !ayniYuzey(i - 1)
-            const sagKenar = !ayniYuzey(i)
+            const solKenar = i === 0
+            const sagKenar = i === dilimler.length - 1
             const yanYuz = (yon) => ({
               position: 'absolute',
               left: 0,
