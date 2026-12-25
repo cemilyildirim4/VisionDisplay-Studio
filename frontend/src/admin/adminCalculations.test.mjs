@@ -21,6 +21,7 @@ import {
   wallSizeFromLedAndPads,
   yerlesimSecenekleri,
   baglantiEtiketi,
+  normalizeKartPlan,
   planLoopableCards,
   planLooplessCards,
   splitEvenGroups,
@@ -160,6 +161,14 @@ kontrol('loopsuz 2×8 var', loose10.regions.some((r) => r.width === 2 && r.heigh
 kontrol('etiket looplu', baglantiEtiketi({ productType: 'MODULE', isLoopable: true }) === 'Looplamalı')
 kontrol('etiket loopsuz', baglantiEtiketi({ productType: 'MODULE', isLoopable: false }) === 'Loopsuz')
 kontrol('etiket kabin yok', baglantiEtiketi({ productType: 'CABINET' }) == null)
+const apiPlan = normalizeKartPlan({
+  moduleCardPlan: {
+    kind: 'loop',
+    cardCount: 2,
+    regions: [{ CardIndex: 0, Col: 0, Row: 0, Width: 3, Height: 7 }],
+  },
+})
+kontrol('api plan bölge', apiPlan && apiPlan.regions[0].width === 3 && apiPlan.kind === 'loop')
 
 if (hata) {
   console.error(`\n${hata} test başarısız.`)

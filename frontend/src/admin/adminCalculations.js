@@ -558,3 +558,43 @@ export function planModuleCards({
   if (isLoopable === true) return planLoopableCards(cols, rows, pixelWidth, pixelHeight, card)
   return planLooplessCards(cols, rows, pixelWidth, pixelHeight, card)
 }
+
+function asList(v) {
+  return Array.isArray(v) ? v : []
+}
+
+/** API (Pascal/camel) veya yerel planı tek biçime çevirir. */
+export function normalizeKartPlan(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const loop = raw.loopCardPlan || raw.LoopCardPlan
+  const src = raw.moduleCardPlan || raw.ModuleCardPlan || raw
+  const regionsRaw = asList(src.regions || src.Regions)
+  const regions = regionsRaw
+    .map((r, i) => ({
+      cardIndex: Number(r.cardIndex ?? r.CardIndex ?? i) || 0,
+      col: Number(r.col ?? r.Col) || 0,
+      row: Number(r.row ?? r.Row) || 0,
+      width: Number(r.width ?? r.Width) || 0,
+      height: Number(r.height ?? r.Height) || 0,
+    }))
+    .filter((r) => r.width > 0 && r.height > 0)
+  const kindRaw = String(src.kind || src.Kind || (loop ? 'loop' : '')).toLowerCase()
+  const kind = kindRaw === 'loop' ? 'loop' : kindRaw === 'loopless' ? 'loopless' : regions.length ? kindRaw || null : null
+  const horizontal = asList(
+    src.horizontalGroups || src.HorizontalGroups || src.recommendedHorizontalGroups || src.RecommendedHorizontalGroups,
+  )
+  const vertical = asList(
+    src.verticalGroups || src.VerticalGroups || src.recommendedVerticalGroups || src.RecommendedVerticalGroups,
+  )
+  const cardCount = Number(src.cardCount ?? src.CardCount ?? src.recommendedCardCount ?? src.RecommendedCardCount) || regions.length
+  if (!cardCount && !regions.length) return null
+  return {
+    kind: kind || (loop ? 'loop' : 'loopless'),
+    cardCount,
+    horizontalGroups: horizontal.map(Number).filter((n) => n > 0),
+    verticalGroups: vertical.map(Number).filter((n) => n > 0),
+    regions,
+    sizeSummary: src.sizeSummary || src.SizeSummary || '',
+    label: src.label || src.Label || src.recommendedLabel || src.RecommendedLabel || '',
+  }
+}

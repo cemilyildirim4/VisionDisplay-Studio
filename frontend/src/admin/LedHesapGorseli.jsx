@@ -17,6 +17,11 @@ function BoslukPaneli({ gaps, cols, rows, panelWmm, panelHmm, kartPlan }) {
   const dikeySifir = !(gaps.leftoverHmm > 0)
   return (
     <aside className="flex h-full min-h-0 flex-col overflow-auto rounded-xl border border-neutral-200 bg-white px-4 py-4 dark:border-[#2c333f] dark:bg-[#161a21]">
+      {!(kartPlan?.cardCount > 0) && (
+        <p className="m-0 mb-4 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-[13px] leading-snug text-neutral-600 dark:border-[#39414f] dark:bg-[#121821] dark:text-neutral-300">
+          Kart renkleri ve loop çizgileri <strong>Hesapla</strong> tuşuna basılınca bu önizlemede görünür.
+        </p>
+      )}
       {kartPlan?.cardCount > 0 && (
         <div className="mb-4 border-b border-neutral-100 pb-3 dark:border-[#242b36]">
           <h3 className="m-0 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
@@ -259,7 +264,7 @@ export default function LedHesapGorseli({
                         top: r.row * cellH,
                         width: Math.max(1, r.width * cellW),
                         height: Math.max(1, r.height * cellH),
-                        background: `${kartRenk(r.cardIndex)}59`,
+                        background: `${kartRenk(r.cardIndex)}99`,
                         boxShadow: `inset 0 0 0 2px ${kartRenk(r.cardIndex)}`,
                       }}
                     />

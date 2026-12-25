@@ -57,7 +57,7 @@ if (window.caches?.keys) {
   caches.keys().then((adlar) =>
     Promise.all(
       adlar
-        .filter((ad) => ad === 'admin-chunk-cache' || ad === 'sayfa-cache')
+        .filter((ad) => ad === 'admin-chunk-cache' || ad === 'admin-chunk-cache-v2' || ad === 'sayfa-cache')
         .map((ad) => caches.delete(ad).catch(() => {})),
     ),
   )

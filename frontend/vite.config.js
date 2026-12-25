@@ -176,7 +176,7 @@ self.addEventListener('activate', (event) => {
             urlPattern: ({ url }) => /(^|\/)admin[-.]/.test(url.pathname) || /AdminPanel-/.test(url.pathname),
             handler: 'NetworkFirst',
             options: {
-              cacheName: 'admin-chunk-cache-v2',
+              cacheName: 'admin-chunk-cache-v3',
               networkTimeoutSeconds: 12,
               expiration: { maxEntries: 10, maxAgeSeconds: 24 * 60 * 60 },
             },

@@ -19,6 +19,7 @@ import {
   fmtWh,
   modulesAlongFit,
   orientedCabin,
+  normalizeKartPlan,
   planModuleCards,
   powerPair,
   screenFitsWall,
@@ -247,6 +248,10 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
     uygulaDuvarLedden()
   }, [cols, rows, padL, padR, padT, padB, portrait]) // eslint-disable-line react-hooks/exhaustive-deps -- LED veya pay değişince duvar LED+pay olur
 
+  useEffect(() => {
+    setResult(null)
+  }, [cabinId, cols, rows, portrait])
+
   const run = async () => {
     const ready = calculationsReadyError({
       cabinId,
@@ -278,7 +283,10 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
       }
       const body = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(readError(body, 'Hesaplama çalıştırılamadı.'))
-      setResult(body)
+      setResult({
+        ...body,
+        _kartPlan: normalizeKartPlan(body) || kartPlan,
+      })
     } catch (e) {
       setResult(null)
       setError(e.message)
@@ -377,7 +385,7 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
               screenType={screenType}
               panelWmm={panelMm?.widthMm}
               panelHmm={panelMm?.heightMm}
-              kartPlan={kartPlan}
+              kartPlan={result?._kartPlan || null}
             />
           </div>
         )}
@@ -447,16 +455,16 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
             />
             <SpecRow label="Panel ölçüsü" value={panelCmYazi} />
             {baglanti && <SpecRow label="Bağlantı" value={baglanti} />}
-            {kartPlan?.cardCount > 0 && (
+            {result?._kartPlan?.cardCount > 0 && (
               <>
-                <SpecRow label="Alıcı kart" value={`${kartPlan.cardCount} adet`} />
-                {kartPlan.kind === 'loop' && kartPlan.horizontalGroups?.length > 0 && (
-                  <SpecRow label="Yatay grup" value={kartPlan.horizontalGroups.join(' + ')} />
+                <SpecRow label="Alıcı kart" value={`${result._kartPlan.cardCount} adet`} />
+                {result._kartPlan.kind === 'loop' && result._kartPlan.horizontalGroups?.length > 0 && (
+                  <SpecRow label="Yatay grup" value={result._kartPlan.horizontalGroups.join(' + ')} />
                 )}
-                {kartPlan.verticalGroups?.length > 0 && (
-                  <SpecRow label="Dikey grup" value={kartPlan.verticalGroups.join(' + ')} />
+                {result._kartPlan.verticalGroups?.length > 0 && (
+                  <SpecRow label="Dikey grup" value={result._kartPlan.verticalGroups.join(' + ')} />
                 )}
-                <SpecRow label="Kart başına modül" value={kartPlan.sizeSummary} />
+                <SpecRow label="Kart başına modül" value={result._kartPlan.sizeSummary} />
               </>
             )}
             <SpecRow label="Ekran türü" value={screenType === 'curved' ? 'Dışa kavisli' : screenType === 'curvedIn' ? 'İçe kavisli' : 'Düz'} />
