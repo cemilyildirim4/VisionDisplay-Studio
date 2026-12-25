@@ -34,7 +34,7 @@ function BoslukPaneli({ gaps, cols, rows, panelWmm, panelHmm, kartPlan }) {
           {kartPlan.kind === 'loop' && (
             <Satir
               etiket="Loop yönü"
-              deger={kartPlan.loopAlongX ? 'Yatay (kısa kenar)' : 'Dikey (kısa kenar)'}
+              deger={kartPlan.loopAlongX ? 'Yatay · Jin/Jout kısa kenar' : 'Dikey · Jin/Jout kısa kenar'}
             />
           )}
           {kartPlan.kind === 'loop' && kartPlan.horizontalGroups?.length > 0 && (
@@ -61,8 +61,8 @@ function BoslukPaneli({ gaps, cols, rows, panelWmm, panelHmm, kartPlan }) {
           </div>
           {kartPlan.kind === 'loop' && (
             <p className="m-0 mt-2 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
-              Aynı renk bir karta düşen modüller. Loop yalnızca kısa kenardan
-              {kartPlan.loopAlongX ? ' (sağdan sola)' : ' (aşağıdan yukarı)'}.
+              Aynı renk bir karta düşen modüller. Jin/Jout kısa kenarda; loop o kenarlardan
+              {kartPlan.loopAlongX ? ' sağdan sola' : ' aşağıdan yukarı'} bağlanır. Uzun kenardan loop yok.
             </p>
           )}
           {kartPlan.kind === 'loopless' && (
@@ -219,7 +219,7 @@ export default function LedHesapGorseli({
   const cellH = nRows > 0 && screenPxH > 0 ? screenPxH / nRows : 0
   const shownPlan = dondur ? rotateKartPlan(kartPlan, baseCols, baseRows) : kartPlan
   const regions = Array.isArray(shownPlan?.regions) ? shownPlan.regions : []
-  const loopAlongX = shownPlan?.loopAlongX !== false
+  const loopAlongX = shownPlan?.loopAlongX === true
   const loopCiz = shownPlan?.kind === 'loop' && cellW > 2 && cellH > 2
 
   const kavisKirp =
@@ -251,7 +251,7 @@ export default function LedHesapGorseli({
             onClick={() => setDondur((v) => !v)}
             className="rounded-lg border border-neutral-300 px-2.5 py-1 text-[13px] font-medium text-neutral-700 transition-colors hover:border-brand hover:text-brand dark:border-[#39414f] dark:text-neutral-300"
           >
-            Döndür {dondur ? '(dikey)' : '(yatay)'}
+            Görünümü döndür{dondur ? ' (90°)' : ''}
           </button>
           <span className="text-[12.5px] tabular-nums text-neutral-500 dark:text-neutral-400">
             {nCols} × {nRows} kabin

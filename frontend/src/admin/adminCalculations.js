@@ -346,13 +346,31 @@ export const RECOMMENDED_MAX_LOOP = 3
 export const LOOPLESS_MAX_LOOP_AXIS = 4
 export const DEFAULT_MODULE_SOCKETS = 16
 
-/** Loop yalnızca kısa kenardan. Uzun kenar yatayda ise X, dikey dizilimde Y. */
+/**
+ * Kısa kenar min(px), uzun kenar max(px). Loop kısa kenardan; zincir uzun kenar boyunca.
+ * Uzun kenara 8 modül yazılmaz (8×128=1024 > 512).
+ */
+export function moduleAxisCaps(pxW, pxH, edgeLimit = LOOPABLE_EDGE_PX, loopAxisMax = RECOMMENDED_MAX_LOOP) {
+  const w = Math.max(0, Math.round(Number(pxW) || 0))
+  const h = Math.max(0, Math.round(Number(pxH) || 0))
+  const edge = edgeLimit > 0 ? edgeLimit : LOOPABLE_EDGE_PX
+  const shortPx = w > 0 && h > 0 ? Math.min(w, h) : Math.max(w, h)
+  const longPx = Math.max(w, h)
+  const loopAlongX = w >= h
+  const alongLong = longPx > 0 ? Math.max(1, Math.floor(edge / longPx)) : 1
+  const alongShort = shortPx > 0 ? Math.max(1, Math.floor(edge / shortPx)) : 1
+  const loopCap = Math.min(Math.max(1, loopAxisMax), alongLong)
+  return {
+    shortPx,
+    longPx,
+    loopAlongX,
+    maxX: loopAlongX ? loopCap : alongShort,
+    maxY: loopAlongX ? alongShort : loopCap,
+  }
+}
+
 export function loopAlongX(pxW, pxH) {
-  const w = Math.max(0, Number(pxW) || 0)
-  const h = Math.max(0, Number(pxH) || 0)
-  if (w <= 0) return h <= 0
-  if (h <= 0) return true
-  return w >= h
+  return moduleAxisCaps(pxW, pxH).loopAlongX
 }
 
 export const KART_RENKLER = [
@@ -454,11 +472,14 @@ export function planLoopableCards(cols, rows, modulePixelWidth, modulePixelHeigh
   const { limitW, limitH, sockets } = pixelLimits(card)
   const pxW = Math.max(0, Math.round(Number(modulePixelWidth) || 0))
   const pxH = Math.max(0, Math.round(Number(modulePixelHeight) || 0))
-  const maxModsX = pxW > 0 ? Math.max(1, Math.floor(limitW / pxW)) : 1
-  const maxModsY = pxH > 0 ? Math.max(1, Math.floor(limitH / pxH)) : 1
-  const alongX = loopAlongX(pxW, pxH)
-  const recMaxX = alongX ? Math.min(RECOMMENDED_MAX_LOOP, maxModsX) : maxModsX
-  const recMaxY = alongX ? maxModsY : Math.min(RECOMMENDED_MAX_LOOP, maxModsY)
+  const edge = Math.min(limitW, limitH)
+  const rec = moduleAxisCaps(pxW, pxH, edge, RECOMMENDED_MAX_LOOP)
+  const full = moduleAxisCaps(pxW, pxH, edge, LOOPLESS_MAX_LOOP_AXIS)
+  const maxModsX = full.maxX
+  const maxModsY = full.maxY
+  const alongX = rec.loopAlongX
+  const recMaxX = rec.maxX
+  const recMaxY = rec.maxY
   const c = Math.max(0, Math.round(Number(cols) || 0))
   const r = Math.max(0, Math.round(Number(rows) || 0))
   const recH = splitEvenGroups(c, recMaxX)
@@ -471,6 +492,8 @@ export function planLoopableCards(cols, rows, modulePixelWidth, modulePixelHeigh
     maxModulesX: maxModsX,
     maxModulesY: maxModsY,
     loopAlongX: alongX,
+    pixelWidth: pxW,
+    pixelHeight: pxH,
     horizontalGroups: recH,
     verticalGroups: recV,
     regions,
@@ -483,11 +506,11 @@ export function planLooplessCards(cols, rows, modulePixelWidth, modulePixelHeigh
   const { limitW, limitH, sockets } = pixelLimits(card)
   const pxW = Math.max(0, Math.round(Number(modulePixelWidth) || 0))
   const pxH = Math.max(0, Math.round(Number(modulePixelHeight) || 0))
-  const byX = pxW > 0 ? Math.max(1, Math.floor(limitW / pxW)) : 1
-  const byY = pxH > 0 ? Math.max(1, Math.floor(limitH / pxH)) : 1
-  const alongX = loopAlongX(pxW, pxH)
-  const maxModsX = alongX ? Math.min(LOOPLESS_MAX_LOOP_AXIS, byX) : byX
-  const maxModsY = alongX ? byY : Math.min(LOOPLESS_MAX_LOOP_AXIS, byY)
+  const edge = Math.min(limitW, limitH)
+  const caps = moduleAxisCaps(pxW, pxH, edge, LOOPLESS_MAX_LOOP_AXIS)
+  const alongX = caps.loopAlongX
+  const maxModsX = caps.maxX
+  const maxModsY = caps.maxY
   const c = Math.max(0, Math.round(Number(cols) || 0))
   const r = Math.max(0, Math.round(Number(rows) || 0))
   if (c <= 0 || r <= 0) {
@@ -498,6 +521,8 @@ export function planLooplessCards(cols, rows, modulePixelWidth, modulePixelHeigh
       maxModulesX: maxModsX,
       maxModulesY: maxModsY,
       loopAlongX: alongX,
+      pixelWidth: pxW,
+      pixelHeight: pxH,
       horizontalGroups: [],
       verticalGroups: [],
       regions: [],
@@ -559,6 +584,8 @@ export function planLooplessCards(cols, rows, modulePixelWidth, modulePixelHeigh
     regions,
     sizeSummary: summarizeRegionSizes(regions),
     loopAlongX: alongX,
+    pixelWidth: pxW,
+    pixelHeight: pxH,
     label: `loopsuz · soket ${sockets} · kısa kenar ${alongX ? 'yatay' : 'dikey'} max ${LOOPLESS_MAX_LOOP_AXIS} · ${summarizeRegionSizes(regions)} → ${regions.length} kart`,
   }
 }
@@ -606,6 +633,9 @@ export function normalizeKartPlan(raw) {
   )
   const cardCount = Number(src.cardCount ?? src.CardCount ?? src.recommendedCardCount ?? src.RecommendedCardCount) || regions.length
   if (!cardCount && !regions.length) return null
+  const pxW = Number(src.pixelWidth ?? src.PixelWidth ?? src.modulePixelWidth ?? src.ModulePixelWidth) || 0
+  const pxH = Number(src.pixelHeight ?? src.PixelHeight ?? src.modulePixelHeight ?? src.ModulePixelHeight) || 0
+  const alongX = src.loopAlongX ?? src.LoopAlongX
   return {
     kind: kind || (loop ? 'loop' : 'loopless'),
     cardCount,
@@ -614,7 +644,9 @@ export function normalizeKartPlan(raw) {
     regions,
     sizeSummary: src.sizeSummary || src.SizeSummary || '',
     label: src.label || src.Label || src.recommendedLabel || src.RecommendedLabel || '',
-    loopAlongX: src.loopAlongX ?? src.LoopAlongX ?? true,
+    loopAlongX: typeof alongX === 'boolean' ? alongX : loopAlongX(pxW, pxH),
+    pixelWidth: pxW,
+    pixelHeight: pxH,
   }
 }
 
@@ -633,6 +665,8 @@ export function rotateKartPlan(plan, cols, rows) {
   return {
     ...plan,
     loopAlongX: !plan.loopAlongX,
+    pixelWidth: plan.pixelHeight,
+    pixelHeight: plan.pixelWidth,
     horizontalGroups: plan.verticalGroups || [],
     verticalGroups: plan.horizontalGroups || [],
     regions,

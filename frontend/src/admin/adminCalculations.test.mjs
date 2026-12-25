@@ -22,6 +22,7 @@ import {
   yerlesimSecenekleri,
   baglantiEtiketi,
   loopAlongX,
+  moduleAxisCaps,
   normalizeKartPlan,
   planLoopableCards,
   planLooplessCards,
@@ -169,6 +170,15 @@ const loose10 = planLooplessCards(10, 20, 128, 64, { maxPixelWidth: 512, maxPixe
 kontrol('loopsuz 10×20 min kart', loose10.cardCount === 13)
 kontrol('loopsuz soket/px tavan', loose10.regions.every((r) => r.width * r.height <= 16 && r.width <= 4 && r.height <= 8))
 kontrol('loopsuz 2×8 var', loose10.regions.some((r) => r.width === 2 && r.height === 8))
+const loop8yatay = planLoopableCards(8, 8, 128, 64)
+kontrol('8×8 yatay 2×8', loop8yatay.loopAlongX === true && loop8yatay.regions.some((r) => r.width === 2 && r.height === 8))
+kontrol('8×8 yatay 512', loop8yatay.regions.every((r) => r.width * 128 <= 512 && r.height * 64 <= 512))
+const loop8dikey = planLoopableCards(8, 8, 64, 128)
+kontrol('8×8 dikey 8×2', loop8dikey.loopAlongX === false && loop8dikey.regions.some((r) => r.width === 8 && r.height === 2))
+kontrol('8×8 dikey 512', loop8dikey.regions.every((r) => r.width * 64 <= 512 && r.height * 128 <= 512))
+kontrol('8×8 dikey uzun kenara 8 yok', !loop8dikey.regions.some((r) => r.height === 8 && r.width * 64 <= 512 && r.height * 128 > 512) && !loop8dikey.regions.some((r) => r.width === 2 && r.height === 8))
+kontrol('caps yatay', moduleAxisCaps(128, 64).maxX === 3 && moduleAxisCaps(128, 64).maxY === 8)
+kontrol('caps dikey', moduleAxisCaps(64, 128).maxX === 8 && moduleAxisCaps(64, 128).maxY === 3)
 kontrol('etiket looplu', baglantiEtiketi({ productType: 'MODULE', isLoopable: true }) === 'Looplamalı')
 kontrol('etiket loopsuz', baglantiEtiketi({ productType: 'MODULE', isLoopable: false }) === 'Loopsuz')
 kontrol('etiket kabin yok', baglantiEtiketi({ productType: 'CABINET' }) == null)

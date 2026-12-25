@@ -274,6 +274,7 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
         cols: String(cols),
         rows: String(rows),
         hasMiniPc: hasMiniPc ? 'true' : 'false',
+        portrait: portrait ? 'true' : 'false',
       })
       if (hasMiniPc && miniPcId) qs.set('miniPcId', String(miniPcId))
       const res = await apiFetch(`${API_URL}/api/configurations/preview?${qs}`, { auth: true })
@@ -285,7 +286,7 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
       if (!res.ok) throw new Error(readError(body, 'Hesaplama çalıştırılamadı.'))
       setResult({
         ...body,
-        _kartPlan: normalizeKartPlan(body) || kartPlan,
+        _kartPlan: kartPlan || normalizeKartPlan(body),
       })
     } catch (e) {
       setResult(null)

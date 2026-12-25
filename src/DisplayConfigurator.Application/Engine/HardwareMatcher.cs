@@ -42,11 +42,15 @@ public static class HardwareMatcher
 {
     public const decimal VoltageToleranceV = 0.5m;
 
-    public static ScreenDemand DemandFrom(Cabin cabin, int cols, int rows)
+    public static ScreenDemand DemandFrom(Cabin cabin, int cols, int rows, bool portrait = false)
     {
         int modules = Math.Max(1, cols) * Math.Max(1, rows);
-        int resW = cols * cabin.PixelWidth;
-        int resH = rows * cabin.PixelHeight;
+        int pxW = cabin.PixelWidth;
+        int pxH = cabin.PixelHeight;
+        if (portrait)
+            (pxW, pxH) = (pxH, pxW);
+        int resW = cols * pxW;
+        int resH = rows * pxH;
         long pixels = (long)resW * resH;
         if (pixels > int.MaxValue)
             throw new ArgumentException("Seçilen ızgara boyutu çok büyük — toplam piksel sayısı hesaplama sınırını aşıyor.");
@@ -61,8 +65,8 @@ public static class HardwareMatcher
             voltage,
             cabin.ProductType,
             cabin.IsLoopable,
-            cabin.PixelWidth,
-            cabin.PixelHeight);
+            pxW,
+            pxH);
     }
 
     public static HardwareCatalogItems Match(

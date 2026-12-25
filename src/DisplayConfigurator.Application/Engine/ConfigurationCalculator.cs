@@ -45,14 +45,24 @@ public static class ConfigurationCalculator
         var hw = hardware ?? new HardwareCatalogItems();
         var unmet = unmetHardware ?? [];
 
-        int screenWidthMm = dto.Cols * cabin.WidthMm;
-        int screenHeightMm = dto.Rows * cabin.HeightMm;
-        int horizontalModules = CountHorizontalModules(screenWidthMm, cabin.WidthMm);
-        int verticalModules = CountVerticalModules(screenHeightMm, cabin.HeightMm);
+        int moduleWmm = cabin.WidthMm;
+        int moduleHmm = cabin.HeightMm;
+        int modulePxW = cabin.PixelWidth;
+        int modulePxH = cabin.PixelHeight;
+        if (dto.Portrait)
+        {
+            (moduleWmm, moduleHmm) = (moduleHmm, moduleWmm);
+            (modulePxW, modulePxH) = (modulePxH, modulePxW);
+        }
+
+        int screenWidthMm = dto.Cols * moduleWmm;
+        int screenHeightMm = dto.Rows * moduleHmm;
+        int horizontalModules = CountHorizontalModules(screenWidthMm, moduleWmm);
+        int verticalModules = CountVerticalModules(screenHeightMm, moduleHmm);
         int totalModules = horizontalModules * verticalModules;
 
-        int totalResW = horizontalModules * cabin.PixelWidth;
-        int totalResH = verticalModules * cabin.PixelHeight;
+        int totalResW = horizontalModules * modulePxW;
+        int totalResH = verticalModules * modulePxH;
 
         long totalPixelsLong = (long)totalResW * totalResH;
         if (totalPixelsLong > int.MaxValue)
@@ -96,13 +106,13 @@ public static class ConfigurationCalculator
                 "Seçilen konfigürasyon için veritabanında uygun Güç Kaynağı bulunamadı.");
 
         var loopPlan = PlanLoopableCards(
-            horizontalModules, verticalModules, cabin.PixelWidth, cabin.PixelHeight, hw.ReceivingCard);
+            horizontalModules, verticalModules, modulePxW, modulePxH, hw.ReceivingCard);
         var moduleCardPlan = PlanModuleCards(
-            horizontalModules, verticalModules, cabin.PixelWidth, cabin.PixelHeight,
+            horizontalModules, verticalModules, modulePxW, modulePxH,
             cabin.ProductType, cabin.IsLoopable, hw.ReceivingCard);
         int receivingCardQty = CountReceivingCards(
             totalResW, totalResH, totalPixels, hw.ReceivingCard, totalModules,
-            cabin.ProductType, cabin.IsLoopable, cabin.PixelWidth, cabin.PixelHeight);
+            cabin.ProductType, cabin.IsLoopable, modulePxW, modulePxH);
         int processorQty = hw.Processor != null
             ? CountProcessors(totalPixels, totalResW, totalResH, hw.Processor, out int requiredPorts)
             : CountProcessors(totalPixels, totalResW, totalResH, processor: null, out requiredPorts);
@@ -297,9 +307,45 @@ public static class ConfigurationCalculator
     /// </summary>
     public static bool LoopAlongX(int modulePixelWidth, int modulePixelHeight)
     {
-        if (modulePixelWidth <= 0) return modulePixelHeight <= 0;
-        if (modulePixelHeight <= 0) return true;
-        return modulePixelWidth >= modulePixelHeight;
+        ModuleAxisCaps(modulePixelWidth, modulePixelHeight, LoopableEdgePixels, RecommendedMaxLoopModules,
+            out bool alongX, out _, out _, out _, out _);
+        return alongX;
+    }
+
+    /// <summary>
+    /// Kısa kenar = min(px), uzun kenar = max(px). Loop kısa kenardan, zincir uzun kenar boyunca.
+    /// Uzun kenara 512/64=8 asla yazılmaz; orada en fazla 512/128=4 (looplu 3).
+    /// </summary>
+    public static void ModuleAxisCaps(
+        int pxW,
+        int pxH,
+        int edgeLimit,
+        int loopAxisMax,
+        out bool loopAlongX,
+        out int maxX,
+        out int maxY,
+        out int shortPx,
+        out int longPx)
+    {
+        pxW = Math.Max(0, pxW);
+        pxH = Math.Max(0, pxH);
+        edgeLimit = edgeLimit > 0 ? edgeLimit : LoopableEdgePixels;
+        if (pxW > 0 && pxH > 0)
+        {
+            shortPx = Math.Min(pxW, pxH);
+            longPx = Math.Max(pxW, pxH);
+        }
+        else
+        {
+            shortPx = longPx = Math.Max(pxW, pxH);
+        }
+
+        loopAlongX = pxW >= pxH;
+        int alongLong = longPx > 0 ? Math.Max(1, edgeLimit / longPx) : 1;
+        int alongShort = shortPx > 0 ? Math.Max(1, edgeLimit / shortPx) : 1;
+        int loopCap = Math.Min(Math.Max(1, loopAxisMax), alongLong);
+        maxX = loopAlongX ? loopCap : alongShort;
+        maxY = loopAlongX ? alongShort : loopCap;
     }
 
     public static bool IsModule(string? productType) =>
@@ -462,11 +508,9 @@ public static class ConfigurationCalculator
 
         int pxW = Math.Max(0, modulePixelWidth);
         int pxH = Math.Max(0, modulePixelHeight);
-        int maxModsX = pxW > 0 ? Math.Max(1, limitW / pxW) : 1;
-        int maxModsY = pxH > 0 ? Math.Max(1, limitH / pxH) : 1;
-        bool alongX = LoopAlongX(pxW, pxH);
-        int recMaxX = alongX ? Math.Min(RecommendedMaxLoopModules, maxModsX) : maxModsX;
-        int recMaxY = alongX ? maxModsY : Math.Min(RecommendedMaxLoopModules, maxModsY);
+        int edge = Math.Min(limitW, limitH);
+        ModuleAxisCaps(pxW, pxH, edge, LooplessMaxLoopAxis, out _, out int maxModsX, out int maxModsY, out _, out _);
+        ModuleAxisCaps(pxW, pxH, edge, RecommendedMaxLoopModules, out bool alongX, out int recMaxX, out int recMaxY, out _, out _);
 
         cols = Math.Max(0, cols);
         rows = Math.Max(0, rows);
@@ -524,11 +568,8 @@ public static class ConfigurationCalculator
             : LoopableEdgePixels;
         int pxW = Math.Max(0, modulePixelWidth);
         int pxH = Math.Max(0, modulePixelHeight);
-        int byX = pxW > 0 ? Math.Max(1, limitW / pxW) : 1;
-        int byY = pxH > 0 ? Math.Max(1, limitH / pxH) : 1;
-        bool alongX = LoopAlongX(pxW, pxH);
-        int maxModsX = alongX ? Math.Min(LooplessMaxLoopAxis, byX) : byX;
-        int maxModsY = alongX ? byY : Math.Min(LooplessMaxLoopAxis, byY);
+        int edge = Math.Min(limitW, limitH);
+        ModuleAxisCaps(pxW, pxH, edge, LooplessMaxLoopAxis, out bool alongX, out int maxModsX, out int maxModsY, out _, out _);
         cols = Math.Max(0, cols);
         rows = Math.Max(0, rows);
         if (cols <= 0 || rows <= 0)

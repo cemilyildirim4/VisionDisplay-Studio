@@ -582,6 +582,31 @@ public class ConfigurationCalculatorTests
     }
 
     [Fact]
+    public void PlanLoopableCards_8x8_Yatay_2x8()
+    {
+        var plan = ConfigurationCalculator.PlanLoopableCards(8, 8, 128, 64);
+        Assert.True(plan.LoopAlongX);
+        Assert.Equal(new[] { 3, 3, 2 }, plan.RecommendedHorizontalGroups);
+        Assert.Equal(new[] { 8 }, plan.RecommendedVerticalGroups);
+        Assert.Contains(plan.Regions, r => r.Width == 2 && r.Height == 8);
+        Assert.True(plan.Regions.All(r => r.Width * 128 <= 512 && r.Height * 64 <= 512));
+        Assert.DoesNotContain(plan.Regions, r => r.Width == 8 && r.Height == 2);
+    }
+
+    [Fact]
+    public void PlanLoopableCards_8x8_Dikey_8x2()
+    {
+        var plan = ConfigurationCalculator.PlanLoopableCards(8, 8, 64, 128);
+        Assert.False(plan.LoopAlongX);
+        Assert.Equal(new[] { 8 }, plan.RecommendedHorizontalGroups);
+        Assert.Equal(new[] { 3, 3, 2 }, plan.RecommendedVerticalGroups);
+        Assert.Contains(plan.Regions, r => r.Width == 8 && r.Height == 2);
+        Assert.True(plan.Regions.All(r => r.Width * 64 <= 512 && r.Height * 128 <= 512));
+        Assert.DoesNotContain(plan.Regions, r => r.Width == 2 && r.Height == 8);
+        Assert.Contains("8×2", plan.SizeSummary);
+    }
+
+    [Fact]
     public void PlanLooplessCards_10x20_Minimum13Kart()
     {
         var card = new ReceivingCard { MaxPixelWidth = 512, MaxPixelHeight = 512, HubPortCount = 16 };

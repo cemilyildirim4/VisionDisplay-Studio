@@ -280,7 +280,7 @@ public class ConfigurationService : IConfigurationService
             };
         }
 
-        var demand = HardwareMatcher.DemandFrom(cabin, dto.Cols, dto.Rows);
+        var demand = HardwareMatcher.DemandFrom(cabin, dto.Cols, dto.Rows, dto.Portrait);
         var matched = HardwareMatcher.TryMatch(demand, dto.HasMiniPc, snapshot, requested);
         if (requireComplete && !matched.IsComplete)
             throw new HardwareMatchException(matched.MissingMessages[0]);

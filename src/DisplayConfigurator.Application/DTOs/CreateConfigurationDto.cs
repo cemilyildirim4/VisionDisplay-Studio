@@ -37,6 +37,9 @@ public class CreateConfigurationDto
 
     [Range(1, 50, ErrorMessage = "Satır sayısı 1 ile 50 arasında olmalıdır.")]
     public int Rows { get; set; }
+
+    /// <summary>Modül 90° (dikey dizilim): kısa/uzun kenar yer değiştirir, loop kısa kenarı izler.</summary>
+    public bool Portrait { get; set; }
     public string? AssemblyType { get; set; } // "MODULE" veya "CABINET"
     public int ModulesPerCard { get; set; }   // Kullanıcı özel değer vermezse Cabin varsayılanı kullanılır
 
