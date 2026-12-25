@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Reflection;
 using System.Text;
@@ -466,6 +467,26 @@ public class CampaignStage5Tests
                 .GetMethod(nameof(DisplayConfigurator.Api.Controllers.CampaignsController.Simulate))!
                 .GetCustomAttributes(),
             a => a.GetType().Name == "AdminOnlyAttribute");
+    }
+
+    [Fact]
+    public void CampaignRewardInput_IndirimdeUrunYokkenModelGecerli()
+    {
+        foreach (int? productId in new int?[] { null, 0 })
+        {
+            var dto = new CampaignRewardInputDto
+            {
+                ProductKind = "campaign_product",
+                ProductId = productId,
+                RewardType = CampaignRewardTypes.Discount,
+                DiscountType = CampaignDiscountTypes.Percentage,
+                DiscountValue = 10,
+            };
+            var results = new List<ValidationResult>();
+            Assert.True(
+                Validator.TryValidateObject(dto, new ValidationContext(dto), results, true),
+                string.Join("; ", results.Select(r => r.ErrorMessage)));
+        }
     }
 
     [Fact]

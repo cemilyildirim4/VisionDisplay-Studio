@@ -111,7 +111,12 @@ function ProductPreview({ product, currency, compact = false }) {
 
 function readError(payload, fallback) {
   if (!payload) return fallback
-  return payload.message || payload.title || payload.detail || fallback
+  if (payload.message) return payload.message
+  const fieldErrors = payload.errors && typeof payload.errors === 'object'
+    ? Object.values(payload.errors).flat().filter(Boolean)
+    : []
+  if (fieldErrors.length) return fieldErrors[0]
+  return payload.title || payload.detail || fallback
 }
 
 export default function CampaignsSection({ oturumDustu, askConfirm }) {

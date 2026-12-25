@@ -235,9 +235,11 @@ export function toApiPayload(form) {
       sortOrder: Number.isFinite(Number(tier.sortOrder)) ? Number(tier.sortOrder) : i,
       rewards: (tier.rewards || []).map((reward) => {
         const gift = reward.rewardType !== REWARD_DISCOUNT
+        const productId = Number(reward.productId)
+        const hasProduct = Number.isFinite(productId) && productId > 0
         return {
-          productKind: gift || Number(reward.productId) > 0 ? reward.productKind : REWARD_PRODUCT_KIND,
-          productId: gift ? Number(reward.productId) : Number(reward.productId) || 0,
+          productKind: gift || hasProduct ? reward.productKind : REWARD_PRODUCT_KIND,
+          productId: hasProduct ? productId : null,
           rewardType: gift ? REWARD_GIFT : REWARD_DISCOUNT,
           discountType: gift ? null : reward.discountType,
           discountValue: gift ? null : Number(reward.discountValue),

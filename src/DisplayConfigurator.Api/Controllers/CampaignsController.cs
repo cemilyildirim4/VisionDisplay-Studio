@@ -261,16 +261,17 @@ public class CampaignsController : ControllerBase
                     return "Ödül türü Gift veya Discount olmalıdır.";
 
                 var kind = (reward.ProductKind ?? "").Trim().ToLowerInvariant();
-                if (isGift || reward.ProductId > 0)
+                var productId = reward.ProductId ?? 0;
+                if (isGift || productId > 0)
                 {
                     if (!CampaignProductKinds.All.Contains(kind))
                         return "Geçersiz ürün türü.";
                     if (kind != CampaignProductKinds.CampaignProduct)
                         return "Ödül ürünü Kampanya Ürünleri kataloğundan seçilmelidir.";
-                    if (reward.ProductId <= 0)
+                    if (productId <= 0)
                         return "Geçersiz ürün kimliği.";
 
-                    var product = await _products.FindAsync(kind, reward.ProductId);
+                    var product = await _products.FindAsync(kind, productId);
                     if (product is null)
                         return "Ödül ürünü katalogda bulunamadı.";
                     if (!product.IsActive)
@@ -323,8 +324,8 @@ public class CampaignsController : ControllerBase
                 SortOrder = tier.SortOrder != 0 ? tier.SortOrder : index,
                 Rewards = tier.Rewards.Select(reward => new CampaignRewardOption
                 {
-                    ProductKind = reward.ProductKind.Trim().ToLowerInvariant(),
-                    ProductId = reward.ProductId,
+                    ProductKind = (reward.ProductKind ?? "").Trim().ToLowerInvariant(),
+                    ProductId = reward.ProductId ?? 0,
                     RewardType = NormalizeRewardType(reward.RewardType),
                     DiscountType = string.Equals(reward.RewardType, CampaignRewardTypes.Gift, StringComparison.OrdinalIgnoreCase)
                         ? null

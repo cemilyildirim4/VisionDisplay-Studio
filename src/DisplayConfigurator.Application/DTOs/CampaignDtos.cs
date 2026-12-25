@@ -37,11 +37,11 @@ public class CampaignTierInputDto
 
 public class CampaignRewardInputDto
 {
-    [Required, StringLength(32)]
+    [StringLength(32)]
     public string ProductKind { get; set; } = string.Empty;
 
-    [Range(1, int.MaxValue)]
-    public int ProductId { get; set; }
+    /// <summary>Hediye için zorunlu. Yalnızca teklif indiriminde 0 / null olabilir.</summary>
+    public int? ProductId { get; set; }
 
     [Required, StringLength(20)]
     public string RewardType { get; set; } = CampaignRewardTypes.Gift;

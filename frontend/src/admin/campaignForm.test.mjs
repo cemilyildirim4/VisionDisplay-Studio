@@ -149,7 +149,7 @@ kontrol('teknik türler hediye varsayılanı değil', !TECHNICAL_PRODUCT_KINDS.i
   const errors = validateCampaign(form, catalog)
   kontrol('indirimde hediye ürün zorunlu değil', errors.length === 0, errors.join(' | '))
   const payload = toApiPayload(form)
-  kontrol('indirim gövdesinde ürün kimliği 0', payload.tiers[0].rewards[0].productId === 0)
+  kontrol('indirim gövdesinde ürün kimliği yok', payload.tiers[0].rewards[0].productId == null)
 }
 
 {
