@@ -304,8 +304,19 @@ public class CampaignStage5Tests
             CustomerAmount = 90m,
         };
 
+        var quoteCut = new PdfCampaignReward
+        {
+            CampaignName = "DecorLED",
+            RewardType = CampaignRewardTypes.Discount,
+            DiscountType = CampaignDiscountTypes.Percentage,
+            DiscountRate = 10m,
+            DiscountAmount = 2000m,
+            ListPrice = 20000m,
+            CustomerAmount = 18000m,
+        };
         Assert.Equal(20000m, CampaignPdf.SalesTotal(15000m, 5000m, gift));
         Assert.Equal(20000m, CampaignPdf.SalesTotal(15000m, 5000m, discount));
+        Assert.Equal(18000m, CampaignPdf.SalesTotal(15000m, 5000m, quoteCut));
         Assert.Equal(20000m, CampaignPdf.SalesTotal(15000m, 5000m, null));
 
         var giftClient = CampaignPdf.ClientLines(gift);

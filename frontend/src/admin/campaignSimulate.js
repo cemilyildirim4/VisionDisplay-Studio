@@ -66,12 +66,15 @@ export function rewardSummary(item) {
   if (!item?.qualified) return null
   if (item.needsRewardSelection) return 'Ödül seçimi gerekli'
   if (item.rewardType === 'Gift') {
-    return item.productName ? `${item.productName} HEDİYE` : 'Hediye'
+    return item.productName ? `${item.productName} HEDİYE` : 'Hediye ürün'
+  }
+  if (item.rewardType === 'Discount' && item.productName && Number(item.productId) > 0) {
+    return `${item.productName} indirimli`
   }
   if (item.discountAmount > 0) {
-    return item.productName
-      ? `${item.productName} · ${item.discountAmount} indirim`
-      : 'İndirim'
+    return item.productName && !/^Toplam tutardan/i.test(item.productName)
+      ? `${item.productName} indirimli`
+      : 'Toplam tutardan indirim'
   }
   return item.productName || null
 }

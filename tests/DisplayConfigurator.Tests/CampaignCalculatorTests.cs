@@ -36,6 +36,41 @@ public class CampaignCalculatorTests
     }
 
     [Fact]
+    public void ProductDiscount_CustomerPaysRemainderOfCatalogPrice()
+    {
+        var option = new CampaignRewardOption
+        {
+            RewardType = CampaignRewardTypes.Discount,
+            ProductId = 11,
+            DiscountType = CampaignDiscountTypes.Percentage,
+            DiscountValue = 50m,
+        };
+        var reward = CampaignCalculator.ComputeReward(option, 400m);
+        Assert.True(CampaignCalculator.IsProductDiscount(option));
+        Assert.False(CampaignCalculator.IsQuoteDiscount(option));
+        Assert.Equal(200m, reward.DiscountAmount);
+        Assert.Equal(200m, reward.CustomerAmount);
+        Assert.Equal("Iiyama 43 %50 indirimli", CampaignCalculator.DescribeReward(option, "Iiyama 43"));
+    }
+
+    [Fact]
+    public void QuoteDiscount_HasNoProduct()
+    {
+        var option = new CampaignRewardOption
+        {
+            RewardType = CampaignRewardTypes.Discount,
+            ProductId = 0,
+            DiscountType = CampaignDiscountTypes.Percentage,
+            DiscountValue = 10m,
+        };
+        Assert.True(CampaignCalculator.IsQuoteDiscount(option));
+        Assert.Equal("Toplam tutardan %10 indirim", CampaignCalculator.DescribeReward(option, null));
+        var reward = CampaignCalculator.ComputeReward(option, 5000m);
+        Assert.Equal(500m, reward.DiscountAmount);
+        Assert.Equal(4500m, reward.CustomerAmount);
+    }
+
+    [Fact]
     public void PercentDiscount_UsesCatalogPrice()
     {
         var option = new CampaignRewardOption

@@ -34,6 +34,48 @@ export const REWARD_DISCOUNT = 'Discount'
 export const DISCOUNT_PERCENT = 'Percentage'
 export const DISCOUNT_FIXED = 'FixedAmount'
 
+export const REWARD_MODE_GIFT = 'gift'
+export const REWARD_MODE_PRODUCT_DISCOUNT = 'product_discount'
+export const REWARD_MODE_QUOTE_DISCOUNT = 'quote_discount'
+
+export function rewardModeOf(reward) {
+  if (reward?.rewardType === REWARD_GIFT) return REWARD_MODE_GIFT
+  if (Number(reward?.productId) > 0) return REWARD_MODE_PRODUCT_DISCOUNT
+  if (reward?.rewardMode === REWARD_MODE_PRODUCT_DISCOUNT) return REWARD_MODE_PRODUCT_DISCOUNT
+  if (reward?.rewardType === REWARD_DISCOUNT) return REWARD_MODE_QUOTE_DISCOUNT
+  if (reward?.rewardMode === REWARD_MODE_QUOTE_DISCOUNT) return REWARD_MODE_QUOTE_DISCOUNT
+  return REWARD_MODE_GIFT
+}
+
+export function patchRewardMode(reward, mode) {
+  if (mode === REWARD_MODE_GIFT) {
+    return {
+      ...reward,
+      rewardMode: REWARD_MODE_GIFT,
+      rewardType: REWARD_GIFT,
+      discountType: DISCOUNT_PERCENT,
+      discountValue: '',
+    }
+  }
+  if (mode === REWARD_MODE_QUOTE_DISCOUNT) {
+    return {
+      ...reward,
+      rewardMode: REWARD_MODE_QUOTE_DISCOUNT,
+      rewardType: REWARD_DISCOUNT,
+      productKind: REWARD_PRODUCT_KIND,
+      productId: '',
+      discountType: reward.discountType || DISCOUNT_PERCENT,
+    }
+  }
+  return {
+    ...reward,
+    rewardMode: REWARD_MODE_PRODUCT_DISCOUNT,
+    rewardType: REWARD_DISCOUNT,
+    productKind: REWARD_PRODUCT_KIND,
+    discountType: reward.discountType || DISCOUNT_PERCENT,
+  }
+}
+
 let seq = 0
 const nextKey = () => `k${Date.now().toString(36)}-${++seq}`
 
@@ -42,6 +84,7 @@ export function blankReward() {
     key: nextKey(),
     productKind: REWARD_PRODUCT_KIND,
     productId: '',
+    rewardMode: REWARD_MODE_GIFT,
     rewardType: REWARD_GIFT,
     discountType: DISCOUNT_PERCENT,
     discountValue: '',
@@ -157,7 +200,8 @@ export function campaignGiveawaySummary(form, catalog) {
       const listPrice = product?.price ?? 0
       rows.push({
         tierName: tier.name || 'Kademe',
-        productName: product?.name || (reward.rewardType === REWARD_DISCOUNT ? 'Teklif indirimi' : 'Ürün seçilmedi'),
+        productName: product?.name
+          || (rewardModeOf(reward) === REWARD_MODE_QUOTE_DISCOUNT ? 'Toplam tutardan indirim' : 'Ürün seçilmedi'),
         listPrice,
         giveaway: product ? rewardGiveaway(reward, listPrice) : null,
         rewardType: reward.rewardType,
@@ -190,6 +234,9 @@ export function campaignFromApi(api) {
       productKind: reward.productKind || REWARD_PRODUCT_KIND,
       productId: reward.productId ?? '',
       rewardType: reward.rewardType === REWARD_DISCOUNT ? REWARD_DISCOUNT : REWARD_GIFT,
+      rewardMode: reward.rewardType === REWARD_DISCOUNT
+        ? (Number(reward.productId) > 0 ? REWARD_MODE_PRODUCT_DISCOUNT : REWARD_MODE_QUOTE_DISCOUNT)
+        : REWARD_MODE_GIFT,
       discountType: reward.discountType || DISCOUNT_PERCENT,
       discountValue: reward.discountValue ?? '',
       isActive: reward.isActive !== false,
@@ -234,9 +281,11 @@ export function toApiPayload(form) {
       basePrice: roundMoney(tier.basePrice),
       sortOrder: Number.isFinite(Number(tier.sortOrder)) ? Number(tier.sortOrder) : i,
       rewards: (tier.rewards || []).map((reward) => {
-        const gift = reward.rewardType !== REWARD_DISCOUNT
+        const mode = rewardModeOf(reward)
+        const gift = mode === REWARD_MODE_GIFT
+        const quote = mode === REWARD_MODE_QUOTE_DISCOUNT
         const productId = Number(reward.productId)
-        const hasProduct = Number.isFinite(productId) && productId > 0
+        const hasProduct = !quote && Number.isFinite(productId) && productId > 0
         return {
           productKind: gift || hasProduct ? reward.productKind : REWARD_PRODUCT_KIND,
           productId: hasProduct ? productId : null,
@@ -288,13 +337,16 @@ export function validateCampaign(form, catalog = {}) {
     if (rewards.length === 0) errors.push(`${label}: en az bir ödül alternatifi tanımlayın.`)
     rewards.forEach((reward, ri) => {
       const rlabel = `${label} / ödül ${ri + 1}`
-      if (reward.rewardType !== REWARD_GIFT && reward.rewardType !== REWARD_DISCOUNT) {
-        errors.push(`${rlabel}: hediye ürünü veya indirim seçin.`)
+      const mode = rewardModeOf(reward)
+      if (mode !== REWARD_MODE_GIFT && mode !== REWARD_MODE_PRODUCT_DISCOUNT && mode !== REWARD_MODE_QUOTE_DISCOUNT) {
+        errors.push(`${rlabel}: hediye ürünü, üründe indirim veya toplam tutardan indirim seçin.`)
         return
       }
-      const needsProduct = reward.rewardType === REWARD_GIFT
+      const needsProduct = mode === REWARD_MODE_GIFT || mode === REWARD_MODE_PRODUCT_DISCOUNT
       if (needsProduct && (!reward.productKind || !reward.productId)) {
-        errors.push(`${rlabel}: hediye ürünü seçilmeden ödül kaydedilemez.`)
+        errors.push(mode === REWARD_MODE_GIFT
+          ? `${rlabel}: hediye ürünü seçilmeden ödül kaydedilemez.`
+          : `${rlabel}: indirimli hediye ürünü seçilmeden ödül kaydedilemez.`)
         return
       }
       if (reward.productKind && TECHNICAL_PRODUCT_KINDS.includes(reward.productKind)) {
@@ -310,7 +362,7 @@ export function validateCampaign(form, catalog = {}) {
         errors.push(`${rlabel}: seçilen ürün katalogda bulunamadı.`)
         return
       }
-      if (reward.rewardType === REWARD_DISCOUNT) {
+      if (mode === REWARD_MODE_PRODUCT_DISCOUNT || mode === REWARD_MODE_QUOTE_DISCOUNT) {
         const raw = Number(reward.discountValue)
         if (!Number.isFinite(raw) || raw < 0) {
           errors.push(`${rlabel}: indirim değeri geçersiz.`)

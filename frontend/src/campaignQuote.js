@@ -15,7 +15,10 @@ export function formatUpsellMessage({ qualified, currentBaseUsd, remainingUsd, n
   const remain = formatUsdMoney(remainingUsd)
   const raw = (nextRewardLabel || '').trim()
   if (!raw) return null
-  const next = raw.toLocaleUpperCase('tr-TR').includes('HEDİYE') ? raw : `${raw} HEDİYE`
+  const upper = raw.toLocaleUpperCase('tr-TR')
+  const next = upper.includes('HEDİYE') || upper.includes('İNDİRİM') || upper.includes('INDIRIM')
+    ? raw
+    : `${raw} HEDİYE`
   const quote = Number.isFinite(Number(quoteTotalUsd)) && quoteTotalUsd != null
     ? `Teklif tutarınız ${formatUsdMoney(quoteTotalUsd)}. `
     : ''
@@ -65,12 +68,33 @@ export function nextQuoteRevision(sourceRevision) {
   return Number.isFinite(n) && n >= 1 ? n + 1 : 1
 }
 
+export function isQuoteDiscount(choice) {
+  return choice?.rewardType === 'Discount' && !(Number(choice.productId) > 0)
+}
+
+export function isProductDiscount(choice) {
+  return choice?.rewardType === 'Discount' && Number(choice.productId) > 0
+}
+
 export function rewardKindLabel(choice) {
   if (!choice) return ''
-  if (choice.rewardType === 'Gift') return 'Hediye'
-  if (choice.discountType === 'Percentage') return `%${choice.discountValue} indirim`
-  if (choice.discountType === 'FixedAmount') return `${formatUsdMoney(choice.discountValue)} indirim`
-  return 'İndirim'
+  if (choice.rewardType === 'Gift') return 'Hediye ürün'
+  if (isProductDiscount(choice)) {
+    if (choice.discountType === 'Percentage') {
+      return choice.productName
+        ? `${choice.productName} %${choice.discountValue} indirimli`
+        : `%${choice.discountValue} ürün indirimi`
+    }
+    if (choice.discountType === 'FixedAmount') {
+      return choice.productName
+        ? `${choice.productName} ${formatUsdMoney(choice.discountValue)} indirimli`
+        : `${formatUsdMoney(choice.discountValue)} ürün indirimi`
+    }
+    return choice.productName ? `${choice.productName} indirimli` : 'Hediye üründe indirim'
+  }
+  if (choice.discountType === 'Percentage') return `Toplam tutardan %${choice.discountValue} indirim`
+  if (choice.discountType === 'FixedAmount') return `Toplam tutardan ${formatUsdMoney(choice.discountValue)} indirim`
+  return 'Toplam tutardan indirim'
 }
 
 export function displayUpsell(preview) {

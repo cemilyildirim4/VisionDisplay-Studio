@@ -51,6 +51,14 @@ kontrol(
   'hediye özeti',
   rewardSummary({ qualified: true, rewardType: 'Gift', productName: '55 inç' }) === '55 inç HEDİYE',
 )
+kontrol(
+  'üründe indirim özeti',
+  rewardSummary({ qualified: true, rewardType: 'Discount', productName: '43 inç', productId: 11, discountAmount: 200 }) === '43 inç indirimli',
+)
+kontrol(
+  'toplam indirim özeti',
+  rewardSummary({ qualified: true, rewardType: 'Discount', productName: 'Toplam tutardan %10 indirim', discountAmount: 500 }) === 'Toplam tutardan indirim',
+)
 kontrol('uygunsuz özet yok', rewardSummary({ qualified: false, rewardType: 'Gift' }) === null)
 
 const result = {

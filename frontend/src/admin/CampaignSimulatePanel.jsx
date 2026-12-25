@@ -292,9 +292,11 @@ export default function CampaignSimulatePanel({ catalog = {}, oturumDustu }) {
                   <option value="">Seçin</option>
                   {rewardChoices.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.productName} · {c.rewardType === 'Gift' ? 'Hediye' : 'İndirim'}
-                      {c.listPrice != null ? ` · katalog ${c.listPrice}` : ''}
-                      {c.rewardType === 'Gift' ? ' · müşteri 0' : ''}
+                      {c.rewardType === 'Gift'
+                        ? `${c.productName || 'Hediye'} · hediye · müşteri 0`
+                        : Number(c.productId) > 0
+                          ? `${c.productName || 'Ürün'} · üründe indirim`
+                          : `${c.productName || 'Toplam tutardan indirim'}`}
                     </option>
                   ))}
                 </select>

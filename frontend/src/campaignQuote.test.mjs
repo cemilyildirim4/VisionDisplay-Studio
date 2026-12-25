@@ -46,6 +46,16 @@ kontrol(
   }) ===
     'Teklif tutarınız $44.000. Şu an $20.000 kampanyasına hak kazandınız! Teklifinize $6.000 daha eklerseniz 55 inç ekran HEDİYE fırsatını yakalayabilirsiniz.',
 )
+kontrol(
+  'upsell toplam indirime HEDİYE eklemez',
+  formatUpsellMessage({
+    qualified: true,
+    currentBaseUsd: 5000,
+    remainingUsd: 5000,
+    nextRewardLabel: 'Toplam tutardan %10 indirim',
+  }) ===
+    'Şu an $5.000 kampanyasına hak kazandınız! Teklifinize $5.000 daha eklerseniz Toplam tutardan %10 indirim fırsatını yakalayabilirsiniz.',
+)
 kontrol('en üst kademede upsell yok', formatUpsellMessage({
   qualified: true,
   currentBaseUsd: 65000,
@@ -96,14 +106,24 @@ const sentPayload = campaignQuotePayload(qualified, 301, {
 })
 kontrol('gönderilmiş teklif yeni kampanyayla revize edilir', sentPayload.campaignId === 4 && sentPayload.rewardOptionId === 301)
 kontrol('revizyon artar', nextQuoteRevision(1) === 2 && nextQuoteRevision(null) === 1)
-kontrol('hediye etiketi', rewardKindLabel({ rewardType: 'Gift' }) === 'Hediye')
+kontrol('hediye etiketi', rewardKindLabel({ rewardType: 'Gift' }) === 'Hediye ürün')
 kontrol(
-  'yüzdesel indirim etiketi',
-  rewardKindLabel({ rewardType: 'Discount', discountType: 'Percentage', discountValue: 10 }) === '%10 indirim',
+  'yüzdesel toplam indirim etiketi',
+  rewardKindLabel({ rewardType: 'Discount', discountType: 'Percentage', discountValue: 10 }) === 'Toplam tutardan %10 indirim',
 )
 kontrol(
-  'sabit indirim etiketi',
-  rewardKindLabel({ rewardType: 'Discount', discountType: 'FixedAmount', discountValue: 100 }) === '$100 indirim',
+  'sabit toplam indirim etiketi',
+  rewardKindLabel({ rewardType: 'Discount', discountType: 'FixedAmount', discountValue: 100 }) === 'Toplam tutardan $100 indirim',
+)
+kontrol(
+  'üründe indirim etiketi',
+  rewardKindLabel({
+    rewardType: 'Discount',
+    productId: 11,
+    productName: 'Iiyama 43',
+    discountType: 'Percentage',
+    discountValue: 50,
+  }) === 'Iiyama 43 %50 indirimli',
 )
 kontrol('sunucu upsell metni kullanılır', displayUpsell(qualified)?.includes('$6.000'))
 kontrol(

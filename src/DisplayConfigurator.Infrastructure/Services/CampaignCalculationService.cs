@@ -212,13 +212,13 @@ public sealed class CampaignCalculationService : ICampaignCalculationService
                 NextRewardLabel = emptyUpsell.Label,
                 UpsellMessage = emptyUpsell.Message,
             };
-            await FillNextRewardsAsync(empty, nextTier);
+            await FillNextRewardsAsync(empty, nextTier, net);
             return empty;
         }
 
         var eligible = tier.Rewards.Where(r => r.IsActive).ToList();
         var selected = PickReward(request.RewardOptionId, eligible, requireReward, softReward, out var autoSelected, out var needsSelection);
-        var choices = await MapChoicesAsync(eligible);
+        var choices = await MapChoicesAsync(eligible, net);
 
         decimal listPrice = 0;
         string? productName = null;
@@ -227,8 +227,7 @@ public sealed class CampaignCalculationService : ICampaignCalculationService
         CampaignReward? money = null;
         if (selected is not null)
         {
-            var quoteDiscount = string.Equals(selected.RewardType, CampaignRewardTypes.Discount, StringComparison.OrdinalIgnoreCase)
-                && selected.ProductId <= 0;
+            var quoteDiscount = CampaignCalculator.IsQuoteDiscount(selected);
             var product = quoteDiscount
                 ? null
                 : await _products.FindAsync(selected.ProductKind, selected.ProductId);
@@ -293,14 +292,14 @@ public sealed class CampaignCalculationService : ICampaignCalculationService
             EligibleRewards = eligible,
             RewardChoices = choices,
         };
-        await FillNextRewardsAsync(result, nextTier);
+        await FillNextRewardsAsync(result, nextTier, net);
         return result;
     }
 
-    private async Task FillNextRewardsAsync(CampaignEvaluateResultDto dto, CampaignTier? next)
+    private async Task FillNextRewardsAsync(CampaignEvaluateResultDto dto, CampaignTier? next, decimal quoteNet)
     {
         if (next is null) return;
-        var choices = await MapChoicesAsync(next.Rewards.Where(r => r.IsActive));
+        var choices = await MapChoicesAsync(next.Rewards.Where(r => r.IsActive), quoteNet);
         dto.NextRewardChoices = choices;
         var featured = choices.FirstOrDefault(c =>
                 string.Equals(c.RewardType, CampaignRewardTypes.Gift, StringComparison.OrdinalIgnoreCase))
@@ -344,20 +343,29 @@ public sealed class CampaignCalculationService : ICampaignCalculationService
         return selected;
     }
 
-    private async Task<IReadOnlyList<CampaignRewardChoiceDto>> MapChoicesAsync(IEnumerable<CampaignRewardOption> rewards)
+    private async Task<IReadOnlyList<CampaignRewardChoiceDto>> MapChoicesAsync(
+        IEnumerable<CampaignRewardOption> rewards,
+        decimal? quoteNet = null)
     {
         var list = new List<CampaignRewardChoiceDto>();
         foreach (var reward in rewards)
         {
-            var product = await _products.FindAsync(reward.ProductKind, reward.ProductId);
-            var price = CampaignCalculator.RoundMoney(product?.ListPrice ?? 0m);
-            var money = product is null ? default(CampaignReward?) : CampaignCalculator.ComputeReward(reward, price);
+            var quoteDiscount = CampaignCalculator.IsQuoteDiscount(reward);
+            var product = quoteDiscount ? null : await _products.FindAsync(reward.ProductKind, reward.ProductId);
+            var price = quoteDiscount
+                ? CampaignCalculator.RoundMoney(quoteNet ?? 0m)
+                : CampaignCalculator.RoundMoney(product?.ListPrice ?? 0m);
+            CampaignReward? money = null;
+            if (quoteDiscount || product is not null)
+                money = CampaignCalculator.ComputeReward(reward, price);
             list.Add(new CampaignRewardChoiceDto
             {
                 Id = reward.Id,
                 ProductKind = reward.ProductKind,
                 ProductId = reward.ProductId,
-                ProductName = product?.Name ?? "",
+                ProductName = quoteDiscount
+                    ? CampaignCalculator.DescribeReward(reward, null)
+                    : (product?.Name ?? ""),
                 ProductImageUrl = product?.ImageUrl,
                 ListPrice = price,
                 RewardType = reward.RewardType,
@@ -366,7 +374,7 @@ public sealed class CampaignCalculationService : ICampaignCalculationService
                 DiscountAmount = money?.DiscountAmount ?? 0m,
                 GiftValue = money?.GiftValue ?? 0m,
                 CustomerAmount = money?.CustomerAmount ?? 0m,
-                IsActive = reward.IsActive && (product?.IsActive ?? false),
+                IsActive = reward.IsActive && (quoteDiscount || product?.IsActive == true),
             });
         }
 
@@ -395,12 +403,13 @@ public sealed class CampaignCalculationService : ICampaignCalculationService
 
     private async Task<string?> NextRewardLabelAsync(CampaignTier next)
     {
-        var gift = next.Rewards.FirstOrDefault(r =>
-            r.IsActive && string.Equals(r.RewardType, CampaignRewardTypes.Gift, StringComparison.OrdinalIgnoreCase));
+        var gift = next.Rewards.FirstOrDefault(r => r.IsActive && CampaignCalculator.IsGiftReward(r));
         var option = gift ?? next.Rewards.FirstOrDefault(r => r.IsActive);
         if (option is null) return next.Name;
-        var product = await _products.FindAsync(option.ProductKind, option.ProductId);
-        return string.IsNullOrWhiteSpace(product?.Name) ? next.Name : product.Name;
+        var product = CampaignCalculator.IsQuoteDiscount(option)
+            ? null
+            : await _products.FindAsync(option.ProductKind, option.ProductId);
+        return CampaignCalculator.DescribeReward(option, product?.Name);
     }
 
     private static (string? Kind, string? Message) DescribeTierChange(

@@ -95,11 +95,19 @@ public static class CampaignPdf
             lines.Add(("Ürün", reward.ProductName));
         if (IsGift(reward))
         {
+            lines.Add(("Tür", "Hediye ürün"));
             lines.Add(("Durum", GiftBadge));
             lines.Add(("Müşteri tutarı", MoneyUsd(0m)));
         }
+        else if (string.IsNullOrWhiteSpace(reward.ProductName))
+        {
+            lines.Add(("Tür", "Toplam tutardan indirim"));
+            lines.Add(("İndirim", DiscountLabel(reward)));
+            lines.Add(("İndirimli teklif", MoneyUsd(reward.CustomerAmount)));
+        }
         else
         {
+            lines.Add(("Tür", "Hediye üründe indirim"));
             lines.Add(("Liste fiyatı", MoneyUsd(reward.ListPrice)));
             lines.Add(("İndirim", DiscountLabel(reward)));
             lines.Add(("İndirimli fiyat", MoneyUsd(reward.CustomerAmount)));

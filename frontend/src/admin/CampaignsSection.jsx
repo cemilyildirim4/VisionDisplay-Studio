@@ -4,10 +4,13 @@ import {
   REWARD_PRODUCT_KIND,
   REWARD_CATALOG_KIND,
   SIM_CATALOG_KINDS,
-  REWARD_DISCOUNT,
-  REWARD_GIFT,
+  REWARD_MODE_GIFT,
+  REWARD_MODE_PRODUCT_DISCOUNT,
+  REWARD_MODE_QUOTE_DISCOUNT,
   DISCOUNT_PERCENT,
   DISCOUNT_FIXED,
+  patchRewardMode,
+  rewardModeOf,
   blankCampaign,
   blankReward,
   blankTier,
@@ -624,37 +627,22 @@ export default function CampaignsSection({ oturumDustu, askConfirm }) {
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <Field
                                   label="Ödül türü"
-                                  hint="Önce hediye ürünü mü indirim mi istediğinizi seçin. İkisi aynı anda uygulanmaz."
+                                  hint="Aynı kademede müşteri bu alternatiflerden birini seçer. Hediye 0 öder; üründe indirim ek ürünü indirimli alır; toplam indirim LED teklifinden düşülür."
                                 >
                                   <select
-                                    value={reward.rewardType}
+                                    value={rewardModeOf(reward)}
                                     disabled={disabled}
-                                    onChange={(e) => {
-                                      const rewardType = e.target.value
-                                      if (rewardType === REWARD_DISCOUNT) {
-                                        setReward(ti, ri, {
-                                          rewardType,
-                                          productKind: REWARD_PRODUCT_KIND,
-                                          productId: '',
-                                          discountType: reward.discountType || DISCOUNT_PERCENT,
-                                        })
-                                        return
-                                      }
-                                      setReward(ti, ri, {
-                                        rewardType: REWARD_GIFT,
-                                        discountType: DISCOUNT_PERCENT,
-                                        discountValue: '',
-                                      })
-                                    }}
+                                    onChange={(e) => setReward(ti, ri, patchRewardMode(reward, e.target.value))}
                                     className={inputCls}
                                   >
-                                    <option value={REWARD_GIFT}>Hediye ürünü (müşteri 0 {form.currency})</option>
-                                    <option value={REWARD_DISCOUNT}>İndirim</option>
+                                    <option value={REWARD_MODE_GIFT}>Hediye ürün (müşteri 0 {form.currency})</option>
+                                    <option value={REWARD_MODE_PRODUCT_DISCOUNT}>Hediye üründe indirim</option>
+                                    <option value={REWARD_MODE_QUOTE_DISCOUNT}>Toplam tutardan indirim</option>
                                   </select>
                                 </Field>
-                                {reward.rewardType === REWARD_GIFT && (
+                                {(rewardModeOf(reward) === REWARD_MODE_GIFT || rewardModeOf(reward) === REWARD_MODE_PRODUCT_DISCOUNT) && (
                                   <Field
-                                    label="Hediye ürünü"
+                                    label={rewardModeOf(reward) === REWARD_MODE_GIFT ? 'Hediye ürünü' : 'İndirimli hediye ürünü'}
                                     hint="Kampanya Ürünleri kataloğundan seçilir; teknik donanım burada yoktur."
                                   >
                                     <select
@@ -678,7 +666,7 @@ export default function CampaignsSection({ oturumDustu, askConfirm }) {
                                     </select>
                                   </Field>
                                 )}
-                                {reward.rewardType === REWARD_DISCOUNT ? (
+                                {rewardModeOf(reward) !== REWARD_MODE_GIFT ? (
                                   <div className="grid grid-cols-2 gap-2 sm:col-span-2">
                                     <Field label="İndirim tipi">
                                       <select
@@ -706,7 +694,7 @@ export default function CampaignsSection({ oturumDustu, askConfirm }) {
                                   </div>
                                 ) : null}
                               </div>
-                              {reward.rewardType === REWARD_GIFT && (
+                              {rewardModeOf(reward) !== REWARD_MODE_QUOTE_DISCOUNT && (
                                 <ProductPreview product={product} currency={form.currency} />
                               )}
                               <label className="flex items-center gap-2 min-h-[44px] mt-2">

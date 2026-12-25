@@ -139,11 +139,7 @@ public static class CampaignCalculator
     {
         if (nextTier is null) return null;
         var remain = FormatUsdMoney(remainingUsd);
-        var nextLabel = string.IsNullOrWhiteSpace(nextRewardLabel)
-            ? nextTier.Name
-            : nextRewardLabel.Contains("HEDİYE", StringComparison.OrdinalIgnoreCase)
-                ? nextRewardLabel
-                : $"{nextRewardLabel} HEDİYE";
+        var nextLabel = FormatOpportunityLabel(nextRewardLabel, nextTier.Name);
         var quotePrefix = quoteTotalUsd is decimal quote
             ? $"Teklif tutarınız {FormatUsdMoney(quote)}. "
             : "";
@@ -153,6 +149,58 @@ public static class CampaignCalculator
         }
 
         return $"{quotePrefix}Teklifinize {remain} daha eklerseniz {nextLabel} fırsatını yakalayabilirsiniz.";
+    }
+
+    public static bool IsGiftReward(CampaignRewardOption option) =>
+        string.Equals(option.RewardType, CampaignRewardTypes.Gift, StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsQuoteDiscount(CampaignRewardOption option) =>
+        string.Equals(option.RewardType, CampaignRewardTypes.Discount, StringComparison.OrdinalIgnoreCase)
+        && option.ProductId <= 0;
+
+    public static bool IsProductDiscount(CampaignRewardOption option) =>
+        string.Equals(option.RewardType, CampaignRewardTypes.Discount, StringComparison.OrdinalIgnoreCase)
+        && option.ProductId > 0;
+
+    /// <summary>Hediye / üründe indirim / toplam tutardan indirim etiketı.</summary>
+    public static string DescribeReward(CampaignRewardOption option, string? productName)
+    {
+        var name = (productName ?? "").Trim();
+        var discount = DescribeDiscountPhrase(option, quote: IsQuoteDiscount(option));
+        if (IsGiftReward(option))
+            return string.IsNullOrEmpty(name) ? "Hediye ürün" : $"{name} HEDİYE";
+        if (IsQuoteDiscount(option))
+            return string.IsNullOrEmpty(discount) ? "Toplam tutardan indirim" : $"Toplam tutardan {discount}";
+        if (string.IsNullOrEmpty(name))
+            return string.IsNullOrEmpty(discount) ? "Hediye üründe indirim" : discount;
+        return string.IsNullOrEmpty(discount) ? $"{name} indirimli" : $"{name} {discount}";
+    }
+
+    static string DescribeDiscountPhrase(CampaignRewardOption option, bool quote)
+    {
+        var suffix = quote ? "indirim" : "indirimli";
+        if (string.Equals(option.DiscountType, CampaignDiscountTypes.Percentage, StringComparison.OrdinalIgnoreCase)
+            && option.DiscountValue is decimal percent)
+            return $"%{percent.ToString("0.##", CultureInfo.GetCultureInfo("tr-TR"))} {suffix}";
+        if (string.Equals(option.DiscountType, CampaignDiscountTypes.FixedAmount, StringComparison.OrdinalIgnoreCase)
+            && option.DiscountValue is decimal amount)
+            return $"{FormatUsdMoney(amount)} {suffix}";
+        return "";
+    }
+
+    public static string FormatOpportunityLabel(string? rewardLabel, string fallbackName)
+    {
+        var raw = (rewardLabel ?? "").Trim();
+        if (string.IsNullOrEmpty(raw))
+            raw = (fallbackName ?? "").Trim();
+        if (string.IsNullOrEmpty(raw)) return "kampanya";
+        var upper = raw.ToUpperInvariant();
+        if (upper.Contains("HEDİYE", StringComparison.Ordinal)
+            || upper.Contains("HEDIYE", StringComparison.Ordinal)
+            || upper.Contains("İNDİRİM", StringComparison.Ordinal)
+            || upper.Contains("INDIRIM", StringComparison.Ordinal))
+            return raw;
+        return $"{raw} HEDİYE";
     }
 
     public static CampaignReward ComputeReward(

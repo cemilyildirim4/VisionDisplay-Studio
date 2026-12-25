@@ -16,6 +16,10 @@ import {
   DISCOUNT_FIXED,
   REWARD_PRODUCT_KIND,
   TECHNICAL_PRODUCT_KINDS,
+  REWARD_MODE_PRODUCT_DISCOUNT,
+  REWARD_MODE_QUOTE_DISCOUNT,
+  patchRewardMode,
+  rewardModeOf,
 } from './campaignForm.js'
 
 let hata = 0
@@ -147,9 +151,30 @@ kontrol('teknik türler hediye varsayılanı değil', !TECHNICAL_PRODUCT_KINDS.i
   form.tiers[0].rewards[0].discountType = DISCOUNT_PERCENT
   form.tiers[0].rewards[0].discountValue = 10
   const errors = validateCampaign(form, catalog)
-  kontrol('indirimde hediye ürün zorunlu değil', errors.length === 0, errors.join(' | '))
+  kontrol('toplam indirimde ürün zorunlu değil', errors.length === 0, errors.join(' | '))
   const payload = toApiPayload(form)
-  kontrol('indirim gövdesinde ürün kimliği yok', payload.tiers[0].rewards[0].productId == null)
+  kontrol('toplam indirimde ürün kimliği yok', payload.tiers[0].rewards[0].productId == null)
+  kontrol('toplam indirim kipi', rewardModeOf(form.tiers[0].rewards[0]) === REWARD_MODE_QUOTE_DISCOUNT)
+}
+
+{
+  const form = blankCampaign()
+  form.name = 'Yaz'
+  form.tiers[0].basePrice = 5000
+  const patched = patchRewardMode(form.tiers[0].rewards[0], REWARD_MODE_PRODUCT_DISCOUNT)
+  patched.discountType = DISCOUNT_PERCENT
+  patched.discountValue = 50
+  form.tiers[0].rewards[0] = patched
+  const missing = validateCampaign(form, catalog)
+  kontrol('üründe indirimde ürün zorunlu', missing.some((e) => /indirimli hediye ürünü/i.test(e)))
+  patched.productId = 11
+  form.tiers[0].rewards[0] = patched
+  const ok = validateCampaign(form, catalog)
+  kontrol('üründe indirim geçerli', ok.length === 0, ok.join(' | '))
+  const body = toApiPayload(form)
+  kontrol('üründe indirim Gift değil', body.tiers[0].rewards[0].rewardType === REWARD_DISCOUNT)
+  kontrol('üründe indirim ürünü gider', body.tiers[0].rewards[0].productId === 11)
+  kontrol('üründe indirim %50', body.tiers[0].rewards[0].discountValue === 50)
 }
 
 {
