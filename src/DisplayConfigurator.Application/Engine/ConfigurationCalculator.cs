@@ -288,7 +288,19 @@ public static class ConfigurationCalculator
     /// </summary>
     public const int LoopableEdgePixels = 512;
     public const int RecommendedMaxLoopModules = 3;
+    public const int LooplessMaxLoopAxis = 4;
     public const int DefaultModuleSockets = 16;
+
+    /// <summary>
+    /// Loop yalnızca kısa kenardan. Uzun kenar yataydaysa (ör. 128×64) loop X;
+    /// dikey dizilimde kenarlar yer değişince (64×128) loop Y.
+    /// </summary>
+    public static bool LoopAlongX(int modulePixelWidth, int modulePixelHeight)
+    {
+        if (modulePixelWidth <= 0) return modulePixelHeight <= 0;
+        if (modulePixelHeight <= 0) return true;
+        return modulePixelWidth >= modulePixelHeight;
+    }
 
     public static bool IsModule(string? productType) =>
         string.Equals(productType, "MODULE", StringComparison.OrdinalIgnoreCase);
@@ -452,13 +464,15 @@ public static class ConfigurationCalculator
         int pxH = Math.Max(0, modulePixelHeight);
         int maxModsX = pxW > 0 ? Math.Max(1, limitW / pxW) : 1;
         int maxModsY = pxH > 0 ? Math.Max(1, limitH / pxH) : 1;
-        int recModsX = Math.Min(RecommendedMaxLoopModules, maxModsX);
+        bool alongX = LoopAlongX(pxW, pxH);
+        int recMaxX = alongX ? Math.Min(RecommendedMaxLoopModules, maxModsX) : maxModsX;
+        int recMaxY = alongX ? maxModsY : Math.Min(RecommendedMaxLoopModules, maxModsY);
 
         cols = Math.Max(0, cols);
         rows = Math.Max(0, rows);
         var maxH = SplitCapacityGroups(cols, maxModsX);
-        var recH = SplitEvenGroups(cols, recModsX);
-        var recV = SplitEvenGroups(rows, maxModsY);
+        var recH = SplitEvenGroups(cols, recMaxX);
+        var recV = SplitEvenGroups(rows, recMaxY);
         int vMax = recV.Count;
         int maxVCount = rows <= 0 ? 0 : (int)Math.Ceiling(rows / (double)maxModsY);
         int maxCards = maxH.Count == 0 || maxVCount == 0 ? 0 : maxH.Count * maxVCount;
@@ -473,7 +487,8 @@ public static class ConfigurationCalculator
             RecommendedCardCount = recCards,
             MaxModulesPerCardX = maxModsX,
             MaxModulesPerCardY = maxModsY,
-            RecommendedMaxLoop = recModsX,
+            RecommendedMaxLoop = RecommendedMaxLoopModules,
+            LoopAlongX = alongX,
             ModulePixelWidth = pxW,
             ModulePixelHeight = pxH,
             EdgePixels = LoopableEdgePixels,
@@ -485,7 +500,7 @@ public static class ConfigurationCalculator
             MaxCapacityLabel =
                 $"{limitW}×{limitH} px · yatay {maxModsX}×{pxW} px, dikey {maxModsY}×{pxH} px · {Join(maxH)} / {vMax} sıra → {maxCards} kart",
             RecommendedLabel =
-                $"en fazla {recModsX}'lü loop · yatay {Join(recH)} · dikey {Join(recV)} → {recCards} kart",
+                $"kısa kenar loop {(alongX ? "yatay" : "dikey")} en fazla {RecommendedMaxLoopModules} · yatay {Join(recH)} · dikey {Join(recV)} → {recCards} kart",
         };
     }
 
@@ -509,12 +524,22 @@ public static class ConfigurationCalculator
             : LoopableEdgePixels;
         int pxW = Math.Max(0, modulePixelWidth);
         int pxH = Math.Max(0, modulePixelHeight);
-        int maxModsX = pxW > 0 ? Math.Max(1, limitW / pxW) : 1;
-        int maxModsY = pxH > 0 ? Math.Max(1, limitH / pxH) : 1;
+        int byX = pxW > 0 ? Math.Max(1, limitW / pxW) : 1;
+        int byY = pxH > 0 ? Math.Max(1, limitH / pxH) : 1;
+        bool alongX = LoopAlongX(pxW, pxH);
+        int maxModsX = alongX ? Math.Min(LooplessMaxLoopAxis, byX) : byX;
+        int maxModsY = alongX ? byY : Math.Min(LooplessMaxLoopAxis, byY);
         cols = Math.Max(0, cols);
         rows = Math.Max(0, rows);
         if (cols <= 0 || rows <= 0)
-            return new ModuleCardPlanDto { Kind = "loopless", Sockets = sockets, MaxModulesX = maxModsX, MaxModulesY = maxModsY };
+            return new ModuleCardPlanDto
+            {
+                Kind = "loopless",
+                Sockets = sockets,
+                MaxModulesX = maxModsX,
+                MaxModulesY = maxModsY,
+                LoopAlongX = alongX,
+            };
 
         int MaxW(int h)
         {
@@ -589,7 +614,8 @@ public static class ConfigurationCalculator
             VerticalGroups = vGroups,
             Regions = regions,
             SizeSummary = SummarizeRegionSizes(regions),
-            Label = $"loopsuz · soket {sockets} · 512 px tavan · {SummarizeRegionSizes(regions)} → {regions.Count} kart",
+            LoopAlongX = alongX,
+            Label = $"loopsuz · soket {sockets} · 512 px · kısa kenar {(alongX ? "yatay" : "dikey")} max {LooplessMaxLoopAxis} · {SummarizeRegionSizes(regions)} → {regions.Count} kart",
         };
     }
 
@@ -617,6 +643,7 @@ public static class ConfigurationCalculator
                 VerticalGroups = loop.RecommendedVerticalGroups,
                 Regions = loop.Regions,
                 SizeSummary = loop.SizeSummary,
+                LoopAlongX = loop.LoopAlongX,
                 Label = loop.RecommendedLabel,
             };
         }

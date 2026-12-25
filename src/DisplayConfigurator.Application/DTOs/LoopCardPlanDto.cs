@@ -10,6 +10,9 @@ public class LoopCardPlanDto
     public int MaxModulesPerCardX { get; set; }
     public int MaxModulesPerCardY { get; set; }
     public int RecommendedMaxLoop { get; set; }
+
+    /// <summary>Loop kısa kenardan: true ise yatay, false ise dikey.</summary>
+    public bool LoopAlongX { get; set; } = true;
     public int ModulePixelWidth { get; set; }
     public int ModulePixelHeight { get; set; }
     public int EdgePixels { get; set; }

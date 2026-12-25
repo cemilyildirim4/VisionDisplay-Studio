@@ -21,6 +21,9 @@ public class ModuleCardPlanDto
     public int Sockets { get; set; }
     public int MaxModulesX { get; set; }
     public int MaxModulesY { get; set; }
+
+    /// <summary>Loop kısa kenardan: true ise yatay (uzun kenar X), false ise dikey.</summary>
+    public bool LoopAlongX { get; set; } = true;
     public IReadOnlyList<int> HorizontalGroups { get; set; } = [];
     public IReadOnlyList<int> VerticalGroups { get; set; } = [];
     public IReadOnlyList<ModuleCardRegionDto> Regions { get; set; } = [];

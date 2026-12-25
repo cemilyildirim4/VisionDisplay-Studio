@@ -21,9 +21,11 @@ import {
   wallSizeFromLedAndPads,
   yerlesimSecenekleri,
   baglantiEtiketi,
+  loopAlongX,
   normalizeKartPlan,
   planLoopableCards,
   planLooplessCards,
+  rotateKartPlan,
   splitEvenGroups,
 } from './adminCalculations.js'
 
@@ -154,6 +156,15 @@ const loop10 = planLoopableCards(10, 20, 128, 64)
 kontrol('looplu 10×20 kart', loop10.cardCount === 12)
 kontrol('looplu dikey 7+7+6', JSON.stringify(loop10.verticalGroups) === JSON.stringify([7, 7, 6]))
 kontrol('looplu yatay 3+3+2+2', JSON.stringify(loop10.horizontalGroups) === JSON.stringify([3, 3, 2, 2]))
+kontrol('128×64 loop yatay', loopAlongX(128, 64) === true && loop10.loopAlongX === true)
+const loopDikey = planLoopableCards(10, 20, 64, 128)
+kontrol('64×128 loop dikey', loopDikey.loopAlongX === false)
+kontrol('dikey dizilim loop 3lü', JSON.stringify(loopDikey.verticalGroups) === JSON.stringify([3, 3, 3, 3, 3, 3, 2]))
+kontrol('dikey dizilim yatay 8px', JSON.stringify(loopDikey.horizontalGroups) === JSON.stringify([5, 5]))
+kontrol('dikey dizilim 14 kart', loopDikey.cardCount === 14)
+const don = rotateKartPlan(loop10, 10, 20)
+kontrol('döndür loop ekseni', don.loopAlongX === false)
+kontrol('döndür bölge 7×3', don.regions.some((r) => r.width === 7 && r.height === 3))
 const loose10 = planLooplessCards(10, 20, 128, 64, { maxPixelWidth: 512, maxPixelHeight: 512, hubPortCount: 16 })
 kontrol('loopsuz 10×20 min kart', loose10.cardCount === 13)
 kontrol('loopsuz soket/px tavan', loose10.regions.every((r) => r.width * r.height <= 16 && r.width <= 4 && r.height <= 8))

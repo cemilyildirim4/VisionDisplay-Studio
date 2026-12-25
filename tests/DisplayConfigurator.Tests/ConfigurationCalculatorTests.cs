@@ -572,6 +572,16 @@ public class ConfigurationCalculatorTests
     }
 
     [Fact]
+    public void PlanLoopableCards_DikeyDizilim_LoopKisaKenar()
+    {
+        var plan = ConfigurationCalculator.PlanLoopableCards(10, 20, 64, 128);
+        Assert.False(plan.LoopAlongX);
+        Assert.Equal(new[] { 5, 5 }, plan.RecommendedHorizontalGroups);
+        Assert.Equal(new[] { 3, 3, 3, 3, 3, 3, 2 }, plan.RecommendedVerticalGroups);
+        Assert.Equal(14, plan.RecommendedCardCount);
+    }
+
+    [Fact]
     public void PlanLooplessCards_10x20_Minimum13Kart()
     {
         var card = new ReceivingCard { MaxPixelWidth = 512, MaxPixelHeight = 512, HubPortCount = 16 };

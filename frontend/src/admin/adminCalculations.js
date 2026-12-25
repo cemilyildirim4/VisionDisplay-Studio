@@ -343,7 +343,17 @@ export function fitPreview({ wallW, wallH, boxW, boxH, pad = 56 }) {
 
 export const LOOPABLE_EDGE_PX = 512
 export const RECOMMENDED_MAX_LOOP = 3
+export const LOOPLESS_MAX_LOOP_AXIS = 4
 export const DEFAULT_MODULE_SOCKETS = 16
+
+/** Loop yalnızca kısa kenardan. Uzun kenar yatayda ise X, dikey dizilimde Y. */
+export function loopAlongX(pxW, pxH) {
+  const w = Math.max(0, Number(pxW) || 0)
+  const h = Math.max(0, Number(pxH) || 0)
+  if (w <= 0) return h <= 0
+  if (h <= 0) return true
+  return w >= h
+}
 
 export const KART_RENKLER = [
   '#38bdf8',
@@ -446,11 +456,13 @@ export function planLoopableCards(cols, rows, modulePixelWidth, modulePixelHeigh
   const pxH = Math.max(0, Math.round(Number(modulePixelHeight) || 0))
   const maxModsX = pxW > 0 ? Math.max(1, Math.floor(limitW / pxW)) : 1
   const maxModsY = pxH > 0 ? Math.max(1, Math.floor(limitH / pxH)) : 1
-  const recModsX = Math.min(RECOMMENDED_MAX_LOOP, maxModsX)
+  const alongX = loopAlongX(pxW, pxH)
+  const recMaxX = alongX ? Math.min(RECOMMENDED_MAX_LOOP, maxModsX) : maxModsX
+  const recMaxY = alongX ? maxModsY : Math.min(RECOMMENDED_MAX_LOOP, maxModsY)
   const c = Math.max(0, Math.round(Number(cols) || 0))
   const r = Math.max(0, Math.round(Number(rows) || 0))
-  const recH = splitEvenGroups(c, recModsX)
-  const recV = splitEvenGroups(r, maxModsY)
+  const recH = splitEvenGroups(c, recMaxX)
+  const recV = splitEvenGroups(r, recMaxY)
   const regions = buildGridRegions(recH, recV)
   return {
     kind: 'loop',
@@ -458,11 +470,12 @@ export function planLoopableCards(cols, rows, modulePixelWidth, modulePixelHeigh
     sockets,
     maxModulesX: maxModsX,
     maxModulesY: maxModsY,
+    loopAlongX: alongX,
     horizontalGroups: recH,
     verticalGroups: recV,
     regions,
     sizeSummary: summarizeRegionSizes(regions),
-    label: `en fazla ${recModsX}'lü loop · yatay ${joinGroups(recH)} · dikey ${joinGroups(recV)} → ${regions.length} kart`,
+    label: `kısa kenar loop ${alongX ? 'yatay' : 'dikey'} en fazla ${RECOMMENDED_MAX_LOOP} · yatay ${joinGroups(recH)} · dikey ${joinGroups(recV)} → ${regions.length} kart`,
   }
 }
 
@@ -470,8 +483,11 @@ export function planLooplessCards(cols, rows, modulePixelWidth, modulePixelHeigh
   const { limitW, limitH, sockets } = pixelLimits(card)
   const pxW = Math.max(0, Math.round(Number(modulePixelWidth) || 0))
   const pxH = Math.max(0, Math.round(Number(modulePixelHeight) || 0))
-  const maxModsX = pxW > 0 ? Math.max(1, Math.floor(limitW / pxW)) : 1
-  const maxModsY = pxH > 0 ? Math.max(1, Math.floor(limitH / pxH)) : 1
+  const byX = pxW > 0 ? Math.max(1, Math.floor(limitW / pxW)) : 1
+  const byY = pxH > 0 ? Math.max(1, Math.floor(limitH / pxH)) : 1
+  const alongX = loopAlongX(pxW, pxH)
+  const maxModsX = alongX ? Math.min(LOOPLESS_MAX_LOOP_AXIS, byX) : byX
+  const maxModsY = alongX ? byY : Math.min(LOOPLESS_MAX_LOOP_AXIS, byY)
   const c = Math.max(0, Math.round(Number(cols) || 0))
   const r = Math.max(0, Math.round(Number(rows) || 0))
   if (c <= 0 || r <= 0) {
@@ -481,6 +497,7 @@ export function planLooplessCards(cols, rows, modulePixelWidth, modulePixelHeigh
       sockets,
       maxModulesX: maxModsX,
       maxModulesY: maxModsY,
+      loopAlongX: alongX,
       horizontalGroups: [],
       verticalGroups: [],
       regions: [],
@@ -541,7 +558,8 @@ export function planLooplessCards(cols, rows, modulePixelWidth, modulePixelHeigh
     verticalGroups: vGroups,
     regions,
     sizeSummary: summarizeRegionSizes(regions),
-    label: `loopsuz · soket ${sockets} · 512 px tavan · ${summarizeRegionSizes(regions)} → ${regions.length} kart`,
+    loopAlongX: alongX,
+    label: `loopsuz · soket ${sockets} · kısa kenar ${alongX ? 'yatay' : 'dikey'} max ${LOOPLESS_MAX_LOOP_AXIS} · ${summarizeRegionSizes(regions)} → ${regions.length} kart`,
   }
 }
 
@@ -596,5 +614,28 @@ export function normalizeKartPlan(raw) {
     regions,
     sizeSummary: src.sizeSummary || src.SizeSummary || '',
     label: src.label || src.Label || src.recommendedLabel || src.RecommendedLabel || '',
+    loopAlongX: src.loopAlongX ?? src.LoopAlongX ?? true,
+  }
+}
+
+/** Önizleme Döndür: 90° saat yönü. Aynı dizilim, kısa/uzun kenar yer değiştirir. */
+export function rotateKartPlan(plan, cols, rows) {
+  if (!plan) return null
+  const c = Math.max(1, Number(cols) || 1)
+  const r = Math.max(1, Number(rows) || 1)
+  const regions = (plan.regions || []).map((reg) => ({
+    ...reg,
+    col: r - reg.row - reg.height,
+    row: reg.col,
+    width: reg.height,
+    height: reg.width,
+  }))
+  return {
+    ...plan,
+    loopAlongX: !plan.loopAlongX,
+    horizontalGroups: plan.verticalGroups || [],
+    verticalGroups: plan.horizontalGroups || [],
+    regions,
+    sizeSummary: summarizeRegionSizes(regions),
   }
 }

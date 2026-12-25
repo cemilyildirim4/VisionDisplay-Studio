@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { LED_GRADIENT, ledDotSize } from '../content.js'
 import LedDotsCanvas from '../LedDotsCanvas.jsx'
-import { cmSayi, fitPreview, fmtMm, fmtNum, kartRenk, wallGapsMm } from './adminCalculations.js'
+import { cmSayi, fitPreview, fmtMm, fmtNum, kartRenk, rotateKartPlan, wallGapsMm } from './adminCalculations.js'
 
 function Satir({ etiket, deger }) {
   return (
@@ -31,6 +31,12 @@ function BoslukPaneli({ gaps, cols, rows, panelWmm, panelHmm, kartPlan }) {
             etiket="Bağlantı"
             deger={kartPlan.kind === 'loop' ? 'Looplamalı' : 'Loopsuz'}
           />
+          {kartPlan.kind === 'loop' && (
+            <Satir
+              etiket="Loop yönü"
+              deger={kartPlan.loopAlongX ? 'Yatay (kısa kenar)' : 'Dikey (kısa kenar)'}
+            />
+          )}
           {kartPlan.kind === 'loop' && kartPlan.horizontalGroups?.length > 0 && (
             <Satir etiket="Yatay grup" deger={kartPlan.horizontalGroups.join(' + ')} />
           )}
@@ -55,7 +61,8 @@ function BoslukPaneli({ gaps, cols, rows, panelWmm, panelHmm, kartPlan }) {
           </div>
           {kartPlan.kind === 'loop' && (
             <p className="m-0 mt-2 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
-              Aynı renk bir karta düşen modüller. Çizgiler loop zinciri (sağdan sola).
+              Aynı renk bir karta düşen modüller. Loop yalnızca kısa kenardan
+              {kartPlan.loopAlongX ? ' (sağdan sola)' : ' (aşağıdan yukarı)'}.
             </p>
           )}
           {kartPlan.kind === 'loopless' && (
@@ -146,6 +153,7 @@ export default function LedHesapGorseli({
 }) {
   const boxRef = useRef(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
+  const [dondur, setDondur] = useState(false)
 
   useLayoutEffect(() => {
     const el = boxRef.current
@@ -164,13 +172,35 @@ export default function LedHesapGorseli({
   const wh = Number(wallH)
   const sw = Number(screenW)
   const sh = Number(screenH)
-  const nCols = Math.max(1, Number(cols) || 1)
-  const nRows = Math.max(1, Number(rows) || 1)
-  const gaps = measure || wallGapsMm(ww, wh, sw, sh)
-  const drawW = gaps ? gaps.wallWmm / 1000 : ww
-  const drawH = gaps ? gaps.wallHmm / 1000 : wh
-  const drawSw = gaps ? gaps.screenWmm / 1000 : sw
-  const drawSh = gaps ? gaps.screenHmm / 1000 : sh
+  const baseCols = Math.max(1, Number(cols) || 1)
+  const baseRows = Math.max(1, Number(rows) || 1)
+  const viewW = dondur ? wh : ww
+  const viewH = dondur ? ww : wh
+  const viewSw = dondur ? sh : sw
+  const viewSh = dondur ? sw : sh
+  const nCols = dondur ? baseRows : baseCols
+  const nRows = dondur ? baseCols : baseRows
+  const gaps = measure
+    ? dondur
+      ? {
+          ...measure,
+          wallWmm: measure.wallHmm,
+          wallHmm: measure.wallWmm,
+          screenWmm: measure.screenHmm,
+          screenHmm: measure.screenWmm,
+          leftoverWmm: measure.leftoverHmm,
+          leftoverHmm: measure.leftoverWmm,
+          leftMm: measure.topMm,
+          rightMm: measure.bottomMm,
+          topMm: measure.rightMm,
+          bottomMm: measure.leftMm,
+        }
+      : measure
+    : wallGapsMm(viewW, viewH, viewSw, viewSh)
+  const drawW = gaps ? gaps.wallWmm / 1000 : viewW
+  const drawH = gaps ? gaps.wallHmm / 1000 : viewH
+  const drawSw = gaps ? gaps.screenWmm / 1000 : viewSw
+  const drawSh = gaps ? gaps.screenHmm / 1000 : viewSh
 
   const fit = fitPreview({ wallW: drawW, wallH: drawH, boxW: box.w, boxH: box.h, pad: 20 })
   const px = fit?.pxPerM || 0
@@ -187,8 +217,10 @@ export default function LedHesapGorseli({
   const dots = screenPxW > 8 && screenPxH > 8 ? ledDotSize(screenPxW / nCols, screenPxH / nRows) : null
   const cellW = nCols > 0 && screenPxW > 0 ? screenPxW / nCols : 0
   const cellH = nRows > 0 && screenPxH > 0 ? screenPxH / nRows : 0
-  const regions = Array.isArray(kartPlan?.regions) ? kartPlan.regions : []
-  const loopCiz = kartPlan?.kind === 'loop' && cellW > 2 && cellH > 2
+  const shownPlan = dondur ? rotateKartPlan(kartPlan, baseCols, baseRows) : kartPlan
+  const regions = Array.isArray(shownPlan?.regions) ? shownPlan.regions : []
+  const loopAlongX = shownPlan?.loopAlongX !== false
+  const loopCiz = shownPlan?.kind === 'loop' && cellW > 2 && cellH > 2
 
   const kavisKirp =
     screenType === 'curved'
@@ -209,12 +241,21 @@ export default function LedHesapGorseli({
           </clipPath>
         </defs>
       </svg>
-      <div className="mb-2 flex items-baseline justify-between gap-2">
+      <div className="mb-2 flex items-center justify-between gap-2">
         <span className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
           Duvar önizleme
         </span>
-        <span className="text-[12.5px] tabular-nums text-neutral-500 dark:text-neutral-400">
-          {nCols} × {nRows} kabin
+        <span className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setDondur((v) => !v)}
+            className="rounded-lg border border-neutral-300 px-2.5 py-1 text-[13px] font-medium text-neutral-700 transition-colors hover:border-brand hover:text-brand dark:border-[#39414f] dark:text-neutral-300"
+          >
+            Döndür {dondur ? '(dikey)' : '(yatay)'}
+          </button>
+          <span className="text-[12.5px] tabular-nums text-neutral-500 dark:text-neutral-400">
+            {nCols} × {nRows} kabin
+          </span>
         </span>
       </div>
 
@@ -276,43 +317,61 @@ export default function LedHesapGorseli({
                       height={screenPxH}
                       aria-hidden="true"
                     >
-                      {regions.flatMap((r) =>
-                        r.width < 2
-                          ? []
-                          : Array.from({ length: r.height }, (_, i) => {
-                              const y = (r.row + i + 0.5) * cellH
-                              const xRight = (r.col + r.width - 0.18) * cellW
-                              const xLeft = (r.col + 0.18) * cellW
-                              const mid = (xRight + xLeft) / 2
-                              const color = kartRenk(r.cardIndex)
-                              return (
-                                <g key={`loop-${r.cardIndex}-${i}`}>
-                                  <line
-                                    x1={xRight}
-                                    y1={y}
-                                    x2={xLeft}
-                                    y2={y}
-                                    stroke={color}
-                                    strokeWidth="2.2"
-                                    strokeLinecap="round"
+                      {regions.flatMap((r) => {
+                        const color = kartRenk(r.cardIndex)
+                        if (loopAlongX) {
+                          if (r.width < 2) return []
+                          return Array.from({ length: r.height }, (_, i) => {
+                            const y = (r.row + i + 0.5) * cellH
+                            const xRight = (r.col + r.width - 0.18) * cellW
+                            const xLeft = (r.col + 0.18) * cellW
+                            const mid = (xRight + xLeft) / 2
+                            return (
+                              <g key={`loop-${r.cardIndex}-${i}`}>
+                                <line x1={xRight} y1={y} x2={xLeft} y2={y} stroke={color} strokeWidth="2.2" strokeLinecap="round" />
+                                {Array.from({ length: r.width - 1 }, (_, k) => {
+                                  const x = (r.col + r.width - 1 - k) * cellW
+                                  return (
+                                    <polygon
+                                      key={`ok-${k}`}
+                                      points={`${x - 5},${y} ${x + 3},${y - 4} ${x + 3},${y + 4}`}
+                                      fill={color}
+                                    />
+                                  )
+                                })}
+                                <circle cx={xRight} cy={y} r="3.2" fill="#fff" stroke={color} strokeWidth="1.5" />
+                                <circle cx={xLeft} cy={y} r="2.4" fill={color} />
+                                {r.width >= 3 && <circle cx={mid} cy={y} r="2.2" fill={color} />}
+                              </g>
+                            )
+                          })
+                        }
+                        if (r.height < 2) return []
+                        return Array.from({ length: r.width }, (_, i) => {
+                          const x = (r.col + i + 0.5) * cellW
+                          const yBottom = (r.row + r.height - 0.18) * cellH
+                          const yTop = (r.row + 0.18) * cellH
+                          const mid = (yBottom + yTop) / 2
+                          return (
+                            <g key={`loopv-${r.cardIndex}-${i}`}>
+                              <line x1={x} y1={yBottom} x2={x} y2={yTop} stroke={color} strokeWidth="2.2" strokeLinecap="round" />
+                              {Array.from({ length: r.height - 1 }, (_, k) => {
+                                const y = (r.row + r.height - 1 - k) * cellH
+                                return (
+                                  <polygon
+                                    key={`ok-${k}`}
+                                    points={`${x},${y - 5} ${x - 4},${y + 3} ${x + 4},${y + 3}`}
+                                    fill={color}
                                   />
-                                  {Array.from({ length: r.width - 1 }, (_, k) => {
-                                    const x = (r.col + r.width - 1 - k) * cellW
-                                    return (
-                                      <polygon
-                                        key={`ok-${k}`}
-                                        points={`${x - 5},${y} ${x + 3},${y - 4} ${x + 3},${y + 4}`}
-                                        fill={color}
-                                      />
-                                    )
-                                  })}
-                                  <circle cx={xRight} cy={y} r="3.2" fill="#fff" stroke={color} strokeWidth="1.5" />
-                                  <circle cx={xLeft} cy={y} r="2.4" fill={color} />
-                                  {r.width >= 3 && <circle cx={mid} cy={y} r="2.2" fill={color} />}
-                                </g>
-                              )
-                            }),
-                      )}
+                                )
+                              })}
+                              <circle cx={x} cy={yBottom} r="3.2" fill="#fff" stroke={color} strokeWidth="1.5" />
+                              <circle cx={x} cy={yTop} r="2.4" fill={color} />
+                              {r.height >= 3 && <circle cx={x} cy={mid} r="2.2" fill={color} />}
+                            </g>
+                          )
+                        })
+                      })}
                     </svg>
                   )}
                   <div
@@ -349,7 +408,7 @@ export default function LedHesapGorseli({
             rows={nRows}
             panelWmm={panelWmm}
             panelHmm={panelHmm}
-            kartPlan={kartPlan}
+            kartPlan={shownPlan}
           />
         )}
       </div>
