@@ -1882,6 +1882,20 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const displayCabinets = cabinets.length > 0 ? cabinets : SAMPLE_CABINETS
 
   /*
+   * SEÇİLİ MODEL SUNUCU LİSTESİNE BAĞLANIYOR.
+   *
+   * Liste gelmeden seçilmiş (örnek listeden) ya da yönetimde kimliği
+   * değişmiş bir model, liste gelince aynı koddaki güncel kayıtla
+   * değiştiriliyor. Böylece donanım önizlemesi doğru kimlikle soruluyor.
+   */
+  useEffect(() => {
+    if (cabinetsLoading || cabinets.length === 0 || !selectedModel) return
+    if (cabinets.some((c) => c.id === selectedModel.id)) return
+    const guncel = selectedModel.modelCode && cabinets.find((c) => c.modelCode === selectedModel.modelCode)
+    if (guncel) setSelectedModel(guncel)
+  }, [cabinets, cabinetsLoading, selectedModel])
+
+  /*
    * ══════════════ TASARIM TASLAĞI: GERİ TUŞU ve "DÜZENLE" ══════════════
    *
    * İki ayrı ihtiyaç, tek mekanizma (bkz. tasarimTaslagi.js):
@@ -1956,6 +1970,16 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   useEffect(() => {
     const t = bekleyenTaslakRef.current
     if (!t) return
+    /*
+     * LİSTE GELMEDEN EŞLEŞTİRME YOK.
+     *
+     * Liste yüklenirken displayCabinets yerleşik örnek listeye düşüyor.
+     * Taslak o anda örnek bir modelle (DEMO-…) eşleşiyordu; sunucu o
+     * kimliği tanımadığı için "kabin veya modül modeli bulunamadı" bandı
+     * çıkıyor, taslak da aynı modelle yeniden kaydedildiği için bant her
+     * açılışta geri geliyordu.
+     */
+    if (cabinetsLoading) return
     const model =
       displayCabinets.find((m) => m.modelCode && m.modelCode === t.modelCode) ||
       displayCabinets.find((m) => m.id === t.modelId)
@@ -3254,12 +3278,18 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const ekranCozunurlugu = computeSpecs(previewModel, cols, rows)
   /* Kullanıcının kapattığı donanım uyarısının METNİ (bkz. sarı bant). */
   const [kapatilanUyari, setKapatilanUyari] = useState(null)
+  /*
+   * Donanım önizlemesi yalnızca SUNUCUNUN listesindeki bir model için
+   * soruluyor. Yerleşik örnek modeller (API kapalıyken gelen liste)
+   * sunucuda yok; onlar için sorulunca "model bulunamadı" bandı çıkıyordu.
+   */
+  const sunucuModeli = !!selectedModel?.id && cabinets.some((c) => c.id === selectedModel.id)
   const { preview: hwPreview, error: hwMatchError } = useConfigurationPreview({
     cabinId: selectedModel?.id,
     cols,
     rows,
     hasMiniPc,
-    enabled: !!selectedModel?.id,
+    enabled: sunucuModeli,
   })
   const campaignQuote = useCampaignQuote({
     hardwareSubtotal: hwPreview?.hardwareSubtotal,
@@ -12820,6 +12850,51 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     setWidth(en)
     setHeight(boy)
   }
+  /* Köşe duvarlar (90°): ekranlar düz dizilip her biri kendi duvarına konuyor. */
+  const koseDuvarlariniKur = () => {
+    const sirali = ekranOzetleri.map((x) => x.id)
+    kupDuvariniGeriAl()
+    setGrupTipi('acili')
+    setGrupSecim(sirali)
+    birlesimiKur('acili', sirali, 180, lYonSecim)
+    setGrup((g) => {
+      if (!g || !Array.isArray(g.uyeler)) return g
+      const eklemSayisi = Math.max(0, g.uyeler.length - 1)
+      return {
+        ...g,
+        koseDuvar: true,
+        eklemler: Array.from({ length: eklemSayisi }, (_, j) => ({
+          aci: 180,
+          kose: g.eklemler?.[j]?.kose || 'yuvarlak',
+        })),
+      }
+    })
+  }
+  const koseDuvarlariniKurRef = useRef(koseDuvarlariniKur)
+  koseDuvarlariniKurRef.current = koseDuvarlariniKur
+
+  /*
+   * EKRAN EKLENİNCE KÖŞE DUVARLAR VARSAYILAN (Rabia, 25 Ara 2026).
+   *
+   * "+ Ekran ekle" ile 2. ya da 3. ekran gelince "Köşe duvarlar (90°)"
+   * kendiliğinden kuruluyor: her ekran kendi duvarında. Kullanıcı
+   * ekranları L/U/küp gibi başka bir biçimde birleştirmişse ona
+   * dokunulmuyor. Yalnız düğmeyle eklemede çalışıyor; taslak geri
+   * yüklemesi ya da silme bu düzeni kurmuyor.
+   */
+  const koseOtoRef = useRef(false)
+  const oncekiEkranSayisiRef = useRef(ekranOzetleri.length)
+  const ekranSayisiSimdi = ekranOzetleri.length
+  useEffect(() => {
+    const once = oncekiEkranSayisiRef.current
+    oncekiEkranSayisiRef.current = ekranSayisiSimdi
+    if (!koseOtoRef.current) return
+    koseOtoRef.current = false
+    if (!KOSE_DUVARLAR || ekranSayisiSimdi <= once || ekranSayisiSimdi < 2 || ekranSayisiSimdi > 3) return
+    if (grup && !grup.koseDuvar) return
+    koseDuvarlariniKurRef.current()
+  }, [ekranSayisiSimdi, grup])
+
   const kupDuvariniGeriAl = () => {
     const k = kupDuvarRef.current
     if (!k) return
@@ -14989,7 +15064,10 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                 <span data-ekle="1" className={kioskVar ? 'hidden' : 'shrink-0'}>
                   <button
                     type="button"
-                    onClick={ekranEkle}
+                    onClick={() => {
+                      koseOtoRef.current = true
+                      ekranEkle()
+                    }}
                     /*
                      * EKLEME HER MEKÂNDA AÇIK.
                      *
@@ -15796,26 +15874,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                         data-kose-duvar-dugme
                         disabled={ekranOzetleri.length < 2 || ekranOzetleri.length > 3}
                         title={t('yerlesim.koseNot')}
-                        onClick={() => {
-                          /* Ekranlar düz dizilip her biri kendi duvarına konuyor. */
-                          const sirali = ekranOzetleri.map((x) => x.id)
-                          kupDuvariniGeriAl()
-                          setGrupTipi('acili')
-                          setGrupSecim(sirali)
-                          birlesimiKur('acili', sirali, 180, lYonSecim)
-                          setGrup((g) => {
-                            if (!g || !Array.isArray(g.uyeler)) return g
-                            const eklemSayisi = Math.max(0, g.uyeler.length - 1)
-                            return {
-                              ...g,
-                              koseDuvar: true,
-                              eklemler: Array.from({ length: eklemSayisi }, (_, j) => ({
-                                aci: 180,
-                                kose: g.eklemler?.[j]?.kose || 'yuvarlak',
-                              })),
-                            }
-                          })
-                        }}
+                        onClick={() => koseDuvarlariniKur()}
                         className={`col-span-2 rounded-md px-1 py-1 text-[11.5px] font-semibold leading-tight transition-colors disabled:opacity-40 ${
                           grup?.koseDuvar
                             ? 'bg-brand text-white'

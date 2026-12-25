@@ -126,7 +126,7 @@ export const ORNEK_TEK_DOSYA = true
  * CANLI ÖRNEK İÇERİK (Rabia, 25 Ara 2026).
  * Eski örnek görsel/video fazla siyahtı. Yerine aydınlatılmış, daha canlı
  * ve çok geniş (4:1, logo ortada) dünya+logo görseli ile karışık dolaşan
- * mavi-turuncu ışıklı dünya videosu geldi: public/ornek/canli.jpg,
+ * mavi-turuncu ışıklı, kendi etrafında dönen dünya videosu (16 sn döngü; dünya 3B çizildi, yanlarda ışık uzantısı yok) geldi: public/ornek/canli.jpg,
  * public/ornek-video/dunya-canli.mp4. Ekran yine kapla (cover) ile
  * dolduruyor; kırpılan kısım kenarlardaki uzay. false yapılınca eski
  * dosyalar geri gelir (silinmedi).
