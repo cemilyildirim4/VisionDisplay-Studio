@@ -1,5 +1,5 @@
 import { varlik } from './varlik.js'
-import { ORNEK_KURE_SETI, ORNEK_TEK_DOSYA } from './featureFlags.js'
+import { ORNEK_CANLI, ORNEK_KURE_SETI, ORNEK_TEK_DOSYA } from './featureFlags.js'
 /**
  * Yüklenen GÖRSELİN üst sınırı (MB).
  *
@@ -31,12 +31,12 @@ export const IMAGE_MAX_MB = 60
  * dosya seçildiğinde kalan fark en çok %2,5: göze esneme görünmüyor.
  */
 const ORNEK_SETI = Array.from({ length: 66 }, (_, i) => ({ oran: 8 / 1.05 ** i, src: varlik('ornek/kure-' + i + '.jpg') }))
-export let DEFAULT_CONTENT_SRC = ORNEK_KURE_SETI ? ORNEK_SETI[29].src : varlik('default-content.jpg')
+export let DEFAULT_CONTENT_SRC = ORNEK_CANLI ? varlik('ornek/canli.jpg') : ORNEK_KURE_SETI ? ORNEK_SETI[29].src : varlik('default-content.jpg')
 /*
  * Panel küçük resmi hep aynı, KÜÇÜK dosya (~100 KB): seçim değişince küçük
  * resim oynamasın ve 1 MB'lık büyük dosyayı beklemeden hemen görünsün.
  */
-export const ORNEK_KAPAK = ORNEK_KURE_SETI ? varlik('ornek/kure-kapak.jpg') : DEFAULT_CONTENT_SRC
+export const ORNEK_KAPAK = ORNEK_CANLI ? varlik('ornek/canli-kapak.jpg') : ORNEK_KURE_SETI ? varlik('ornek/kure-kapak.jpg') : DEFAULT_CONTENT_SRC
 
 /*
  * SİYAH ARA KARE YOK.

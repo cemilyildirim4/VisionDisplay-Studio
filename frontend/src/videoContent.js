@@ -1,5 +1,5 @@
 import { varlik } from './varlik.js'
-import { ORNEK_LED_VIDEO, ORNEK_TEK_DOSYA } from './featureFlags.js'
+import { ORNEK_CANLI, ORNEK_LED_VIDEO, ORNEK_TEK_DOSYA } from './featureFlags.js'
 /**
  * Video içerik yardımcıları.
  *
@@ -22,7 +22,7 @@ import { ORNEK_LED_VIDEO, ORNEK_TEK_DOSYA } from './featureFlags.js'
  * adresi görüyor.
  */
 const VIDEO_SETI = Array.from({ length: 66 }, (_, i) => ({ oran: 8 / 1.05 ** i, src: varlik('ornek-video/led-' + i + '.mp4') }))
-export let SAMPLE_VIDEO_SRC = ORNEK_LED_VIDEO ? VIDEO_SETI[29].src : varlik('sample-video.mp4')
+export let SAMPLE_VIDEO_SRC = ORNEK_CANLI ? varlik('ornek-video/dunya-canli.mp4') : ORNEK_LED_VIDEO ? VIDEO_SETI[29].src : varlik('sample-video.mp4')
 /* Panel küçük resmi hep aynı dosyadan: seçim değişince oynamasın. */
 export const ORNEK_VIDEO_KAPAK = SAMPLE_VIDEO_SRC
 /*
@@ -30,7 +30,7 @@ export const ORNEK_VIDEO_KAPAK = SAMPLE_VIDEO_SRC
  * karanlık (LED'ler henüz yanmıyor), küçük resim siyah görünüyordu. LED'lerin
  * yandığı bir kare ayrı dosya olarak duruyor.
  */
-export const ORNEK_VIDEO_POSTER = ORNEK_LED_VIDEO ? varlik('ornek-video/led-kapak.jpg') : null
+export const ORNEK_VIDEO_POSTER = ORNEK_CANLI ? varlik('ornek-video/dunya-kapak.jpg') : ORNEK_LED_VIDEO ? varlik('ornek-video/led-kapak.jpg') : null
 
 /*
  * SİYAH ARA KARE YOK: yeni ölçünün dosyası arkada oynatılabilir hâle

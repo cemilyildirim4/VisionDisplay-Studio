@@ -123,6 +123,17 @@ export const ORNEK_KURE_SETI = true
 export const ORNEK_TEK_DOSYA = true
 
 /*
+ * CANLI ÖRNEK İÇERİK (Rabia, 25 Ara 2026).
+ * Eski örnek görsel/video fazla siyahtı. Yerine aydınlatılmış, daha canlı
+ * ve çok geniş (4:1, logo ortada) dünya+logo görseli ile karışık dolaşan
+ * mavi-turuncu ışıklı dünya videosu geldi: public/ornek/canli.jpg,
+ * public/ornek-video/dunya-canli.mp4. Ekran yine kapla (cover) ile
+ * dolduruyor; kırpılan kısım kenarlardaki uzay. false yapılınca eski
+ * dosyalar geri gelir (silinmedi).
+ */
+export const ORNEK_CANLI = true
+
+/*
  * ÖRNEK VİDEO = LED DÖNGÜSÜ SETİ (public/ornek-video/led-N.mp4).
  * Örnek görseldeki kuralın aynısı: 8:1'den 1:3'e 66 ölçü, ekranın oranına
  * en yakını seçiliyor (bkz. videoContent.js ornekVideoSec). false yapılınca
