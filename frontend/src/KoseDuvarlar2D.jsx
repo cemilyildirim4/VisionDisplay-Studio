@@ -116,12 +116,7 @@ export default function KoseDuvarlar2D({
             <div
               key={s.id ?? i}
               data-kose-duvar={i + 1}
-              /*
-               * DUVAR BİRAZ DAHA BELLİ (Rabia, 25 Ara 2026): beyaz sayfada
-               * beyaz duvar kayboluyordu. Zemin çok hafif gri, kenar çizgisi
-               * bir ton koyu, yan duvarların gölgesi biraz daha derin.
-               */
-              className={sade ? 'bg-[#f3f4f7] dark:bg-[#d6dbe2] outline-1 outline-solid -outline-offset-1 outline-neutral-300' : 'bg-[#f3f4f7] dark:bg-[#d6dbe2] outline-1 outline-solid -outline-offset-1 outline-neutral-400 dark:outline-[#8c95a3]'}
+              className={sade ? 'bg-white dark:bg-[#dfe3e9]' : 'bg-white dark:bg-[#dfe3e9] outline-1 outline-solid -outline-offset-1 outline-neutral-300 dark:outline-[#9aa2ae]'}
               style={{
                 position: 'absolute',
                 left: y.sol,
@@ -131,7 +126,7 @@ export default function KoseDuvarlar2D({
                 transformOrigin: y.origin,
                 transform: `rotateY(${y.donus}deg)`,
                 /* Duvarın gölgeli yüzü: yan duvarlar biraz koyu. */
-                boxShadow: y.donus ? `inset 0 0 0 9999px rgba(20,30,45,${ucluMu ? 0.1 : i === 0 ? 0.08 : 0.13})` : undefined,
+                boxShadow: y.donus ? `inset 0 0 0 9999px rgba(20,30,45,${ucluMu ? 0.06 : i === 0 ? 0.04 : 0.08})` : undefined,
               }}
             >
               <div
