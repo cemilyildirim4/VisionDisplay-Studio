@@ -245,6 +245,10 @@ public class ProfessionalReportDocument : IDocument
                     c.Item().PaddingTop(4).Text($"{plan.RecommendedCardCount} kart").FontSize(14).Bold().FontColor(BrandBlue);
                     c.Item().PaddingTop(2).Text(plan.RecommendedLabel).FontSize(8).FontColor(Colors.Grey.Darken1);
                     c.Item().PaddingTop(4).Text($"Yatay grup: {string.Join(" + ", plan.RecommendedHorizontalGroups)}").FontSize(8);
+                    if (plan.RecommendedVerticalGroups is { Count: > 0 })
+                        c.Item().PaddingTop(2).Text($"Dikey grup: {string.Join(" + ", plan.RecommendedVerticalGroups)}").FontSize(8);
+                    if (!string.IsNullOrWhiteSpace(plan.SizeSummary))
+                        c.Item().PaddingTop(2).Text($"Kart başına: {plan.SizeSummary}").FontSize(8);
                     c.Item().PaddingTop(6).Element(b => DrawLoopGroups(b, plan.RecommendedHorizontalGroups));
                 });
             });

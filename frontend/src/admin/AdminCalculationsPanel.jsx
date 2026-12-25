@@ -8,6 +8,7 @@ import LedHesapGorseli from './LedHesapGorseli.jsx'
 import {
   actualScreenM,
   actualScreenMm,
+  baglantiEtiketi,
   btuText,
   calculationsReadyError,
   cabinModuleMm,
@@ -18,6 +19,7 @@ import {
   fmtWh,
   modulesAlongFit,
   orientedCabin,
+  planModuleCards,
   powerPair,
   screenFitsWall,
   wallScreenDiffMm,
@@ -174,6 +176,19 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
   const panelCmYazi = panelMm
     ? `${cmSayi(panelMm.widthMm)} × ${cmSayi(panelMm.heightMm)} cm`
     : '—'
+  const baglanti = baglantiEtiketi(cabin)
+  const kartPlan = useMemo(
+    () =>
+      planModuleCards({
+        cols,
+        rows,
+        pixelWidth: oriented?.pixelWidth,
+        pixelHeight: oriented?.pixelHeight,
+        productType: cabin?.productType,
+        isLoopable: cabin?.isLoopable,
+      }),
+    [cols, rows, oriented?.pixelWidth, oriented?.pixelHeight, cabin?.productType, cabin?.isLoopable],
+  )
 
   const uygulaDuvarLedden = (screenMm = actualMm) => {
     if (!(screenMm?.widthMm > 0) || !(screenMm?.heightMm > 0)) return
@@ -295,6 +310,7 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
               <option key={c.id} value={c.id}>
                 {c.name}
                 {c.widthMm && c.heightMm ? ` · ${c.widthMm / 10}×${c.heightMm / 10} cm` : ''}
+                {baglantiEtiketi(c) ? ` (${baglantiEtiketi(c)})` : ''}
               </option>
             ))}
           </select>
@@ -303,6 +319,7 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
           <p className="m-0 -mt-2 max-w-xl text-[13px] tabular-nums text-neutral-600 dark:text-neutral-300">
             Panel: <strong>{panelCmYazi}</strong>
             {portrait ? ' (dikey)' : ' (yatay)'}
+            {baglanti ? ` · ${baglanti}` : ''}
           </p>
         )}
 
@@ -346,6 +363,7 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
               dizilim={dizilim}
               portrait={portrait}
               onDizilim={uygulaDizilim}
+              baglanti={baglanti}
             />
             <LedHesapGorseli
               wallW={wallW}
@@ -359,6 +377,7 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
               screenType={screenType}
               panelWmm={panelMm?.widthMm}
               panelHmm={panelMm?.heightMm}
+              kartPlan={kartPlan}
             />
           </div>
         )}
@@ -422,8 +441,24 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
             <h3 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-neutral-400 m-0 mb-1">
               Özellikler
             </h3>
-            <SpecRow label="Kabin / panel" value={result?.cabinModelName || cabin?.name || '—'} />
+            <SpecRow
+              label="Kabin / panel"
+              value={`${result?.cabinModelName || cabin?.name || '—'}${baglanti ? ` (${baglanti})` : ''}`}
+            />
             <SpecRow label="Panel ölçüsü" value={panelCmYazi} />
+            {baglanti && <SpecRow label="Bağlantı" value={baglanti} />}
+            {kartPlan?.cardCount > 0 && (
+              <>
+                <SpecRow label="Alıcı kart" value={`${kartPlan.cardCount} adet`} />
+                {kartPlan.kind === 'loop' && kartPlan.horizontalGroups?.length > 0 && (
+                  <SpecRow label="Yatay grup" value={kartPlan.horizontalGroups.join(' + ')} />
+                )}
+                {kartPlan.verticalGroups?.length > 0 && (
+                  <SpecRow label="Dikey grup" value={kartPlan.verticalGroups.join(' + ')} />
+                )}
+                <SpecRow label="Kart başına modül" value={kartPlan.sizeSummary} />
+              </>
+            )}
             <SpecRow label="Ekran türü" value={screenType === 'curved' ? 'Dışa kavisli' : screenType === 'curvedIn' ? 'İçe kavisli' : 'Düz'} />
             <SpecRow label="Dizilim" value={portrait ? 'Dikey' : 'Yatay'} />
             <SpecRow
@@ -471,7 +506,10 @@ export default function AdminCalculationsPanel({ oturumDustu }) {
                   {lines.map((line) => (
                     <tr key={line.key} className="border-t border-neutral-100 dark:border-[#242b36]">
                       <td className="py-1.5 pr-3 whitespace-nowrap">{HARDWARE_LABELS[line.key] || line.key}</td>
-                      <td className="py-1.5 pr-3">{line.name || '—'}</td>
+                      <td className="py-1.5 pr-3">
+                        {line.name || '—'}
+                        {line.key === 'receivingCard' && baglanti ? ` (${baglanti})` : ''}
+                      </td>
                       <td className="py-1.5 pr-3 tabular-nums">{line.quantity}</td>
                       <td className="py-1.5 pr-3 tabular-nums">{money(line.lineTotal)}</td>
                     </tr>

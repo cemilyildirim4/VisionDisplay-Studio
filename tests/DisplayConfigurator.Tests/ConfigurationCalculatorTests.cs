@@ -1,3 +1,4 @@
+using System.Linq;
 using DisplayConfigurator.Application.DTOs;
 using DisplayConfigurator.Application.Engine;
 using DisplayConfigurator.Domain.Entities;
@@ -548,6 +549,41 @@ public class ConfigurationCalculatorTests
         int qty = ConfigurationCalculator.CountReceivingCards(
             512, 320, 512 * 320, card, 20, "MODULE", true, 128, 64);
         Assert.Equal(2, qty);
+    }
+
+    [Fact]
+    public void SplitEvenGroups_20ve8_YediYediAlti()
+    {
+        Assert.Equal(new[] { 7, 7, 6 }, ConfigurationCalculator.SplitEvenGroups(20, 8));
+        Assert.Equal(new[] { 3, 3, 2, 2 }, ConfigurationCalculator.SplitEvenGroups(10, 3));
+        Assert.Equal(new[] { 3, 2, 2 }, ConfigurationCalculator.SplitLoopGroups(7));
+    }
+
+    [Fact]
+    public void PlanLoopableCards_10x20_DikeyYukEsit()
+    {
+        var plan = ConfigurationCalculator.PlanLoopableCards(10, 20, 128, 64);
+        Assert.Equal(new[] { 3, 3, 2, 2 }, plan.RecommendedHorizontalGroups);
+        Assert.Equal(new[] { 7, 7, 6 }, plan.RecommendedVerticalGroups);
+        Assert.Equal(12, plan.RecommendedCardCount);
+        Assert.Equal(12, plan.Regions.Count);
+        Assert.Contains("3×7", plan.SizeSummary);
+        Assert.Contains("2×6", plan.SizeSummary);
+    }
+
+    [Fact]
+    public void PlanLooplessCards_10x20_Minimum13Kart()
+    {
+        var card = new ReceivingCard { MaxPixelWidth = 512, MaxPixelHeight = 512, HubPortCount = 16 };
+        var plan = ConfigurationCalculator.PlanLooplessCards(10, 20, 128, 64, card);
+        Assert.Equal(13, plan.CardCount);
+        Assert.Equal(13, plan.Regions.Count);
+        Assert.True(plan.Regions.All(r => r.Width * r.Height <= 16));
+        Assert.True(plan.Regions.All(r => r.Width <= 4 && r.Height <= 8));
+        Assert.Contains(plan.Regions, r => r.Width == 2 && r.Height == 8);
+        int qty = ConfigurationCalculator.CountReceivingCards(
+            1280, 1280, 1280 * 1280, card, 200, "MODULE", false, 128, 64);
+        Assert.Equal(13, qty);
     }
 
     [Fact]

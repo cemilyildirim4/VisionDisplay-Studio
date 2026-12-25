@@ -20,6 +20,10 @@ import {
   orientedCabin,
   wallSizeFromLedAndPads,
   yerlesimSecenekleri,
+  baglantiEtiketi,
+  planLoopableCards,
+  planLooplessCards,
+  splitEvenGroups,
 } from './adminCalculations.js'
 
 let hata = 0
@@ -142,6 +146,20 @@ const padli = wallScreenDiffMm({
 })
 kontrol('paylı boşluk sol/sağ', padli && padli.leftMm === 100 && padli.rightMm === 100)
 kontrol('paylı boşluk üst/alt', padli && padli.topMm === 50 && padli.bottomMm === 50)
+
+kontrol('20/8 eşit grup', JSON.stringify(splitEvenGroups(20, 8)) === JSON.stringify([7, 7, 6]))
+kontrol('10/3 eşit grup', JSON.stringify(splitEvenGroups(10, 3)) === JSON.stringify([3, 3, 2, 2]))
+const loop10 = planLoopableCards(10, 20, 128, 64)
+kontrol('looplu 10×20 kart', loop10.cardCount === 12)
+kontrol('looplu dikey 7+7+6', JSON.stringify(loop10.verticalGroups) === JSON.stringify([7, 7, 6]))
+kontrol('looplu yatay 3+3+2+2', JSON.stringify(loop10.horizontalGroups) === JSON.stringify([3, 3, 2, 2]))
+const loose10 = planLooplessCards(10, 20, 128, 64, { maxPixelWidth: 512, maxPixelHeight: 512, hubPortCount: 16 })
+kontrol('loopsuz 10×20 min kart', loose10.cardCount === 13)
+kontrol('loopsuz soket/px tavan', loose10.regions.every((r) => r.width * r.height <= 16 && r.width <= 4 && r.height <= 8))
+kontrol('loopsuz 2×8 var', loose10.regions.some((r) => r.width === 2 && r.height === 8))
+kontrol('etiket looplu', baglantiEtiketi({ productType: 'MODULE', isLoopable: true }) === 'Looplamalı')
+kontrol('etiket loopsuz', baglantiEtiketi({ productType: 'MODULE', isLoopable: false }) === 'Loopsuz')
+kontrol('etiket kabin yok', baglantiEtiketi({ productType: 'CABINET' }) == null)
 
 if (hata) {
   console.error(`\n${hata} test başarısız.`)

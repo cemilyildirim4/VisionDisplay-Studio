@@ -15,6 +15,9 @@ public class LoopCardPlanDto
     public int EdgePixels { get; set; }
     public IReadOnlyList<int> MaxHorizontalGroups { get; set; } = [];
     public IReadOnlyList<int> RecommendedHorizontalGroups { get; set; } = [];
+    public IReadOnlyList<int> RecommendedVerticalGroups { get; set; } = [];
+    public IReadOnlyList<ModuleCardRegionDto> Regions { get; set; } = [];
+    public string SizeSummary { get; set; } = string.Empty;
     public string MaxCapacityLabel { get; set; } = string.Empty;
     public string RecommendedLabel { get; set; } = string.Empty;
 }

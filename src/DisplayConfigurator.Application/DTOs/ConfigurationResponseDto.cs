@@ -34,6 +34,9 @@ public class ConfigurationResponseDto
 
     /// <summary>Looplamalı modülde 512×512 tam kapasite ve önerilen 3'lü/2'li dağılım. Diğerlerinde boş.</summary>
     public LoopCardPlanDto? LoopCardPlan { get; set; }
+
+    /// <summary>Modül ızgarasının alıcı kartlara bölünmesi (loop / loopsuz). Kabinde boş.</summary>
+    public ModuleCardPlanDto? ModuleCardPlan { get; set; }
     public int RequiredRj45Ports { get; set; }
     public string RecommendedProcessor { get; set; } = string.Empty;
 

@@ -504,7 +504,7 @@ function SpecsBody({
                 />
                 <Veri
                   label={t('sp.pkg.loopRec')}
-                  value={`${fmt(preview.loopCardPlan.recommendedCardCount)} ${t('sp.unit')} · ${preview.loopCardPlan.recommendedHorizontalGroups?.join(' + ') || '—'}`}
+                  value={`${fmt(preview.loopCardPlan.recommendedCardCount)} ${t('sp.unit')} · yatay ${preview.loopCardPlan.recommendedHorizontalGroups?.join(' + ') || '—'} · dikey ${preview.loopCardPlan.recommendedVerticalGroups?.join(' + ') || '—'}${preview.loopCardPlan.sizeSummary ? ` · ${preview.loopCardPlan.sizeSummary}` : ''}`}
                 />
               </>
             )}

@@ -340,3 +340,221 @@ export function fitPreview({ wallW, wallH, boxW, boxH, pad = 56 }) {
     wallPxH: wh * pxPerM,
   }
 }
+
+export const LOOPABLE_EDGE_PX = 512
+export const RECOMMENDED_MAX_LOOP = 3
+export const DEFAULT_MODULE_SOCKETS = 16
+
+export const KART_RENKLER = [
+  '#38bdf8',
+  '#fb923c',
+  '#a78bfa',
+  '#34d399',
+  '#f472b6',
+  '#facc15',
+  '#22d3ee',
+  '#f87171',
+  '#c084fc',
+  '#4ade80',
+  '#e879f9',
+  '#60a5fa',
+]
+
+export function kartRenk(i) {
+  return KART_RENKLER[Math.abs(Number(i) || 0) % KART_RENKLER.length]
+}
+
+/** Modül ise Looplamalı / Loopsuz; kabinde boş. */
+export function baglantiEtiketi(cabin) {
+  if (String(cabin?.productType || '').toUpperCase() !== 'MODULE') return null
+  return cabin?.isLoopable === true ? 'Looplamalı' : 'Loopsuz'
+}
+
+export function splitCapacityGroups(count, maxGroup) {
+  const n = Math.max(0, Math.round(Number(count) || 0))
+  const max = Math.max(1, Math.round(Number(maxGroup) || 1))
+  if (n <= 0) return []
+  const groups = []
+  let remaining = n
+  while (remaining > 0) {
+    const take = Math.min(max, remaining)
+    groups.push(take)
+    remaining -= take
+  }
+  return groups
+}
+
+/** En az grup, yük eşit: 20/8 → 7+7+6; 10/3 → 3+3+2+2. */
+export function splitEvenGroups(count, maxGroup) {
+  const n = Math.max(0, Math.round(Number(count) || 0))
+  const max = Math.max(1, Math.round(Number(maxGroup) || 1))
+  if (n <= 0) return []
+  const parts = Math.max(1, Math.ceil(n / max))
+  const base = Math.floor(n / parts)
+  const extra = n % parts
+  return Array.from({ length: parts }, (_, i) => base + (i < extra ? 1 : 0))
+}
+
+function joinGroups(g) {
+  return !g?.length ? '—' : g.join(' + ')
+}
+
+function summarizeRegionSizes(regions) {
+  if (!regions?.length) return '—'
+  const order = []
+  const counts = {}
+  for (const r of regions) {
+    const key = `${r.width}×${r.height}`
+    if (!counts[key]) {
+      counts[key] = 0
+      order.push(key)
+    }
+    counts[key] += 1
+  }
+  return order.map((k) => (counts[k] === 1 ? k : `${k} ×${counts[k]}`)).join(', ')
+}
+
+function buildGridRegions(horizontal, vertical) {
+  const regions = []
+  let y = 0
+  let index = 0
+  for (const h of vertical) {
+    let x = 0
+    for (const w of horizontal) {
+      regions.push({ cardIndex: index, col: x, row: y, width: w, height: h })
+      index += 1
+      x += w
+    }
+    y += h
+  }
+  return regions
+}
+
+function pixelLimits(card) {
+  const capW = Number(card?.maxPixelWidth) > 0 ? Number(card.maxPixelWidth) : LOOPABLE_EDGE_PX
+  const capH = Number(card?.maxPixelHeight) > 0 ? Number(card.maxPixelHeight) : LOOPABLE_EDGE_PX
+  return {
+    limitW: Math.min(LOOPABLE_EDGE_PX, capW),
+    limitH: Math.min(LOOPABLE_EDGE_PX, capH),
+    sockets: Number(card?.hubPortCount) > 0 ? Number(card.hubPortCount) : DEFAULT_MODULE_SOCKETS,
+  }
+}
+
+export function planLoopableCards(cols, rows, modulePixelWidth, modulePixelHeight, card = null) {
+  const { limitW, limitH, sockets } = pixelLimits(card)
+  const pxW = Math.max(0, Math.round(Number(modulePixelWidth) || 0))
+  const pxH = Math.max(0, Math.round(Number(modulePixelHeight) || 0))
+  const maxModsX = pxW > 0 ? Math.max(1, Math.floor(limitW / pxW)) : 1
+  const maxModsY = pxH > 0 ? Math.max(1, Math.floor(limitH / pxH)) : 1
+  const recModsX = Math.min(RECOMMENDED_MAX_LOOP, maxModsX)
+  const c = Math.max(0, Math.round(Number(cols) || 0))
+  const r = Math.max(0, Math.round(Number(rows) || 0))
+  const recH = splitEvenGroups(c, recModsX)
+  const recV = splitEvenGroups(r, maxModsY)
+  const regions = buildGridRegions(recH, recV)
+  return {
+    kind: 'loop',
+    cardCount: recH.length && recV.length ? recH.length * recV.length : 0,
+    sockets,
+    maxModulesX: maxModsX,
+    maxModulesY: maxModsY,
+    horizontalGroups: recH,
+    verticalGroups: recV,
+    regions,
+    sizeSummary: summarizeRegionSizes(regions),
+    label: `en fazla ${recModsX}'lü loop · yatay ${joinGroups(recH)} · dikey ${joinGroups(recV)} → ${regions.length} kart`,
+  }
+}
+
+export function planLooplessCards(cols, rows, modulePixelWidth, modulePixelHeight, card = null) {
+  const { limitW, limitH, sockets } = pixelLimits(card)
+  const pxW = Math.max(0, Math.round(Number(modulePixelWidth) || 0))
+  const pxH = Math.max(0, Math.round(Number(modulePixelHeight) || 0))
+  const maxModsX = pxW > 0 ? Math.max(1, Math.floor(limitW / pxW)) : 1
+  const maxModsY = pxH > 0 ? Math.max(1, Math.floor(limitH / pxH)) : 1
+  const c = Math.max(0, Math.round(Number(cols) || 0))
+  const r = Math.max(0, Math.round(Number(rows) || 0))
+  if (c <= 0 || r <= 0) {
+    return {
+      kind: 'loopless',
+      cardCount: 0,
+      sockets,
+      maxModulesX: maxModsX,
+      maxModulesY: maxModsY,
+      horizontalGroups: [],
+      verticalGroups: [],
+      regions: [],
+      sizeSummary: '—',
+      label: '',
+    }
+  }
+  const maxW = (h) => {
+    if (h <= 0) return 0
+    return Math.min(maxModsX, Math.max(0, Math.floor(sockets / h)))
+  }
+  const Inf = 1e6
+  const dp = Array(r + 1).fill(Inf)
+  const choice = Array(r + 1).fill(1)
+  dp[0] = 0
+  for (let row = 1; row <= r; row += 1) {
+    let best = Inf
+    let bestH = 1
+    const hMax = Math.min(maxModsY, row)
+    for (let h = hMax; h >= 1; h -= 1) {
+      const w = maxW(h)
+      if (w < 1) continue
+      const band = Math.ceil(c / w)
+      const total = dp[row - h] + band
+      if (total < best) {
+        best = total
+        bestH = h
+      }
+    }
+    dp[row] = best
+    choice[row] = bestH
+  }
+  const heights = []
+  for (let row = r; row > 0; row -= Math.max(1, choice[row])) heights.push(choice[row])
+  heights.reverse()
+  const regions = []
+  const vGroups = []
+  let y = 0
+  let index = 0
+  for (const h of heights) {
+    vGroups.push(h)
+    const widths = splitEvenGroups(c, Math.max(1, maxW(h)))
+    let x = 0
+    for (const w of widths) {
+      regions.push({ cardIndex: index, col: x, row: y, width: w, height: h })
+      index += 1
+      x += w
+    }
+    y += h
+  }
+  return {
+    kind: 'loopless',
+    cardCount: regions.length,
+    sockets,
+    maxModulesX: maxModsX,
+    maxModulesY: maxModsY,
+    horizontalGroups: heights.length ? splitEvenGroups(c, Math.max(1, maxW(heights[0]))) : [],
+    verticalGroups: vGroups,
+    regions,
+    sizeSummary: summarizeRegionSizes(regions),
+    label: `loopsuz · soket ${sockets} · 512 px tavan · ${summarizeRegionSizes(regions)} → ${regions.length} kart`,
+  }
+}
+
+export function planModuleCards({
+  cols,
+  rows,
+  pixelWidth,
+  pixelHeight,
+  productType,
+  isLoopable,
+  card = null,
+}) {
+  if (String(productType || '').toUpperCase() !== 'MODULE') return null
+  if (isLoopable === true) return planLoopableCards(cols, rows, pixelWidth, pixelHeight, card)
+  return planLooplessCards(cols, rows, pixelWidth, pixelHeight, card)
+}

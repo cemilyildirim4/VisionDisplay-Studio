@@ -211,11 +211,13 @@ export default function EkranAyarKarti({
   dizilim,
   portrait,
   onDizilim,
+  baglanti,
 }) {
   return (
     <div data-ekran="1" data-acik="1" className="overflow-hidden rounded-lg border-2 border-brand">
       <div className="flex items-center gap-2 bg-brand px-2 py-1 text-white">
         <span className="flex-1 text-[15px] font-semibold">1. ekran</span>
+        {baglanti && <span className="text-[13px] font-medium opacity-95">({baglanti})</span>}
       </div>
       <div className="flex flex-col gap-2 bg-neutral-100 px-2 py-1.5 dark:bg-[#1b2029]">
         <div data-duvar-satiri="">

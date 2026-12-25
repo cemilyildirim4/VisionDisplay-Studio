@@ -97,6 +97,9 @@ public static class ConfigurationCalculator
 
         var loopPlan = PlanLoopableCards(
             horizontalModules, verticalModules, cabin.PixelWidth, cabin.PixelHeight, hw.ReceivingCard);
+        var moduleCardPlan = PlanModuleCards(
+            horizontalModules, verticalModules, cabin.PixelWidth, cabin.PixelHeight,
+            cabin.ProductType, cabin.IsLoopable, hw.ReceivingCard);
         int receivingCardQty = CountReceivingCards(
             totalResW, totalResH, totalPixels, hw.ReceivingCard, totalModules,
             cabin.ProductType, cabin.IsLoopable, cabin.PixelWidth, cabin.PixelHeight);
@@ -185,6 +188,7 @@ public static class ConfigurationCalculator
             ConnectionType = ModuleConnectionCode(cabin),
             ReceivingCardCount = receivingCardQty,
             LoopCardPlan = IsModule(cabin.ProductType) && cabin.IsLoopable == true ? loopPlan : null,
+            ModuleCardPlan = moduleCardPlan,
             RequiredRj45Ports = requiredPorts,
             RecommendedProcessor = recommendedProcessor,
             AlternativeProcessor = alternativeProcessor,
@@ -339,15 +343,11 @@ public static class ConfigurationCalculator
 
         if (!IsModule(productType)) return byGeometry;
 
+        int cols = GridCols(totalResW, modulePixelWidth, totalModules, totalResH, modulePixelHeight);
+        int rows = GridRows(totalResH, modulePixelHeight, totalModules, cols);
+
         if (isLoopable == true)
         {
-            int cols = modulePixelWidth > 0 ? Math.Max(1, (int)Math.Ceiling(totalResW / (double)modulePixelWidth)) : 0;
-            int rows = modulePixelHeight > 0 ? Math.Max(1, (int)Math.Ceiling(totalResH / (double)modulePixelHeight)) : 0;
-            if (cols <= 0 && totalModules > 0 && rows > 0)
-                cols = Math.Max(1, (int)Math.Ceiling(totalModules / (double)rows));
-            if (rows <= 0 && totalModules > 0 && cols > 0)
-                rows = Math.Max(1, (int)Math.Ceiling(totalModules / (double)cols));
-
             var plan = PlanLoopableCards(cols, rows, modulePixelWidth, modulePixelHeight, card);
             if (plan.RecommendedCardCount > 0)
                 return Math.Max(byPixels, plan.RecommendedCardCount);
@@ -359,10 +359,38 @@ public static class ConfigurationCalculator
             return Math.Max(byPixels, Math.Max(1, tilesX * tilesY));
         }
 
+        if (cols > 0 && rows > 0 && modulePixelWidth > 0 && modulePixelHeight > 0)
+        {
+            var loose = PlanLooplessCards(cols, rows, modulePixelWidth, modulePixelHeight, card);
+            if (loose.CardCount > 0)
+                return Math.Max(byGeometry, loose.CardCount);
+        }
+
         int sockets = card.HubPortCount > 0 ? card.HubPortCount : DefaultModuleSockets;
         if (totalModules <= 0) return byGeometry;
         int bySockets = (int)Math.Ceiling(totalModules / (double)sockets);
         return Math.Max(byGeometry, bySockets);
+    }
+
+    static int GridCols(int totalResW, int modulePixelWidth, int totalModules, int totalResH, int modulePixelHeight)
+    {
+        if (modulePixelWidth > 0 && totalResW > 0)
+            return Math.Max(1, (int)Math.Ceiling(totalResW / (double)modulePixelWidth));
+        int rows = modulePixelHeight > 0 && totalResH > 0
+            ? Math.Max(1, (int)Math.Ceiling(totalResH / (double)modulePixelHeight))
+            : 0;
+        if (totalModules > 0 && rows > 0)
+            return Math.Max(1, (int)Math.Ceiling(totalModules / (double)rows));
+        return 0;
+    }
+
+    static int GridRows(int totalResH, int modulePixelHeight, int totalModules, int cols)
+    {
+        if (modulePixelHeight > 0 && totalResH > 0)
+            return Math.Max(1, (int)Math.Ceiling(totalResH / (double)modulePixelHeight));
+        if (totalModules > 0 && cols > 0)
+            return Math.Max(1, (int)Math.Ceiling(totalModules / (double)cols));
+        return 0;
     }
 
     /// <summary>512 px tavanını doldurur; son grup 1 olabilir (4+1).</summary>
@@ -386,28 +414,23 @@ public static class ConfigurationCalculator
     /// 1'li artık bırakmamaya çalışır: 4 → 2+2, 7 → 3+2+2, 5 → 3+2.
     /// </summary>
     public static IReadOnlyList<int> SplitLoopGroups(int count, int maxGroup = RecommendedMaxLoopModules)
+        => SplitEvenGroups(count, maxGroup);
+
+    /// <summary>
+    /// En az grup sayısı (ceil(n/max)) ve grupları mümkün olduğunca eşitler.
+    /// 20 / 8 → 7+7+6; 10 / 3 → 3+3+2+2.
+    /// </summary>
+    public static IReadOnlyList<int> SplitEvenGroups(int count, int maxGroup)
     {
         if (count <= 0) return [];
         maxGroup = Math.Max(1, maxGroup);
-        if (count <= maxGroup) return [count];
-
-        var groups = new List<int>();
-        int remaining = count;
-        while (remaining > 0)
-        {
-            if (remaining <= maxGroup)
-            {
-                groups.Add(remaining);
-                break;
-            }
-
-            int take = maxGroup;
-            if (remaining - take == 1 && maxGroup >= 2)
-                take = maxGroup - 1;
-            groups.Add(take);
-            remaining -= take;
-        }
-
+        int n = (int)Math.Ceiling(count / (double)maxGroup);
+        n = Math.Max(1, n);
+        int baseSize = count / n;
+        int extra = count % n;
+        var groups = new List<int>(n);
+        for (int i = 0; i < n; i++)
+            groups.Add(baseSize + (i < extra ? 1 : 0));
         return groups;
     }
 
@@ -434,10 +457,13 @@ public static class ConfigurationCalculator
         cols = Math.Max(0, cols);
         rows = Math.Max(0, rows);
         var maxH = SplitCapacityGroups(cols, maxModsX);
-        var recH = SplitLoopGroups(cols, recModsX);
-        int vMax = rows <= 0 ? 0 : (int)Math.Ceiling(rows / (double)maxModsY);
-        int maxCards = maxH.Count == 0 || vMax == 0 ? 0 : maxH.Count * vMax;
-        int recCards = recH.Count == 0 || vMax == 0 ? 0 : recH.Count * vMax;
+        var recH = SplitEvenGroups(cols, recModsX);
+        var recV = SplitEvenGroups(rows, maxModsY);
+        int vMax = recV.Count;
+        int maxVCount = rows <= 0 ? 0 : (int)Math.Ceiling(rows / (double)maxModsY);
+        int maxCards = maxH.Count == 0 || maxVCount == 0 ? 0 : maxH.Count * maxVCount;
+        int recCards = recH.Count == 0 || recV.Count == 0 ? 0 : recH.Count * recV.Count;
+        var regions = BuildGridRegions(recH, recV);
 
         string Join(IReadOnlyList<int> g) => g.Count == 0 ? "—" : string.Join(" + ", g);
 
@@ -453,11 +479,188 @@ public static class ConfigurationCalculator
             EdgePixels = LoopableEdgePixels,
             MaxHorizontalGroups = maxH,
             RecommendedHorizontalGroups = recH,
+            RecommendedVerticalGroups = recV,
+            Regions = regions,
+            SizeSummary = SummarizeRegionSizes(regions),
             MaxCapacityLabel =
                 $"{limitW}×{limitH} px · yatay {maxModsX}×{pxW} px, dikey {maxModsY}×{pxH} px · {Join(maxH)} / {vMax} sıra → {maxCards} kart",
             RecommendedLabel =
-                $"en fazla {recModsX}'lü (veya 2'li) loop · yatay {Join(recH)} · dikey en fazla {maxModsY} modül → {recCards} kart",
+                $"en fazla {recModsX}'lü loop · yatay {Join(recH)} · dikey {Join(recV)} → {recCards} kart",
         };
+    }
+
+    /// <summary>
+    /// Loopsuz: 512 px ve soket tavanında kart sayısını en aza indiren şerit döşeme.
+    /// 2×8 / 3×5 / 4×4 adayları soket×piksel sığdığı ölçüde seçilir.
+    /// </summary>
+    public static ModuleCardPlanDto PlanLooplessCards(
+        int cols,
+        int rows,
+        int modulePixelWidth,
+        int modulePixelHeight,
+        ReceivingCard? card = null)
+    {
+        int sockets = card is { HubPortCount: > 0 } ? card.HubPortCount : DefaultModuleSockets;
+        int limitW = card is { MaxPixelWidth: > 0 }
+            ? Math.Min(LoopableEdgePixels, card.MaxPixelWidth)
+            : LoopableEdgePixels;
+        int limitH = card is { MaxPixelHeight: > 0 }
+            ? Math.Min(LoopableEdgePixels, card.MaxPixelHeight)
+            : LoopableEdgePixels;
+        int pxW = Math.Max(0, modulePixelWidth);
+        int pxH = Math.Max(0, modulePixelHeight);
+        int maxModsX = pxW > 0 ? Math.Max(1, limitW / pxW) : 1;
+        int maxModsY = pxH > 0 ? Math.Max(1, limitH / pxH) : 1;
+        cols = Math.Max(0, cols);
+        rows = Math.Max(0, rows);
+        if (cols <= 0 || rows <= 0)
+            return new ModuleCardPlanDto { Kind = "loopless", Sockets = sockets, MaxModulesX = maxModsX, MaxModulesY = maxModsY };
+
+        int MaxW(int h)
+        {
+            if (h <= 0) return 0;
+            int bySocket = sockets / h;
+            return Math.Min(maxModsX, Math.Max(0, bySocket));
+        }
+
+        var dp = new int[rows + 1];
+        var choice = new int[rows + 1];
+        const int Inf = 1_000_000;
+        dp[0] = 0;
+        for (int r = 1; r <= rows; r++)
+        {
+            int best = Inf;
+            int bestH = 1;
+            int hMax = Math.Min(maxModsY, r);
+            for (int h = hMax; h >= 1; h--)
+            {
+                int w = MaxW(h);
+                if (w < 1) continue;
+                int band = (int)Math.Ceiling(cols / (double)w);
+                int total = dp[r - h] + band;
+                if (total < best)
+                {
+                    best = total;
+                    bestH = h;
+                }
+            }
+            dp[r] = best;
+            choice[r] = bestH;
+        }
+
+        var heights = new List<int>();
+        for (int r = rows; r > 0; r -= Math.Max(1, choice[r]))
+            heights.Add(choice[r]);
+        heights.Reverse();
+
+        var regions = new List<ModuleCardRegionDto>();
+        int y = 0;
+        int index = 0;
+        var vGroups = new List<int>();
+        foreach (int h in heights)
+        {
+            vGroups.Add(h);
+            int wMax = Math.Max(1, MaxW(h));
+            var widths = SplitEvenGroups(cols, wMax);
+            int x = 0;
+            foreach (int w in widths)
+            {
+                regions.Add(new ModuleCardRegionDto
+                {
+                    CardIndex = index++,
+                    Col = x,
+                    Row = y,
+                    Width = w,
+                    Height = h,
+                });
+                x += w;
+            }
+            y += h;
+        }
+
+        return new ModuleCardPlanDto
+        {
+            Kind = "loopless",
+            CardCount = regions.Count,
+            Sockets = sockets,
+            MaxModulesX = maxModsX,
+            MaxModulesY = maxModsY,
+            HorizontalGroups = heights.Count > 0 ? SplitEvenGroups(cols, Math.Max(1, MaxW(heights[0]))) : [],
+            VerticalGroups = vGroups,
+            Regions = regions,
+            SizeSummary = SummarizeRegionSizes(regions),
+            Label = $"loopsuz · soket {sockets} · 512 px tavan · {SummarizeRegionSizes(regions)} → {regions.Count} kart",
+        };
+    }
+
+    public static ModuleCardPlanDto? PlanModuleCards(
+        int cols,
+        int rows,
+        int modulePixelWidth,
+        int modulePixelHeight,
+        string? productType,
+        bool? isLoopable,
+        ReceivingCard? card = null)
+    {
+        if (!IsModule(productType)) return null;
+        if (isLoopable == true)
+        {
+            var loop = PlanLoopableCards(cols, rows, modulePixelWidth, modulePixelHeight, card);
+            return new ModuleCardPlanDto
+            {
+                Kind = "loop",
+                CardCount = loop.RecommendedCardCount,
+                Sockets = card is { HubPortCount: > 0 } ? card.HubPortCount : DefaultModuleSockets,
+                MaxModulesX = loop.MaxModulesPerCardX,
+                MaxModulesY = loop.MaxModulesPerCardY,
+                HorizontalGroups = loop.RecommendedHorizontalGroups,
+                VerticalGroups = loop.RecommendedVerticalGroups,
+                Regions = loop.Regions,
+                SizeSummary = loop.SizeSummary,
+                Label = loop.RecommendedLabel,
+            };
+        }
+
+        return PlanLooplessCards(cols, rows, modulePixelWidth, modulePixelHeight, card);
+    }
+
+    static List<ModuleCardRegionDto> BuildGridRegions(IReadOnlyList<int> horizontal, IReadOnlyList<int> vertical)
+    {
+        var regions = new List<ModuleCardRegionDto>();
+        int y = 0;
+        int index = 0;
+        foreach (int h in vertical)
+        {
+            int x = 0;
+            foreach (int w in horizontal)
+            {
+                regions.Add(new ModuleCardRegionDto
+                {
+                    CardIndex = index++,
+                    Col = x,
+                    Row = y,
+                    Width = w,
+                    Height = h,
+                });
+                x += w;
+            }
+            y += h;
+        }
+        return regions;
+    }
+
+    static string SummarizeRegionSizes(IReadOnlyList<ModuleCardRegionDto> regions)
+    {
+        if (regions.Count == 0) return "—";
+        var order = new List<string>();
+        var counts = new Dictionary<string, int>();
+        foreach (var r in regions)
+        {
+            string key = $"{r.Width}×{r.Height}";
+            if (counts.TryAdd(key, 1)) order.Add(key);
+            else counts[key]++;
+        }
+        return string.Join(", ", order.Select(k => counts[k] == 1 ? k : $"{k} ×{counts[k]}"));
     }
 
     /// <summary>
