@@ -12860,11 +12860,16 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     setGrup((g) => {
       if (!g || !Array.isArray(g.uyeler)) return g
       const eklemSayisi = Math.max(0, g.uyeler.length - 1)
+      /*
+       * Köşe duvarlar 2 ekranda L, 3 ekranda U: eklemler 90°. Düz (180°)
+       * yazılınca 3D ve şehir meydanı tasarımı tek düz ekran çiziyordu.
+       */
+      const koseAci = eklemSayisi === 1 || eklemSayisi === 2 ? 90 : 180
       return {
         ...g,
         koseDuvar: true,
         eklemler: Array.from({ length: eklemSayisi }, (_, j) => ({
-          aci: 180,
+          aci: koseAci,
           kose: g.eklemler?.[j]?.kose || 'yuvarlak',
         })),
       }
@@ -13598,8 +13603,13 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                * duruyor, yoksa 90°'lik kol yassılıp U, L gibi görünüyor.
                */
               koseDuvarKipi={koseDuvarKipi}
+              /*
+               * Köşe duvar çizimi yalnızca "Mekân yok"ta. Fotoğraflı
+               * mekânlarda aynı yerleşim L/U birleşimi olarak çiziliyor
+               * (eklemler 90°), tek düz şerit olarak değil.
+               */
               birlesimKipi={
-                !koseDuvarKipi &&
+                (!koseDuvarKipi || scene !== 'none') &&
                 (grup?.tip === 'l' || grup?.tip === 'u' || grup?.tip === 'acili') &&
                 cokluAktif &&
                 ekranSeridi.length > 1 &&
@@ -15838,7 +15848,14 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                               }
                               return {
                                 ...g,
-                                koseDuvar: undefined,
+                                /*
+                                 * L VE U = KÖŞE DUVARLAR (Rabia, 25 Ara 2026).
+                                 * L/U seçilince her ekran kendi duvarında
+                                 * çiziliyor (köşe duvarlar); eklem açıları
+                                 * da 90° kalıyor ki fotoğraflı mekânlar, 3D
+                                 * ve şehir meydanı aynı L/U'yu çizsin.
+                                 */
+                                koseDuvar: tip === 'l' || tip === 'u' ? true : undefined,
                                 eklemler: Array.from({ length: eklemSayisi }, (_, j) => ({
                                   aci: aci(j),
                                   kose: g.eklemler?.[j]?.kose || 'yuvarlak',
@@ -15860,7 +15877,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                         }}
                         title={t('yerlesim.' + tip)}
                         className={`rounded-md px-1 py-1 text-[11.5px] font-semibold leading-tight transition-colors disabled:opacity-40 ${
-                          grup && !grup.koseDuvar && yerlesimSekli(grup, grupTipi) === tip
+                          grup && (!grup.koseDuvar || tip === 'l' || tip === 'u') && yerlesimSekli(grup, grupTipi) === tip
                             ? 'bg-brand text-white'
                             : 'border border-neutral-300 text-neutral-600 enabled:hover:border-brand enabled:hover:text-brand dark:border-[#39414f] dark:text-neutral-400'
                         }`}

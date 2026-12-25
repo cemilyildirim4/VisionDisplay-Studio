@@ -12,7 +12,7 @@
  * Çizim tarayıcının kendi 3B dönüşümüyle (preserve-3d), Birlesim2D ile
  * aynı yol. Ölçü gerçek: duvarın ve ekranın eni/boyu kendi metresinden.
  */
-import { Screen } from './WallPreview.jsx'
+import { Screen, HumanSilhouette } from './WallPreview.jsx'
 
 
 export default function KoseDuvarlar2D({
@@ -30,6 +30,8 @@ export default function KoseDuvarlar2D({
   onEkranSec,
   seciliEkranId,
   showMeasurements = true,
+  /* "Mekân yok"ta 1,80 m insan silüeti — köşe duvarlarda da ölçek görünsün. */
+  insan = false,
 }) {
   const n = ekranlar.length
   const duvarM = ekranlar.map((s) => ({ en: Number(s.duvar?.en) || s.wm, boy: Number(s.duvar?.boy) || s.hm }))
@@ -88,6 +90,7 @@ export default function KoseDuvarlar2D({
       style={{
         width: enCokW,
         height: enCokH,
+        position: 'relative',
         perspective: perspektif,
         perspectiveOrigin: '50% 45%',
         display: 'flex',
@@ -95,6 +98,18 @@ export default function KoseDuvarlar2D({
         justifyContent: 'center',
       }}
     >
+      {insan && (
+        <div
+          style={{
+            position: 'absolute',
+            left: Math.max(4, enCokW * 0.04),
+            top: (enCokH + sahneH) / 2 - 1.8 * olcek,
+            pointerEvents: 'none',
+          }}
+        >
+          <HumanSilhouette height={1.8 * olcek} showMeasure={showMeasurements && !sade} />
+        </div>
+      )}
       <div style={{ position: 'relative', width: 0, height: sahneH, transformStyle: 'preserve-3d' }}>
         {ekranlar.map((s, i) => {
           const d = duvarM[i]

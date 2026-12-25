@@ -8,7 +8,7 @@ import { USDZExporter } from 'three/examples/jsm/exporters/USDZExporter.js'
 import * as THREE from 'three'
 import { useLang } from './useLang.js'
 import { curveDepthFor, DEFAULT_CONTENT_SRC, LED_CANLILIK } from './content.js'
-import { videoSrcFor, createVideoElement } from './videoContent.js'
+import { videoSrcFor, createVideoElement, SAMPLE_VIDEO_SRC, ORNEK_VIDEO_POSTER } from './videoContent.js'
 import { birlesimDilimleri } from './birlesimOlcu.js'
 /* AR yerleştirme akışının görünen parçaları kamera ekranıyla ORTAK — bkz. ArYerlestirme.jsx */
 import {
@@ -464,6 +464,8 @@ function IcerikMalzemesi({ texture, uvOffset = 0, uvRepeat = 1, uvOffsetY = 0, u
     if (uvOffset === 0 && uvRepeat === 1 && uvOffsetY === 0 && uvRepeatY === 1) return texture
     const t = texture.clone()
     t.needsUpdate = true
+    /* Video dokusunun klonu: her karede asıl dokuyla birlikte tazelenir. */
+    texture.userData?.klonlar?.add?.(t)
     /* UV'nin dikey sıfırı ALTTA: görselin alt yarısı offset 0, repeat 0,5. */
     t.offset.set(uvOffset, uvOffsetY)
     t.repeat.set(uvRepeat, uvRepeatY)
@@ -471,7 +473,11 @@ function IcerikMalzemesi({ texture, uvOffset = 0, uvRepeat = 1, uvOffsetY = 0, u
   }, [texture, uvOffset, uvRepeat, uvOffsetY, uvRepeatY])
 
   useEffect(() => {
-    if (dilim && dilim !== texture) return () => dilim.dispose()
+    if (dilim && dilim !== texture)
+      return () => {
+        texture?.userData?.klonlar?.delete?.(dilim)
+        dilim.dispose()
+      }
     return undefined
   }, [dilim, texture])
 
@@ -564,7 +570,33 @@ function useIcerikDokusu(content, contentUrl) {
       tex.colorSpace = THREE.SRGBColorSpace
       tex.anisotropy = 4
       // Video öğesi dokunun yanında taşınır ki her karede ondan okunabilsin
-      tex.userData.video = createVideoElement(videoSrc)
+      const v = createVideoElement(videoSrc)
+      tex.userData.video = v
+      /*
+       * EKRANLARA BÖLÜNMÜŞ VİDEO DA AKIYOR.
+       *
+       * "Ekranlara böl"de her ekran dokunun bir KLONUNU kullanıyor (kendi
+       * UV dilimi için). Her karede yalnızca asıl doku tazeleniyordu;
+       * klonlar ilk (siyah) karede kalıyor, 3D'de ekranlar simsiyah
+       * görünüyordu. Klonlar burada tutuluyor ve her karede onlar da
+       * tazeleniyor (bkz. IcerikMalzemesi).
+       */
+      tex.userData.klonlar = new Set()
+      /*
+       * SİYAH BEKLEME YOK: video inene kadar örnek videonun kapak karesi
+       * çiziliyor. Yüklenen videoda ilk kare hazır olur olmaz çiziliyor.
+       */
+      const kapak = videoSrc === SAMPLE_VIDEO_SRC ? ORNEK_VIDEO_POSTER : null
+      if (kapak) {
+        const im = new Image()
+        im.onload = () => {
+          if (v.readyState >= 2) return
+          ctx.drawImage(im, 0, 0, tuval.width, tuval.height)
+          tex.needsUpdate = true
+          for (const k of tex.userData.klonlar) k.needsUpdate = true
+        }
+        im.src = kapak
+      }
       return tex
     }
     if (!src) return null
@@ -596,6 +628,8 @@ function useIcerikDokusu(content, contentUrl) {
     const ctx = tuval.getContext('2d')
     ctx.drawImage(v, 0, 0, tuval.width, tuval.height)
     texture.needsUpdate = true
+    const klonlar = texture.userData.klonlar
+    if (klonlar) for (const k of klonlar) k.needsUpdate = true
   })
 
   return texture

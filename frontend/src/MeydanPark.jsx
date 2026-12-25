@@ -58,6 +58,63 @@ function Dortgen({ koseler, stil, isik = 1, ad }) {
   )
 }
 
+/*
+ * MEYDAN SÜSLERİ (Rabia, 25 Ara 2026): sahne boş durmasın.
+ * Gerçek ölçüde, ekranın iki yanında, ekran kenarından 2–4 m uzakta ve
+ * duvar hizasından 1 m önde: 4 m sokak lambası, 1,8 m bank (oturma 45 cm),
+ * saksıda ağaççık. Ekranın önünü kapatmıyorlar.
+ */
+function Sus({ tip, x, zemin, s, ayna }) {
+  const m = (v) => v * s
+  const koyu = '#2a2f37'
+  const golge = (w) => (
+    <ellipse cx={0} cy={0} rx={m(w)} ry={Math.max(2, m(w) * 0.16)} fill="rgba(10,12,20,0.28)" />
+  )
+  let govde = null
+  if (tip === 'lamba') {
+    govde = (
+      <>
+        {golge(0.45)}
+        <rect x={-m(0.17)} y={-m(0.35)} width={m(0.34)} height={m(0.35)} rx={m(0.04)} fill={koyu} />
+        <rect x={-m(0.06)} y={-m(3.9)} width={m(0.12)} height={m(3.6)} fill="#343a44" />
+        <rect x={-m(0.03)} y={-m(3.9)} width={m(0.02)} height={m(3.6)} fill="rgba(255,255,255,0.18)" />
+        <path d={`M0 ${-m(3.85)} Q ${m(0.05)} ${-m(4.05)} ${m(0.42)} ${-m(4.0)}`} stroke="#343a44" strokeWidth={m(0.06)} fill="none" />
+        <circle cx={m(0.45)} cy={-m(3.86)} r={m(0.5)} fill="url(#lambaIsik)" />
+        <rect x={m(0.3)} y={-m(4.04)} width={m(0.3)} height={m(0.12)} rx={m(0.03)} fill={koyu} />
+        <rect x={m(0.33)} y={-m(3.93)} width={m(0.24)} height={m(0.12)} fill="#fff1c9" />
+      </>
+    )
+  } else if (tip === 'bank') {
+    govde = (
+      <>
+        {golge(1.0)}
+        <rect x={-m(0.8)} y={-m(0.45)} width={m(0.06)} height={m(0.45)} fill={koyu} />
+        <rect x={m(0.74)} y={-m(0.45)} width={m(0.06)} height={m(0.45)} fill={koyu} />
+        <rect x={-m(0.9)} y={-m(0.47)} width={m(1.8)} height={m(0.06)} rx={m(0.015)} fill="#8a5a36" />
+        <rect x={-m(0.9)} y={-m(0.47)} width={m(1.8)} height={m(0.015)} fill="rgba(255,255,255,0.22)" />
+        <rect x={-m(0.78)} y={-m(0.86)} width={m(0.05)} height={m(0.4)} fill={koyu} />
+        <rect x={m(0.73)} y={-m(0.86)} width={m(0.05)} height={m(0.4)} fill={koyu} />
+        <rect x={-m(0.9)} y={-m(0.84)} width={m(1.8)} height={m(0.1)} rx={m(0.015)} fill="#7d5131" />
+        <rect x={-m(0.9)} y={-m(0.68)} width={m(1.8)} height={m(0.1)} rx={m(0.015)} fill="#7d5131" />
+      </>
+    )
+  } else {
+    govde = (
+      <>
+        {golge(0.42)}
+        <rect x={-m(0.06)} y={-m(1.7)} width={m(0.08)} height={m(1.3)} fill="#5a4230" />
+        <circle cx={0} cy={-m(1.85)} r={m(0.5)} fill="#2f6b34" />
+        <circle cx={-m(0.22)} cy={-m(1.72)} r={m(0.32)} fill="#3a7d3e" />
+        <circle cx={m(0.2)} cy={-m(2.05)} r={m(0.3)} fill="#4a8f47" />
+        <circle cx={m(0.12)} cy={-m(1.66)} r={m(0.22)} fill="#285e2d" />
+        <path d={`M${-m(0.32)} ${-m(0.5)} L${m(0.32)} ${-m(0.5)} L${m(0.26)} 0 L${-m(0.26)} 0 Z`} fill="#8d8a85" />
+        <rect x={-m(0.34)} y={-m(0.55)} width={m(0.68)} height={m(0.07)} fill="#a19e98" />
+      </>
+    )
+  }
+  return <g transform={`translate(${x} ${zemin})${ayna ? ' scale(-1 1)' : ''}`}>{govde}</g>
+}
+
 export default function MeydanPark({
   sahne,
   kam,
@@ -115,6 +172,34 @@ export default function MeydanPark({
           maxWidth: 'none',
         }}
       />
+
+      {/* Süs öğeleri: duvarın 1 m önünde, iki yanda. */}
+      {(() => {
+        const dS = Math.max(1, D - 1)
+        const s = (P * D) / dS
+        const zemin = kam.ufukY + KAMERA_M * s
+        const yari = Math.max(duvarWm / 2 + KAIDE_TASMA_M, kam.yariM || 0)
+        const ogeler = [
+          { tip: 'agac', m: yari + 2.0 },
+          { tip: 'bank', m: yari + 3.1 },
+          { tip: 'lamba', m: yari + 4.2 },
+        ]
+        return (
+          <svg aria-hidden="true" className="absolute inset-0" width={tuvalW} height={tuvalH} style={{ overflow: 'visible', pointerEvents: 'none' }}>
+            <defs>
+              <radialGradient id="lambaIsik">
+                <stop offset="0%" stopColor="rgba(255,236,180,0.55)" />
+                <stop offset="100%" stopColor="rgba(255,236,180,0)" />
+              </radialGradient>
+            </defs>
+            {[-1, 1].flatMap((yon) =>
+              ogeler.map((o) => (
+                <Sus key={`${o.tip}${yon}`} tip={o.tip} x={cx + yon * o.m * s} zemin={zemin} s={s} ayna={yon < 0} />
+              )),
+            )}
+          </svg>
+        )
+      })()}
 
       {/* Zemine temas gölgesi — kaidenin dibinde, yumuşak. */}
       <div

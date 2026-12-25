@@ -958,7 +958,7 @@ function HLine({ top, left, width }) {
   return <div style={{ position: 'absolute', top, left, width, borderTop: `1px dashed ${koyuTema() ? '#525a67' : '#cbd5e1'}` }} />
 }
 
-function HumanSilhouette({ height, showMeasure = true }) {
+export function HumanSilhouette({ height, showMeasure = true }) {
   // height = figürün olması gereken yükseklik (HUMAN_HEIGHT_M). Görseli, FİGÜR o boyda
   // olacak şekilde büyüt; saydam payları negatif margin ile dışarı taşır →
   // ayak hizası duvarın alt kenarına oturur ve kutu yatayda gereksiz yer kaplamaz.
@@ -1930,6 +1930,7 @@ export default function WallPreview({
             onEkranSec={onEkranSec}
             seciliEkranId={seciliEkranId}
             showMeasurements={showMeasurements}
+            insan={size.w >= 560}
           />
         </div>
       )
