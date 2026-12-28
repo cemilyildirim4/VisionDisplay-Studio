@@ -24,8 +24,10 @@ export const MEYDAN_KAYNAK = { w: 1448, h: 1086 }
 export const UFUK_Y = 648
 export const ODAK_PX = 1115
 export const KAMERA_M = 1.6
-export const KAIDE_M = 0.25
-export const KAIDE_TASMA_M = 0.08
+import { MEKAN_PERVAZ_YOK } from './featureFlags.js'
+/* Kaide (pervaz) kaldırıldı: duvar doğrudan zemine oturuyor (MEKAN_PERVAZ_YOK). */
+export const KAIDE_M = MEKAN_PERVAZ_YOK ? 0 : 0.25
+export const KAIDE_TASMA_M = MEKAN_PERVAZ_YOK ? 0 : 0.08
 export const EN_COK_YAKIN = 2
 /*
  * GÖKYÜZÜ VE AĞAÇ SIRASI HEP KADRAJDA.

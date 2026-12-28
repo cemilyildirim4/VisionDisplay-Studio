@@ -218,7 +218,8 @@ export default function MeydanPark({
         }}
       />
 
-      {/* Kaide: üst yüz + ön yüz. */}
+      {/* Kaide: üst yüz + ön yüz (MEKAN_PERVAZ_YOK ile KAIDE_M = 0 → çizilmiyor). */}
+      {KAIDE_M > 0 && (<>
       <svg aria-hidden="true" className="absolute inset-0" width={tuvalW} height={tuvalH} style={{ overflow: 'visible' }}>
         <polygon
           points={`${cx - yariArka},${alt} ${cx + yariArka},${alt} ${cx + yariOn},${onUst} ${cx - yariOn},${onUst}`}
@@ -237,6 +238,7 @@ export default function MeydanPark({
           boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.28)',
         }}
       />
+      </>)}
 
       {/* Duvar. */}
       <div
@@ -269,7 +271,7 @@ export default function MeydanPark({
       </div>
 
       {/* L tipinde dönen yan duvar ve onun kaidesi — köşede birleşiyor. */}
-      {yanParcalar.map((q, i) => (
+      {kaideOran > 0 && yanParcalar.map((q, i) => (
         <Dortgen key={`yk${i}`} ad={`yk${i}`} koseler={basamakDortgeni(q, kaideOran)} stil={tas(KAIDE_ON)} isik={0.85} />
       ))}
       {yanParcalar.map((q, i) => (

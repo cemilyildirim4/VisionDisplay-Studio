@@ -159,6 +159,28 @@ export const ORNEK_IKINCI_VIDEO = true
 export const ORNEK_ORANA_KIRP = true
 
 /*
+ * ÖRNEK GÖRSEL YÖNE GÖRE (Rabia, 28 Ara 2026): tasarım dikeyse dikey
+ * (public/ornek/dikey.jpg), yatay ya da kareyse yatay (ornek/yatay.jpg)
+ * görsel; sonra orana göre ortadan kırpılıyor (ORNEK_ORANA_KIRP). Kullanıcı
+ * fark etmiyor. false yapılınca tek dosya (canli.jpg) geri gelir.
+ */
+export const ORNEK_YON_GORSEL = true
+
+/*
+ * KÖŞE DUVARLAR VARSAYILAN DEĞİL (Rabia, 28 Ara 2026): "+ Ekran ekle" ve
+ * L/U seçimi düz birleşim kuruyor; köşe duvarlar yalnızca "Köşe duvarlar
+ * (90°)" düğmesiyle. true yapılınca eski otomatik davranış geri gelir.
+ */
+export const KOSE_DUVAR_VARSAYILAN = false
+
+/*
+ * MEKÂNLARDA PERVAZ/KAİDE YOK (Rabia): çoklu ekranda eklenen duvarların
+ * dibindeki şerit havada kalıyor gibi duruyordu. Şehir meydanındaki taş
+ * kaide ve dış mekân cephesinin dip şeridi çizilmiyor.
+ */
+export const MEKAN_PERVAZ_YOK = true
+
+/*
  * KÖŞE DUVARLAR — yerleşimde ayrı düğme: her ekran kendi duvarında,
  * duvarlar oda köşesinde 90° ile ayrılıyor (2 ya da 3 ekran).
  * false yapılınca düğme kalkar.

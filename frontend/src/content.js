@@ -1,5 +1,5 @@
 import { varlik } from './varlik.js'
-import { ORNEK_CANLI, ORNEK_KURE_SETI, ORNEK_TEK_DOSYA, ORNEK_ORANA_KIRP } from './featureFlags.js'
+import { ORNEK_CANLI, ORNEK_KURE_SETI, ORNEK_TEK_DOSYA, ORNEK_ORANA_KIRP, ORNEK_YON_GORSEL } from './featureFlags.js'
 import { ornekOraniniAyarla, ornekKirpKutusu } from './ornekKirp.js'
 /**
  * Yüklenen GÖRSELİN üst sınırı (MB).
@@ -32,12 +32,12 @@ export const IMAGE_MAX_MB = 60
  * dosya seçildiğinde kalan fark en çok %2,5: göze esneme görünmüyor.
  */
 const ORNEK_SETI = Array.from({ length: 66 }, (_, i) => ({ oran: 8 / 1.05 ** i, src: varlik('ornek/kure-' + i + '.jpg') }))
-export let DEFAULT_CONTENT_SRC = ORNEK_CANLI ? varlik('ornek/canli.jpg') : ORNEK_KURE_SETI ? ORNEK_SETI[29].src : varlik('default-content.jpg')
+export let DEFAULT_CONTENT_SRC = ORNEK_YON_GORSEL ? varlik('ornek/yatay.jpg') : ORNEK_CANLI ? varlik('ornek/canli.jpg') : ORNEK_KURE_SETI ? ORNEK_SETI[29].src : varlik('default-content.jpg')
 /*
  * Panel küçük resmi hep aynı, KÜÇÜK dosya (~100 KB): seçim değişince küçük
  * resim oynamasın ve 1 MB'lık büyük dosyayı beklemeden hemen görünsün.
  */
-export const ORNEK_KAPAK = ORNEK_CANLI ? varlik('ornek/canli-kapak.jpg') : ORNEK_KURE_SETI ? varlik('ornek/kure-kapak.jpg') : DEFAULT_CONTENT_SRC
+export const ORNEK_KAPAK = ORNEK_YON_GORSEL ? varlik('ornek/yatay-kapak.jpg') : ORNEK_CANLI ? varlik('ornek/canli-kapak.jpg') : ORNEK_KURE_SETI ? varlik('ornek/kure-kapak.jpg') : DEFAULT_CONTENT_SRC
 
 /*
  * SİYAH ARA KARE YOK.
@@ -75,13 +75,17 @@ if (ORNEK_KURE_SETI) indir(DEFAULT_CONTENT_SRC)
  * adımlara yuvarlanıyor; aynı orana ikinci kez gerek olunca hazırı kullanılıyor.
  * Kopya hazır olana kadar elde olan son görsel duruyor (siyah kare yok).
  */
-const ORNEK_KAYNAK = varlik('ornek/canli.jpg')
+/* Dikey tasarıma dikey, yatay ya da kare tasarıma yatay kaynak (ORNEK_YON_GORSEL). */
+const ornekKaynagi = (oran) =>
+  ORNEK_YON_GORSEL ? varlik(oran < 1 ? 'ornek/dikey.jpg' : 'ornek/yatay.jpg') : varlik('ornek/canli.jpg')
 const kirpilmislar = new Map()
 const uretilenler = new Set()
-let kaynakGorsel = null
+const kaynakGorseller = new Map()
 function kirpilmisUret(anahtar, oran) {
   if (uretilenler.has(anahtar) || typeof document === 'undefined') return
   uretilenler.add(anahtar)
+  const kaynakSrc = ornekKaynagi(oran)
+  let kaynakGorsel = kaynakGorseller.get(kaynakSrc)
   const yap = () => {
     const im = kaynakGorsel
     const k = ornekKirpKutusu(im.naturalWidth, im.naturalHeight, oran)
@@ -100,7 +104,8 @@ function kirpilmisUret(anahtar, oran) {
   }
   if (!kaynakGorsel) {
     kaynakGorsel = new Image()
-    kaynakGorsel.src = ORNEK_KAYNAK
+    kaynakGorsel.src = kaynakSrc
+    kaynakGorseller.set(kaynakSrc, kaynakGorsel)
   }
   if (kaynakGorsel.complete && kaynakGorsel.naturalWidth > 0) yap()
   else {
@@ -111,7 +116,7 @@ function kirpilmisUret(anahtar, oran) {
 
 /* Oranı (en / boy) verilen alana en yakın örnek dosyayı seçiyor. */
 export function ornekGorseliSec(oran) {
-  if (ORNEK_ORANA_KIRP && ORNEK_CANLI && oran > 0 && Number.isFinite(oran)) {
+  if (ORNEK_ORANA_KIRP && (ORNEK_CANLI || ORNEK_YON_GORSEL) && oran > 0 && Number.isFinite(oran)) {
     ornekOraniniAyarla(oran)
     const anahtar = Math.round(Math.log(oran) * 100)
     const hazir = kirpilmislar.get(anahtar)

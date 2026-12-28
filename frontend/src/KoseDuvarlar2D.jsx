@@ -155,8 +155,14 @@ export default function KoseDuvarlar2D({
    * köşede, arka ekran ortada). Hepsi yerden aynı yükseklikte: kenarları
    * köşede hizalı buluşsun.
    */
+  /*
+   * EKRANLAR AYNI HİZADA: duvar boyları farklıyken kısa duvardaki ekran
+   * tavana yaslanıp ötekinden kopuk görünüyordu. Yerden yükseklik, her
+   * ekranın kendi duvarına sığdığı en büyük ortak değer.
+   */
   const enUzunEkranM = Math.max(...ekranlar.map((s) => s.hm || 0))
-  const zemindenM = Math.max(0, (enBoyM - enUzunEkranM) / 2)
+  const sigabilen = Math.min(...ekranlar.map((s, i) => duvarM[i].boy - (s.hm || 0)))
+  const zemindenM = Math.max(0, Math.min((enBoyM - enUzunEkranM) / 2, sigabilen))
   const yatayYer = (i, wallW, sw) => {
     const kose = ucluMu ? (i === 0 ? 'sag' : i === 2 ? 'sol' : null) : i === 0 ? 'sag' : 'sol'
     if (kose === 'sag') return wallW - sw

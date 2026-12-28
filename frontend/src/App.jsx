@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_IKINCI_VIDEO } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_IKINCI_VIDEO, KOSE_DUVAR_VARSAYILAN } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -12901,7 +12901,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     oncekiEkranSayisiRef.current = ekranSayisiSimdi
     if (!koseOtoRef.current) return
     koseOtoRef.current = false
-    if (!KOSE_DUVARLAR || ekranSayisiSimdi <= once || ekranSayisiSimdi < 2 || ekranSayisiSimdi > 3) return
+    if (!KOSE_DUVARLAR || !KOSE_DUVAR_VARSAYILAN || ekranSayisiSimdi <= once || ekranSayisiSimdi < 2 || ekranSayisiSimdi > 3) return
     if (grup && !grup.koseDuvar) return
     koseDuvarlariniKurRef.current()
   }, [ekranSayisiSimdi, grup])
@@ -15861,7 +15861,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                                  * da 90° kalıyor ki fotoğraflı mekânlar, 3D
                                  * ve şehir meydanı aynı L/U'yu çizsin.
                                  */
-                                koseDuvar: tip === 'l' || tip === 'u' ? true : undefined,
+                                /* Varsayılan düz birleşim (KOSE_DUVAR_VARSAYILAN). */
+                                koseDuvar: KOSE_DUVAR_VARSAYILAN && (tip === 'l' || tip === 'u') ? true : undefined,
                                 eklemler: Array.from({ length: eklemSayisi }, (_, j) => ({
                                   aci: aci(j),
                                   kose: g.eklemler?.[j]?.kose || 'yuvarlak',
@@ -15883,7 +15884,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                         }}
                         title={t('yerlesim.' + tip)}
                         className={`rounded-md px-1 py-1 text-[11.5px] font-semibold leading-tight transition-colors disabled:opacity-40 ${
-                          grup && (!grup.koseDuvar || tip === 'l' || tip === 'u') && yerlesimSekli(grup, grupTipi) === tip
+                          grup && (!grup.koseDuvar || (KOSE_DUVAR_VARSAYILAN && (tip === 'l' || tip === 'u'))) && yerlesimSekli(grup, grupTipi) === tip
                             ? 'bg-brand text-white'
                             : 'border border-neutral-300 text-neutral-600 enabled:hover:border-brand enabled:hover:text-brand dark:border-[#39414f] dark:text-neutral-400'
                         }`}

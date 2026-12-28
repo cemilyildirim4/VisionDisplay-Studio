@@ -1,4 +1,5 @@
 import { mekanOlcegi } from './mekanOlcek.js'
+import { MEKAN_PERVAZ_YOK } from './featureFlags.js'
 
 /**
  * DIŞ MEKÂN — bina cephesi. Çizim, fotoğraf değil.
@@ -345,7 +346,7 @@ export default function Cephe({
             <polygon points={serit(yanYuz, 0, 1)} fill="url(#cephe-yuzey)" />
             {/* Çatı şeridi ve zemin bandı (basamak) ön yüzdekiyle aynı oranda. */}
             <polygon points={serit(yanYuz, 0, 0.022)} fill="#ffffff" opacity="0.75" />
-            <polygon points={serit(yanYuz, 0.97, 1)} fill="#c3cad3" opacity="0.7" />
+            {!MEKAN_PERVAZ_YOK && <polygon points={serit(yanYuz, 0.97, 1)} fill="#c3cad3" opacity="0.7" />}
             {/* Yan yüz ışığı daha az alıyor: köşeyi okutan şey bu fark. */}
             <polygon points={serit(yanYuz, 0, 1)} fill="#2b3442" opacity="0.12" />
           </>
@@ -400,14 +401,17 @@ export default function Cephe({
           fill="#9aa3ae"
           opacity="0.45"
         />
-        <rect
-          x={sol}
-          y={alt - Math.max(2, duvarH * 0.03)}
-          width={duvarW}
-          height={Math.max(2, duvarH * 0.03)}
-          fill="#c3cad3"
-          opacity="0.7"
-        />
+        {/* Dip şeridi (pervaz) çizilmiyor: MEKAN_PERVAZ_YOK. */}
+        {!MEKAN_PERVAZ_YOK && (
+          <rect
+            x={sol}
+            y={alt - Math.max(2, duvarH * 0.03)}
+            width={duvarW}
+            height={Math.max(2, duvarH * 0.03)}
+            fill="#c3cad3"
+            opacity="0.7"
+          />
+        )}
         {/*
           Cephenin üst kenarındaki kahverengi saçak KALDIRILDI. Binaya karakter
           katsın diye eklenmişti ama duvarın üstünde asılı duran, hangi
