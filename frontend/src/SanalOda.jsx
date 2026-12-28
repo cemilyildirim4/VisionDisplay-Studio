@@ -431,10 +431,13 @@ function Sahne({
       camera.position.set(hx + taraf * uz * 0.55, goz, hz + uz * 0.82)
     } else if (izle) {
       const uz = Math.max(0.6, izlemeM)
+      /*
+       * YALNIZCA Z (Rabia, 28 Ara 2026): izleme mesafesi kameranın yalnızca
+       * duvardan uzaklığını belirliyor. Görüş açısı sabit (FOV); eskiden
+       * mesafeye göre daraltılıyordu ve görüntü çok uzaktan, teleobjektifle
+       * bakılıyormuş gibi duruyordu.
+       */
       camera.position.set(hx, boy > GOZ ? GOZ : hy, k.z + b.z + uz)
-      const yariV = Math.atan(b.y / 2 / (0.65 * uz))
-      const yariH = Math.atan(b.x / 2 / (0.65 * uz) / Math.max(0.3, oran))
-      camera.fov = sinirla((Math.max(yariV, yariH) * 360) / Math.PI, FOV, 80)
     } else {
       camera.position.set(hx, hy, yer === 'asili' ? Math.max(u, derin + 0.5) : u)
     }
