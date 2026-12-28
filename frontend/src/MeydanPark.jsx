@@ -129,6 +129,8 @@ export default function MeydanPark({
   olcuGoster = false,
 }) {
   const P = kam.pxPerM
+  /* Göz yüksekliği kameradan (ekranın ortası); eski kayıtta 1,6 m. */
+  const gozM = kam.kameraM ?? KAMERA_M
   const wW = duvarWm * P
   const wH = duvarHm * P
   const sol = tuvalW / 2 - wW / 2
@@ -141,8 +143,8 @@ export default function MeydanPark({
   const Pon = (P * D) / Math.max(0.2, D - KAIDE_TASMA_M)
   const yariArka = (duvarWm / 2 + KAIDE_TASMA_M) * P
   const yariOn = (duvarWm / 2 + KAIDE_TASMA_M) * Pon
-  const onUst = Math.max(alt + 1.5, kam.ufukY + (KAMERA_M - KAIDE_M) * Pon)
-  const onAlt = kam.ufukY + KAMERA_M * Pon
+  const onUst = Math.max(alt + 1.5, kam.ufukY + (gozM - KAIDE_M) * Pon)
+  const onAlt = kam.ufukY + gozM * Pon
   const cx = tuvalW / 2
 
   /* Ekranın duvara düşen ışığı (duvarın içinde kırpılıyor). */
@@ -177,7 +179,7 @@ export default function MeydanPark({
       {(() => {
         const dS = Math.max(1, D - 1)
         const s = (P * D) / dS
-        const zemin = kam.ufukY + KAMERA_M * s
+        const zemin = kam.ufukY + gozM * s
         const yari = Math.max(duvarWm / 2 + KAIDE_TASMA_M, kam.yariM || 0)
         const ogeler = [
           { tip: 'agac', m: yari + 2.0 },

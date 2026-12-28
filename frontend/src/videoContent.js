@@ -177,7 +177,8 @@ export function createVideoElement(src) {
    * o anda tuvale çizecek kare bulamayıp siyah kalıyordu. Duraklarsa
    * yeniden başlat.
    */
-  v.addEventListener('pause', () => { v.play().catch(() => {}) })
+  /* Bekletilen (ısıtılmış) örnek video kendiliğinden yeniden başlamasın. */
+  v.addEventListener('pause', () => { if (v.dataset.bekle !== '1') v.play().catch(() => {}) })
   return v
 }
 
@@ -209,11 +210,52 @@ export function paylasilanVideo(src) {
   const kayit = paylasilanlar.get(src)
   if (kayit) {
     kayit.sayac++
+    if (kayit.el.dataset.bekle === '1') {
+      kayit.el.dataset.bekle = ''
+      kayit.el.play().catch(() => {})
+    }
     return kayit.el
   }
   const el = createVideoElement(src)
   paylasilanlar.set(src, { el, sayac: 1 })
   return el
+}
+
+function ornekVideoMu(src) {
+  return !!src && (src === SAMPLE_VIDEO_SRC || src === ORNEK_VIDEO2_SRC)
+}
+
+/*
+ * ÖRNEK VİDEOLARI ISIT: sayfa açıldıktan biraz sonra iki örnek video arkada
+ * indirilip ilk kareleri hazırlanıyor (oynatılmadan). Kullanıcı seçtiğinde
+ * hazır öğe anında oynuyor; siyah ara kare ve takılma olmuyor.
+ */
+export function ornekVideolariIsit() {
+  if (typeof document === 'undefined') return
+  for (const src of [SAMPLE_VIDEO_SRC, ORNEK_VIDEO2_SRC]) {
+    if (paylasilanlar.has(src)) continue
+    const el = createVideoElement(src)
+    el.dataset.bekle = '1'
+    el.autoplay = false
+    el.pause()
+    paylasilanlar.set(src, { el, sayac: 0 })
+  }
+}
+
+/*
+ * KAPAK KARESİ ÖNBELLEĞİ: video ilk karesini verene kadar tuvale bu çiziliyor.
+ */
+const kapakGorselleri = new Map()
+export function videoKapakGorseli(src) {
+  const url = videoKapagi(src)
+  if (!url || typeof Image === 'undefined') return null
+  let im = kapakGorselleri.get(url)
+  if (!im) {
+    im = new Image()
+    im.src = url
+    kapakGorselleri.set(url, im)
+  }
+  return im.complete && im.naturalWidth > 0 ? im : null
 }
 
 /** Paylaşılan öğeyi bırakır; kimse kalmadıysa kod çözücü kapanıyor. */
@@ -222,6 +264,17 @@ export function paylasilanVideoyuBirak(src) {
   if (!kayit) return
   kayit.sayac--
   if (kayit.sayac > 0) return
+  /*
+   * ÖRNEK VİDEOLAR KAPATILMIYOR, BEKLETİLİYOR: tekrar seçilince indirme
+   * ve ilk kare beklenmesin, ekran siyah kalmasın (Rabia: "videoya
+   * tıklayınca siyah geliyor"). Duraklatılıyor; kod çözücü boşta kalıyor.
+   */
+  if (ornekVideoMu(src)) {
+    kayit.sayac = 0
+    kayit.el.dataset.bekle = '1'
+    kayit.el.pause()
+    return
+  }
   paylasilanlar.delete(src)
   const el = kayit.el
   el.pause()

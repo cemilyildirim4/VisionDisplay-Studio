@@ -3,7 +3,8 @@ import CurvedScreen from './CurvedScreen.jsx'
 import LedDotsCanvas from './LedDotsCanvas.jsx'
 import { viewingDistanceFor } from './viewingDistance.js'
 import { DEFAULT_CONTENT_SRC, LED_GRADIENT, LED_LIT_FILTER, LED_SHEEN, ledDotSize, L_KIRILMA_PCT, L_KACIS_ORANI } from './content.js'
-import { videoSrcFor, paylasilanVideo, paylasilanVideoyuBirak, kaynakKutusu } from './videoContent.js'
+import { videoSrcFor, paylasilanVideo, paylasilanVideoyuBirak, kaynakKutusu, videoKapakGorseli } from './videoContent.js'
+import { ornekKirpKutusu } from './ornekKirp.js'
 import { useLang } from './useLang.js'
 import { yonDonusumu } from './hooks/useYon.js'
 import Kup2D, { kupOlculeri, kupCizimKutusu } from './Kup2D.jsx'
@@ -185,8 +186,25 @@ export function VideoLayer({ src, gw, gh, left, top, lit }) {
       if (document.hidden) return
       if (now - sonKare < ARA_KARE_MS) return
       sonKare = now
-      /* readyState < 2: henüz tek kare bile çözülmemiş, çizilecek şey yok. */
-      if (v.readyState < 2) return
+      /*
+       * readyState < 2: henüz tek kare bile çözülmemiş. Siyah kalmasın:
+       * örnek videonun kapak karesi (aynı orana kırpılmış) çiziliyor.
+       */
+      if (v.readyState < 2) {
+        const kapak = videoKapakGorseli(src)
+        if (!kapak) return
+        const kk = ornekKirpKutusu(kapak.naturalWidth, kapak.naturalHeight)
+        const ayarK = ayarRef.current
+        const tw = Math.max(1, Math.min(Math.ceil(ayarK.gw) + 1, Math.round(kk.sw)))
+        const th = Math.max(1, Math.min(Math.ceil(ayarK.gh) + 1, Math.round(kk.sh)))
+        if (c.width !== tw || c.height !== th) {
+          c.width = tw
+          c.height = th
+        }
+        ctx.filter = ayarK.lit ? LED_LIT_FILTER : 'none'
+        ctx.drawImage(kapak, kk.sx, kk.sy, kk.sw, kk.sh, 0, 0, tw, th)
+        return
+      }
       /* Örnek videoda tasarımın oranına kırpılmış dikdörtgen (bkz. ornekKirp.js). */
       const k = kaynakKutusu(v)
       if (!k) return

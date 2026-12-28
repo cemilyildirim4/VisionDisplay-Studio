@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { drawCurvedScreen } from './renderers/curvedRenderer.js'
 import { DEFAULT_CONTENT_SRC, curveDepthFor } from './content.js'
-import { videoSrcFor, createVideoElement, sourceSize, kaynakKutusu } from './videoContent.js'
+import { videoSrcFor, paylasilanVideo, paylasilanVideoyuBirak, sourceSize, kaynakKutusu, videoKapakGorseli } from './videoContent.js'
+import { ornekKirpKutusu } from './ornekKirp.js'
 
 /**
  * Kavisli ekranı 2D Canvas ile çizen bileşen.
@@ -130,14 +131,21 @@ export default function CurvedScreen({
     ctx.imageSmoothingQuality = 'high'
 
     // Kaynak görsel VEYA video olabilir; ölçüsü tek yerden okunur.
-    const img = videoRef.current || imgRef.current
+    /* Video ilk karesini verene kadar örnek videonun kapak karesi (siyah yok). */
+    const vid = videoRef.current
+    const kapak = vid && vid.readyState < 2 ? videoKapakGorseli(vid.getAttribute('src')) : null
+    const img = kapak || vid || imgRef.current
     let imgSX = 0
     let imgSY = 0
     let imgSW = 0
     let imgSH = 0
     /* Videoda örnekse tasarımın oranına kırpılmış dikdörtgen (bkz. ornekKirp.js). */
     const size = sourceSize(img)
-    const k = videoRef.current ? kaynakKutusu(img) : size && { sx: 0, sy: 0, sw: size.w, sh: size.h }
+    const k = kapak
+      ? ornekKirpKutusu(size.w, size.h)
+      : vid
+        ? kaynakKutusu(img)
+        : size && { sx: 0, sy: 0, sw: size.w, sh: size.h }
     if (k) {
       imgSX = k.sx + (offsetX / gw) * k.sw
       imgSW = (wPx / gw) * k.sw
@@ -198,7 +206,8 @@ export default function CurvedScreen({
       videoRef.current = null
       return
     }
-    const v = createVideoElement(src)
+    /* Paylaşılan öğe: 2D ile aynı kod çözücü, örnekte ısıtılmış hazır video. */
+    const v = paylasilanVideo(src)
     videoRef.current = v
 
     /*
@@ -227,9 +236,7 @@ export default function CurvedScreen({
 
     return () => {
       cancelAnimationFrame(videoRafRef.current)
-      v.pause()
-      v.removeAttribute('src')
-      v.load() // indirmeyi durdur, belleği bırak
+      paylasilanVideoyuBirak(src)
       videoRef.current = null
     }
   }, [content, contentUrl])

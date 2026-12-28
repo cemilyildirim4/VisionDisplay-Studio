@@ -66,7 +66,14 @@ export function meydanKamerasi({ tuvalW, tuvalH, duvarWm, duvarHm, izlemeM, ekWm
   let D = Math.min(MESAFE_COK, Math.max(MESAFE_AZ, izleme * 2))
   let S = k
 
-  const ufukIcin = (p) => tuvalH / 2 + p * (duvarHm / 2 + KAIDE_M - KAMERA_M)
+  /*
+   * GÖZ EKRANIN ORTASINDA (Rabia: "AVM ile aynı olsun"). Kamera 1,6 m'de
+   * sabitken küçük bir duvara yakından bakınca ufuk tavana kaçıyor, meydan
+   * yukarıdan bakılıyormuş gibi duruyordu. AVM'de olduğu gibi tasarıma tam
+   * karşıdan, ortasının hizasından bakılıyor: ufuk tuvalin ortasında.
+   */
+  const kameraM = KAIDE_M + duvarHm / 2
+  const ufukIcin = (p) => tuvalH / 2 + p * (duvarHm / 2 + KAIDE_M - kameraM)
   const kaplamaS = (hY) => Math.max(k, hY / UFUK_Y, (tuvalH - hY) / (kh - UFUK_Y))
 
   for (let i = 0; i < 40; i++) {
@@ -107,6 +114,7 @@ export function meydanKamerasi({ tuvalW, tuvalH, duvarWm, duvarHm, izlemeM, ekWm
     mesafeM: D,
     /* Tasarımın kanatlarıyla yarı genişliği (m): süs öğeleri bunun dışına konuyor. */
     yariM: tasarimW / 2,
+    kameraM,
     foto: { sol: tuvalW / 2 - fotoW / 2, ust: ufukY - UFUK_Y * S, w: fotoW, h: fotoH },
   }
 }

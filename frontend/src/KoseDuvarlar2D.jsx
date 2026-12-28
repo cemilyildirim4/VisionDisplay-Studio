@@ -42,17 +42,111 @@ export default function KoseDuvarlar2D({
    * toplamından farklı; yaklaşık izdüşüm katsayılarıyla tuvale sığdırılıyor.
    */
   const ucluMu = n === 3
-  const gorunenEnM = ucluMu
-    ? duvarM[1].en * 1.75
-    : (duvarM[0].en + duvarM[1].en) * Math.SQRT1_2 * 1.3
-  const gorunenBoyM = enBoyM * (ucluMu ? 1.6 : 1.35)
-  const olcek = Math.min(enCokW / gorunenEnM, enCokH / gorunenBoyM)
+  const PERSPEKTIF_K = ucluMu ? 2.4 : 3
+  const enBuyukDuvarM = Math.max(...duvarM.map((d) => d.en))
+
+  /* Her duvarın yeri ve dönüşü: köşe (2 ekran) ya da arka duvar (3 ekran) ortada. */
+  const yerlesimFn = (o) =>
+    duvarM.map((d, i) => {
+      const w = d.en * o
+      if (!ucluMu) {
+        return i === 0
+          ? { sol: -w, origin: 'right bottom', ox: w, donus: 45 }
+          : { sol: 0, origin: 'left bottom', ox: 0, donus: -45 }
+      }
+      const arka = duvarM[1].en * o
+      if (i === 0) return { sol: -arka / 2 - w, origin: 'right bottom', ox: w, donus: 90 }
+      if (i === 1) return { sol: -arka / 2, origin: 'center bottom', ox: w / 2, donus: 0 }
+      return { sol: arka / 2, origin: 'left bottom', ox: 0, donus: -90 }
+    })
+
+  /*
+   * ÖLÇEK — TAM SIĞDIRMA. Eskiden yaklaşık izdüşüm katsayılarıyla
+   * hesaplanıyordu; duvar büyüyünce/uzayınca perspektifte öne gelen
+   * kenarlar tasarım alanından taşıyordu. Artık her duvarın köşeleri (ve
+   * altındaki ölçü yazısı) tarayıcının perspektif hesabıyla birebir
+   * izdüşürülüyor; hepsi alana sığan en büyük ölçek ikiye bölme ile
+   * bulunuyor. İnsan silüeti açıksa o da sığıyor (başı kesilmiyor) ve
+   * duvarların SOLUNDA, onlarla çakışmadan duruyor.
+   */
+  const KENAR = 10
+  const ETIKET = showMeasurements && !sade ? 30 : 0
+  const INSAN_M = 1.8
+  const insanEn = (o) => INSAN_M * o * 0.43 + (showMeasurements && !sade ? 44 : 6)
+  const kutuHesapla = (o) => {
+    const p = enBuyukDuvarM * o * PERSPEKTIF_K
+    const pox = enCokW / 2
+    const poy = enCokH * 0.45
+    const sH = enBoyM * o
+    const sahneUst = (enCokH - sH) / 2
+    const yer = yerlesimFn(o)
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
+    duvarM.forEach((d, i) => {
+      const w = d.en * o
+      const h = d.boy * o
+      const sol = pox + yer[i].sol
+      const ust = sahneUst + sH - h
+      const ox = sol + yer[i].ox
+      const a = (yer[i].donus * Math.PI) / 180
+      for (const x of [sol, sol + w]) {
+        const dx = x - ox
+        const xr = ox + dx * Math.cos(a)
+        const z = -dx * Math.sin(a)
+        const s = p - z > 1 ? p / (p - z) : 1e6
+        for (const y of [ust, ust + h + ETIKET]) {
+          const X = pox + (xr - pox) * s
+          const Y = poy + (y - poy) * s
+          minX = Math.min(minX, X); maxX = Math.max(maxX, X)
+          minY = Math.min(minY, Y); maxY = Math.max(maxY, Y)
+        }
+      }
+    })
+    if (insan) {
+      const zemin = sahneUst + sH
+      minY = Math.min(minY, zemin - INSAN_M * o)
+      minX = Math.min(minX, minX - insanEn(o) - 12)
+    }
+    return { minX, maxX, minY, maxY }
+  }
+  const sigar = (o) => {
+    const b = kutuHesapla(o)
+    return b.minX >= KENAR && b.maxX <= enCokW - KENAR && b.minY >= KENAR && b.maxY <= enCokH - KENAR
+  }
+  let altO = 0
+  let ustO = Math.max(1, Math.min(enCokW, enCokH) / Math.max(0.05, Math.min(enBoyM, enBuyukDuvarM)))
+  for (let i = 0; i < 32; i++) {
+    const orta = (altO + ustO) / 2
+    if (sigar(orta)) altO = orta
+    else ustO = orta
+  }
+  const olcek = Math.max(0.01, altO)
   /* İçerik dilimleri WallPreview'in ölçeğinde geliyor; buraya çevriliyor. */
   const k = pxPerM > 0 ? olcek / pxPerM : 1
 
-  const enBuyukDuvarPx = Math.max(...duvarM.map((d) => d.en)) * olcek
-  const perspektif = enBuyukDuvarPx * (ucluMu ? 2.4 : 3)
+  const perspektif = enBuyukDuvarM * olcek * PERSPEKTIF_K
   const sahneH = enBoyM * olcek
+  /* İnsan duvarların izdüşümünün hemen solunda. */
+  const insanSol = (() => {
+    if (!insan) return 0
+    const p = perspektif
+    const pox = enCokW / 2
+    const yer = yerlesimFn(olcek)
+    let minX = Infinity
+    duvarM.forEach((d, i) => {
+      const w = d.en * olcek
+      const sol = pox + yer[i].sol
+      const ox = sol + yer[i].ox
+      const a = (yer[i].donus * Math.PI) / 180
+      for (const x of [sol, sol + w]) {
+        const dx = x - ox
+        const xr = ox + dx * Math.cos(a)
+        const z = -dx * Math.sin(a)
+        const s = p - z > 1 ? p / (p - z) : 1
+        minX = Math.min(minX, pox + (xr - pox) * s)
+      }
+    })
+    return Math.max(KENAR, minX - insanEn(olcek) - 12)
+  })()
 
   /*
    * EKRANLAR KÖŞEDE BİRLEŞİK (Rabia). Ortada duran ekranlar köşede
@@ -70,19 +164,7 @@ export default function KoseDuvarlar2D({
     return (wallW - sw) / 2
   }
 
-  /* Her duvarın yeri ve dönüşü: köşe (2 ekran) ya da arka duvar (3 ekran) ortada. */
-  const yerlesim = duvarM.map((d, i) => {
-    const w = d.en * olcek
-    if (!ucluMu) {
-      return i === 0
-        ? { sol: -w, origin: 'right bottom', donus: 45 }
-        : { sol: 0, origin: 'left bottom', donus: -45 }
-    }
-    const arka = duvarM[1].en * olcek
-    if (i === 0) return { sol: -arka / 2 - w, origin: 'right bottom', donus: 90 }
-    if (i === 1) return { sol: -arka / 2, origin: 'center bottom', donus: 0 }
-    return { sol: arka / 2, origin: 'left bottom', donus: -90 }
-  })
+  const yerlesim = yerlesimFn(olcek)
 
   return (
     <div
@@ -102,7 +184,7 @@ export default function KoseDuvarlar2D({
         <div
           style={{
             position: 'absolute',
-            left: Math.max(4, enCokW * 0.04),
+            left: insanSol,
             top: (enCokH + sahneH) / 2 - 1.8 * olcek,
             pointerEvents: 'none',
           }}
@@ -140,8 +222,7 @@ export default function KoseDuvarlar2D({
                 height: wallH,
                 transformOrigin: y.origin,
                 transform: `rotateY(${y.donus}deg)`,
-                /* Duvarın gölgeli yüzü: yan duvarlar biraz koyu. */
-                boxShadow: y.donus ? `inset 0 0 0 9999px rgba(20,30,45,${ucluMu ? 0.06 : i === 0 ? 0.04 : 0.08})` : undefined,
+                /* İki duvar da düz beyaz (Rabia): gölge farkı kaldırıldı, kenar çizgisi duruyor. */
               }}
             >
               <div

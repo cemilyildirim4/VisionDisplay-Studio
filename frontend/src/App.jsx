@@ -227,7 +227,7 @@ const YERINDE_3B = false
 import { DEFAULT_CONTENT_SRC, ORNEK_KAPAK, ornekGorseliSec, ornekYuklenince, LED_GRADIENT, ledDotsStyle, curveArcDegrees, curveDiameterM, curveAmountForDiameter, L_KIRILMA_PCT, curveDepthFor, IMAGE_MAX_MB, KAVIS_ACI_ADIMI, curveAmountForArc, kavisAciSecenekleri, kavisYuzdesiniOturt } from './content.js'
 import { LANGUAGES } from './i18n.js'
 import { useAcilirKonum } from './hooks/useAcilirKonum.js'
-import { ORNEK_VIDEO_KAPAK, ORNEK_VIDEO_POSTER, ORNEK_VIDEO2_SRC, ORNEK_VIDEO2_POSTER, videoSrcFor, ornekVideoSec, ornekVideoYuklenince, VIDEO_TYPES, VIDEO_MAX_MB } from './videoContent.js'
+import { ORNEK_VIDEO_KAPAK, ORNEK_VIDEO_POSTER, ORNEK_VIDEO2_SRC, ORNEK_VIDEO2_POSTER, videoSrcFor, ornekVideoSec, ornekVideoYuklenince, ornekVideolariIsit, VIDEO_TYPES, VIDEO_MAX_MB } from './videoContent.js'
 import { useLang } from './useLang.js'
 import { useCabinets } from './hooks/useCabinets.js'
 import { mmYazi } from './birim.js'
@@ -576,6 +576,11 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   const [, setOrnekHazir] = useState(0)
   useEffect(() => ornekYuklenince(() => setOrnekHazir((x) => x + 1)), [])
   useEffect(() => ornekVideoYuklenince(() => setOrnekHazir((x) => x + 1)), [])
+  /* Örnek videolar arkada hazırlanıyor: seçilince siyah kare/takılma olmasın. */
+  useEffect(() => {
+    const t = setTimeout(ornekVideolariIsit, 1500)
+    return () => clearTimeout(t)
+  }, [])
   const [sourceQuoteId, setSourceQuoteId] = useState(null)
   const [sourceQuoteStatus, setSourceQuoteStatus] = useState(null)
   const [sourceQuoteRevision, setSourceQuoteRevision] = useState(null)
