@@ -3,7 +3,7 @@ import CurvedScreen from './CurvedScreen.jsx'
 import LedDotsCanvas from './LedDotsCanvas.jsx'
 import { viewingDistanceFor } from './viewingDistance.js'
 import { DEFAULT_CONTENT_SRC, LED_GRADIENT, LED_LIT_FILTER, LED_SHEEN, ledDotSize, L_KIRILMA_PCT, L_KACIS_ORANI } from './content.js'
-import { videoSrcFor, paylasilanVideo, paylasilanVideoyuBirak, sourceSize } from './videoContent.js'
+import { videoSrcFor, paylasilanVideo, paylasilanVideoyuBirak, kaynakKutusu } from './videoContent.js'
 import { useLang } from './useLang.js'
 import { yonDonusumu } from './hooks/useYon.js'
 import Kup2D, { kupOlculeri, kupCizimKutusu } from './Kup2D.jsx'
@@ -187,17 +187,18 @@ export function VideoLayer({ src, gw, gh, left, top, lit }) {
       sonKare = now
       /* readyState < 2: henüz tek kare bile çözülmemiş, çizilecek şey yok. */
       if (v.readyState < 2) return
-      const kaynak = sourceSize(v)
-      if (!kaynak) return
+      /* Örnek videoda tasarımın oranına kırpılmış dikdörtgen (bkz. ornekKirp.js). */
+      const k = kaynakKutusu(v)
+      if (!k) return
       const ayar = ayarRef.current
-      const tw = Math.max(1, Math.min(Math.ceil(ayar.gw) + 1, kaynak.w))
-      const th = Math.max(1, Math.min(Math.ceil(ayar.gh) + 1, kaynak.h))
+      const tw = Math.max(1, Math.min(Math.ceil(ayar.gw) + 1, Math.round(k.sw)))
+      const th = Math.max(1, Math.min(Math.ceil(ayar.gh) + 1, Math.round(k.sh)))
       if (c.width !== tw || c.height !== th) {
         c.width = tw
         c.height = th
       }
       ctx.filter = ayar.lit ? LED_LIT_FILTER : 'none'
-      ctx.drawImage(v, 0, 0, tw, th)
+      ctx.drawImage(v, k.sx, k.sy, k.sw, k.sh, 0, 0, tw, th)
     }
     raf = requestAnimationFrame(ciz)
 

@@ -8,7 +8,8 @@ import { USDZExporter } from 'three/examples/jsm/exporters/USDZExporter.js'
 import * as THREE from 'three'
 import { useLang } from './useLang.js'
 import { curveDepthFor, DEFAULT_CONTENT_SRC, LED_CANLILIK } from './content.js'
-import { videoSrcFor, createVideoElement, SAMPLE_VIDEO_SRC, ORNEK_VIDEO_POSTER } from './videoContent.js'
+import { videoSrcFor, createVideoElement, videoKapagi, kaynakKutusu } from './videoContent.js'
+import { ornekKirpKutusu } from './ornekKirp.js'
 import { birlesimDilimleri } from './birlesimOlcu.js'
 /* AR yerleştirme akışının görünen parçaları kamera ekranıyla ORTAK — bkz. ArYerlestirme.jsx */
 import {
@@ -538,13 +539,15 @@ function Duvar({ ortak, screenType, curveAmount, leftCols, rightCols, lYon, uvOf
  * seçiliyken bütün ekranlar tek bir görseli gösteriyordu.
  */
 function useIcerikDokusu(content, contentUrl) {
+  /* Örnek görselin adresi orana göre değişebiliyor (bkz. ornekKirp.js). */
+  const ornekSrc = DEFAULT_CONTENT_SRC
   const src = useMemo(() => {
-    if (content === 'photo') return DEFAULT_CONTENT_SRC
+    if (content === 'photo') return ornekSrc
     if (content === 'upload' && contentUrl) return contentUrl
     // Geriye dönük: içerik türü bilinmiyorsa elde bir URL varsa o kullanılır
     if (!content && contentUrl) return contentUrl
     return null
-  }, [content, contentUrl])
+  }, [content, contentUrl, ornekSrc])
 
   // VİDEO içerik ('Örnek video' ve yüklenen video) — 2D tarafla aynı kural
   const videoSrc = useMemo(() => videoSrcFor(content, contentUrl), [content, contentUrl])
@@ -586,12 +589,13 @@ function useIcerikDokusu(content, contentUrl) {
        * SİYAH BEKLEME YOK: video inene kadar örnek videonun kapak karesi
        * çiziliyor. Yüklenen videoda ilk kare hazır olur olmaz çiziliyor.
        */
-      const kapak = videoSrc === SAMPLE_VIDEO_SRC ? ORNEK_VIDEO_POSTER : null
+      const kapak = videoKapagi(videoSrc)
       if (kapak) {
         const im = new Image()
         im.onload = () => {
           if (v.readyState >= 2) return
-          ctx.drawImage(im, 0, 0, tuval.width, tuval.height)
+          const kk = ornekKirpKutusu(im.naturalWidth, im.naturalHeight)
+          ctx.drawImage(im, kk.sx, kk.sy, kk.sw, kk.sh, 0, 0, tuval.width, tuval.height)
           tex.needsUpdate = true
           for (const k of tex.userData.klonlar) k.needsUpdate = true
         }
@@ -626,7 +630,9 @@ function useIcerikDokusu(content, contentUrl) {
     if (!v || v.readyState < 2) return
     const tuval = texture.image
     const ctx = tuval.getContext('2d')
-    ctx.drawImage(v, 0, 0, tuval.width, tuval.height)
+    const k = kaynakKutusu(v)
+    if (!k) return
+    ctx.drawImage(v, k.sx, k.sy, k.sw, k.sh, 0, 0, tuval.width, tuval.height)
     texture.needsUpdate = true
     const klonlar = texture.userData.klonlar
     if (klonlar) for (const k of klonlar) k.needsUpdate = true
@@ -1753,7 +1759,8 @@ function useGlbAr() {
               // Videonun ilk karesi gelmeden tuval boş; kareyi burada da çiz
               if (video.readyState < 2) { bekleyen = true; return }
               try {
-                harita.image.getContext('2d').drawImage(video, 0, 0, harita.image.width, harita.image.height)
+                const k = kaynakKutusu(video) || { sx: 0, sy: 0, sw: video.videoWidth, sh: video.videoHeight }
+                harita.image.getContext('2d').drawImage(video, k.sx, k.sy, k.sw, k.sh, 0, 0, harita.image.width, harita.image.height)
                 harita.needsUpdate = true
               } catch { /* kare henüz çizilemiyor — bir sonraki turda yeniden */ }
               return

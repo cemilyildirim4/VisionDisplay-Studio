@@ -1,5 +1,6 @@
 import { varlik } from './varlik.js'
-import { ORNEK_CANLI, ORNEK_KURE_SETI, ORNEK_TEK_DOSYA } from './featureFlags.js'
+import { ORNEK_CANLI, ORNEK_KURE_SETI, ORNEK_TEK_DOSYA, ORNEK_ORANA_KIRP } from './featureFlags.js'
+import { ornekOraniniAyarla, ornekKirpKutusu } from './ornekKirp.js'
 /**
  * Yüklenen GÖRSELİN üst sınırı (MB).
  *
@@ -68,8 +69,56 @@ export function ornekYuklenince(f) {
 }
 if (ORNEK_KURE_SETI) indir(DEFAULT_CONTENT_SRC)
 
+/*
+ * KIRPILMIŞ KOPYALAR (ORNEK_ORANA_KIRP): canli.jpg tasarımın oranına göre
+ * ortadan kırpılıp tarayıcıda bir kopya (blob) olarak üretiliyor. Oran %1'lik
+ * adımlara yuvarlanıyor; aynı orana ikinci kez gerek olunca hazırı kullanılıyor.
+ * Kopya hazır olana kadar elde olan son görsel duruyor (siyah kare yok).
+ */
+const ORNEK_KAYNAK = varlik('ornek/canli.jpg')
+const kirpilmislar = new Map()
+const uretilenler = new Set()
+let kaynakGorsel = null
+function kirpilmisUret(anahtar, oran) {
+  if (uretilenler.has(anahtar) || typeof document === 'undefined') return
+  uretilenler.add(anahtar)
+  const yap = () => {
+    const im = kaynakGorsel
+    const k = ornekKirpKutusu(im.naturalWidth, im.naturalHeight, oran)
+    const c = document.createElement('canvas')
+    c.width = Math.max(1, Math.round(k.sw))
+    c.height = Math.max(1, Math.round(k.sh))
+    const g = c.getContext('2d')
+    if (!g) return uretilenler.delete(anahtar)
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(im, k.sx, k.sy, k.sw, k.sh, 0, 0, c.width, c.height)
+    c.toBlob((b) => {
+      if (!b) return uretilenler.delete(anahtar)
+      kirpilmislar.set(anahtar, URL.createObjectURL(b))
+      for (const f of dinleyiciler) f()
+    }, 'image/jpeg', 0.93)
+  }
+  if (!kaynakGorsel) {
+    kaynakGorsel = new Image()
+    kaynakGorsel.src = ORNEK_KAYNAK
+  }
+  if (kaynakGorsel.complete && kaynakGorsel.naturalWidth > 0) yap()
+  else {
+    kaynakGorsel.addEventListener('load', yap, { once: true })
+    kaynakGorsel.addEventListener('error', () => uretilenler.delete(anahtar), { once: true })
+  }
+}
+
 /* Oranı (en / boy) verilen alana en yakın örnek dosyayı seçiyor. */
 export function ornekGorseliSec(oran) {
+  if (ORNEK_ORANA_KIRP && ORNEK_CANLI && oran > 0 && Number.isFinite(oran)) {
+    ornekOraniniAyarla(oran)
+    const anahtar = Math.round(Math.log(oran) * 100)
+    const hazir = kirpilmislar.get(anahtar)
+    if (hazir) DEFAULT_CONTENT_SRC = hazir
+    else kirpilmisUret(anahtar, Math.exp(anahtar / 100))
+    return DEFAULT_CONTENT_SRC
+  }
   /* Tek dosya: ekran oranı ne olursa olsun aynı görsel (bkz. ORNEK_TEK_DOSYA). */
   if (ORNEK_TEK_DOSYA || !ORNEK_KURE_SETI || !(oran > 0) || !Number.isFinite(oran)) return DEFAULT_CONTENT_SRC
   const uzak = (o) => Math.abs(Math.log(o.oran / oran))

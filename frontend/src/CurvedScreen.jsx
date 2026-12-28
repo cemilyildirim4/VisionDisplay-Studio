@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { drawCurvedScreen } from './renderers/curvedRenderer.js'
 import { DEFAULT_CONTENT_SRC, curveDepthFor } from './content.js'
-import { videoSrcFor, createVideoElement, sourceSize } from './videoContent.js'
+import { videoSrcFor, createVideoElement, sourceSize, kaynakKutusu } from './videoContent.js'
 
 /**
  * Kavisli ekranı 2D Canvas ile çizen bileşen.
@@ -135,12 +135,14 @@ export default function CurvedScreen({
     let imgSY = 0
     let imgSW = 0
     let imgSH = 0
+    /* Videoda örnekse tasarımın oranına kırpılmış dikdörtgen (bkz. ornekKirp.js). */
     const size = sourceSize(img)
-    if (size) {
-      imgSX = (offsetX / gw) * size.w
-      imgSW = (wPx / gw) * size.w
-      imgSY = (offsetY / gh) * size.h
-      imgSH = (hPx / gh) * size.h
+    const k = videoRef.current ? kaynakKutusu(img) : size && { sx: 0, sy: 0, sw: size.w, sh: size.h }
+    if (k) {
+      imgSX = k.sx + (offsetX / gw) * k.sw
+      imgSW = (wPx / gw) * k.sw
+      imgSY = k.sy + (offsetY / gh) * k.sh
+      imgSH = (hPx / gh) * k.sh
     }
 
     drawCurvedScreen(ctx, {
@@ -232,9 +234,11 @@ export default function CurvedScreen({
     }
   }, [content, contentUrl])
 
+  /* Örnek görselin adresi orana göre değişebiliyor (bkz. ornekKirp.js). */
+  const gorselSrc = contentSrc(content, contentUrl)
   // Görsel yükleme (önbellekli) + parametre değişince yeniden çiz
   useEffect(() => {
-    const src = contentSrc(content, contentUrl)
+    const src = gorselSrc
     if (!src) {
       imgRef.current = null
       paint()
@@ -255,7 +259,7 @@ export default function CurvedScreen({
     im.src = src
     imgRef.current = cached || null
     paint()
-  }, [content, contentUrl, paint])
+  }, [gorselSrc, paint])
 
   // Mount / curveAmount değişince: mevcut kavisten hedefe 300 ms ease-in-out
   useEffect(() => {

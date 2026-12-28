@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_IKINCI_VIDEO } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -227,7 +227,7 @@ const YERINDE_3B = false
 import { DEFAULT_CONTENT_SRC, ORNEK_KAPAK, ornekGorseliSec, ornekYuklenince, LED_GRADIENT, ledDotsStyle, curveArcDegrees, curveDiameterM, curveAmountForDiameter, L_KIRILMA_PCT, curveDepthFor, IMAGE_MAX_MB, KAVIS_ACI_ADIMI, curveAmountForArc, kavisAciSecenekleri, kavisYuzdesiniOturt } from './content.js'
 import { LANGUAGES } from './i18n.js'
 import { useAcilirKonum } from './hooks/useAcilirKonum.js'
-import { SAMPLE_VIDEO_SRC, ORNEK_VIDEO_KAPAK, ORNEK_VIDEO_POSTER, ornekVideoSec, ornekVideoYuklenince, VIDEO_TYPES, VIDEO_MAX_MB } from './videoContent.js'
+import { ORNEK_VIDEO_KAPAK, ORNEK_VIDEO_POSTER, ORNEK_VIDEO2_SRC, ORNEK_VIDEO2_POSTER, videoSrcFor, ornekVideoSec, ornekVideoYuklenince, VIDEO_TYPES, VIDEO_MAX_MB } from './videoContent.js'
 import { useLang } from './useLang.js'
 import { useCabinets } from './hooks/useCabinets.js'
 import { mmYazi } from './birim.js'
@@ -7405,6 +7405,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     { id: 'none', ad: t('content.none'), tip: 'bos', content: 'none', url: null },
     { id: 'photo', ad: t('content.default'), tip: 'gorsel', content: 'photo', url: ORNEK_KAPAK },
     { id: 'sample', ad: t('content.sample'), tip: 'video', content: 'sample', url: ORNEK_VIDEO_KAPAK, kapak: ORNEK_VIDEO_POSTER },
+    ...(ORNEK_IKINCI_VIDEO ? [{ id: 'sample2', ad: t('content.sample2'), tip: 'video', content: 'sample2', url: ORNEK_VIDEO2_SRC, kapak: ORNEK_VIDEO2_POSTER }] : []),
     ...icerikHavuzu.map((h) => ({ ...h, content: h.tip === 'video' ? 'video' : 'upload' })),
   ]
 
@@ -18673,9 +18674,9 @@ function ScreenThumb({ content, contentUrl, type }) {
         duruyordu; ekranda video oynarken listede alakasız yeşil bir kare
         görünüyordu. Sessiz ve döngülü; ses ya da denetim yok.
       */}
-      {(content === 'sample' || (content === 'video' && contentUrl)) && (
+      {videoSrcFor(content, contentUrl) && (
         <video
-          src={content === 'sample' ? SAMPLE_VIDEO_SRC : contentUrl}
+          src={videoSrcFor(content, contentUrl)}
           autoPlay
           loop
           muted

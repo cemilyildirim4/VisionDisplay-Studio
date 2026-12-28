@@ -142,6 +142,23 @@ export const ORNEK_CANLI = true
 export const ORNEK_LED_VIDEO = true
 
 /*
+ * İKİNCİ ÖRNEK VİDEO — içerik listesinde "Örnek video 2": aydınlatılmış,
+ * 4:1 kırpılmış LED videosu, üstünde mavi-turuncu ışıklar
+ * (public/ornek-video/led-canli.mp4, kapak led-canli-kapak.jpg). İçerik
+ * kimliği 'sample2'; bütün önizlemeler videoSrcFor üzerinden alıyor.
+ * false yapılınca listeden kalkar (dosyalar silinmez).
+ */
+export const ORNEK_IKINCI_VIDEO = true
+
+/*
+ * ÖRNEK İÇERİK ORANA KIRPILIYOR — örnek görsel ve iki örnek video
+ * tasarımın oranına göre ORTADAN kırpılıyor (CSS cover gibi); esneyip
+ * ezilmiyor, bulanıklaşmıyor. Kullanıcının kendi içeriğine dokunulmuyor.
+ * Bkz. ornekKirp.js. false yapılınca eski esnetme geri gelir.
+ */
+export const ORNEK_ORANA_KIRP = true
+
+/*
  * KÖŞE DUVARLAR — yerleşimde ayrı düğme: her ekran kendi duvarında,
  * duvarlar oda köşesinde 90° ile ayrılıyor (2 ya da 3 ekran).
  * false yapılınca düğme kalkar.

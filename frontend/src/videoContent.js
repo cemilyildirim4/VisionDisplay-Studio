@@ -1,5 +1,6 @@
 import { varlik } from './varlik.js'
-import { ORNEK_CANLI, ORNEK_LED_VIDEO, ORNEK_TEK_DOSYA } from './featureFlags.js'
+import { ORNEK_CANLI, ORNEK_LED_VIDEO, ORNEK_TEK_DOSYA, ORNEK_ORANA_KIRP } from './featureFlags.js'
+import { ornekOraniniAyarla, ornekKirpKutusu } from './ornekKirp.js'
 /**
  * Video içerik yardımcıları.
  *
@@ -30,6 +31,9 @@ export const ORNEK_VIDEO_KAPAK = SAMPLE_VIDEO_SRC
  * karanlık (LED'ler henüz yanmıyor), küçük resim siyah görünüyordu. LED'lerin
  * yandığı bir kare ayrı dosya olarak duruyor.
  */
+/* İkinci örnek video (bkz. featureFlags ORNEK_IKINCI_VIDEO). */
+export const ORNEK_VIDEO2_SRC = varlik('ornek-video/led-canli.mp4')
+export const ORNEK_VIDEO2_POSTER = varlik('ornek-video/led-canli-kapak.jpg')
 export const ORNEK_VIDEO_POSTER = ORNEK_CANLI ? varlik('ornek-video/dunya-kapak.jpg') : ORNEK_LED_VIDEO ? varlik('ornek-video/led-kapak.jpg') : null
 
 /*
@@ -66,6 +70,7 @@ if (ORNEK_LED_VIDEO) hazirVideolar.add(SAMPLE_VIDEO_SRC)
 
 /* Oranı (en / boy) verilen alana en yakın örnek videoyu seçiyor. */
 export function ornekVideoSec(oran) {
+  if (ORNEK_ORANA_KIRP) ornekOraniniAyarla(oran)
   /* Tek dosya: ekran oranı ne olursa olsun aynı video (bkz. ORNEK_TEK_DOSYA). */
   if (ORNEK_TEK_DOSYA || !ORNEK_LED_VIDEO || !(oran > 0) || !Number.isFinite(oran)) return SAMPLE_VIDEO_SRC
   const uzak = (o) => Math.abs(Math.log(o.oran / oran))
@@ -83,8 +88,16 @@ export function ornekVideoSec(oran) {
 }
 
 /** Bu içerik türü video mu? Video ise kaynağını verir, değilse null. */
+/** Örnek videonun sabit kapak karesi (yüklenen videoda null). */
+export function videoKapagi(src) {
+  if (src === SAMPLE_VIDEO_SRC) return ORNEK_VIDEO_POSTER
+  if (src === ORNEK_VIDEO2_SRC) return ORNEK_VIDEO2_POSTER
+  return null
+}
+
 export function videoSrcFor(content, contentUrl) {
   if (content === 'sample') return SAMPLE_VIDEO_SRC
+  if (content === 'sample2') return ORNEK_VIDEO2_SRC
   if (content === 'video' && contentUrl) return contentUrl
   return null
 }
@@ -113,6 +126,19 @@ export function sourceSize(el) {
   const h = el.videoHeight || el.naturalHeight || 0
   if (!w || !h) return null
   return { w, h }
+}
+
+/**
+ * Çizilecek KAYNAK DİKDÖRTGENİ: örnek videolarda tasarımın oranına ortadan
+ * kırpılmış (bkz. ornekKirp.js), yüklenen videoda karenin tamamı.
+ * Ölçü henüz yoksa null.
+ */
+export function kaynakKutusu(el) {
+  const size = sourceSize(el)
+  if (!size) return null
+  const s = el.getAttribute?.('src') || ''
+  if (ORNEK_ORANA_KIRP && s && (s === SAMPLE_VIDEO_SRC || s === ORNEK_VIDEO2_SRC)) return ornekKirpKutusu(size.w, size.h)
+  return { sx: 0, sy: 0, sw: size.w, sh: size.h }
 }
 
 /**
