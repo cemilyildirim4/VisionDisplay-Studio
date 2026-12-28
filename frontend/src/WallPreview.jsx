@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import CurvedScreen from './CurvedScreen.jsx'
+import { BIRLESIM_DUVARA_SIGAR } from './featureFlags.js'
 import LedDotsCanvas from './LedDotsCanvas.jsx'
 import { viewingDistanceFor } from './viewingDistance.js'
 import { DEFAULT_CONTENT_SRC, LED_GRADIENT, LED_LIT_FILTER, LED_SHEEN, ledDotSize, L_KIRILMA_PCT, L_KACIS_ORANI } from './content.js'
@@ -2103,7 +2104,9 @@ export default function WallPreview({
                     egim={donus?.egim || 0}
                     /* Çizim kaplanan alana sığıyor: etiketle aynı genişlik. */
                     enCokW={olcuW}
-                    enCokH={stripTop + maxHpx}
+                    enCokH={BIRLESIM_DUVARA_SIGAR ? 0 : stripTop + maxHpx}
+                    duvarBoy={BIRLESIM_DUVARA_SIGAR ? wallH : 0}
+                    seritBoy={BIRLESIM_DUVARA_SIGAR ? maxHpx : 0}
                     ekranlar={placed.map((s) => ({ ...s, icerikProp: icerikProplari(s, true) }))}
                     sade={sade}
                     pxPerM={pxPerM}

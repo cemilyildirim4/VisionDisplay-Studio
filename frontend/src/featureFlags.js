@@ -104,6 +104,15 @@ export const REFERANS_ADIMI = false
 export const FOTO_DUVAR_SINIRI = true
 
 /*
+ * ÇOKLU EKRAN (L/U/açılı) DUVARDAN TAŞMIYOR (Rabia, 28 Ara).
+ * Perspektifte öne gelen kenarlar uzuyor ve çizim duvarın alt çizgisine
+ * göre hizalandığı için üstten duvarın dışına çıkıyordu. Çizim artık
+ * duvarın BOYUNA sığdırılıyor ve tasarım şeridinin ortasına ortalanıyor.
+ * false = eski hizalama.
+ */
+export const BIRLESIM_DUVARA_SIGAR = true
+
+/*
  * SANAL MEKÂN BAŞTAN YAPILDI (bkz. SanalOda.jsx): aydınlık ortam, oda parçası
  * ekleme, duvar rengi, sıfır dayama, tavana takma. false yapılınca eski koyu
  * pencere (SanalMekan.jsx) geri geliyor.
@@ -161,9 +170,10 @@ export const ORNEK_IKINCI_VIDEO = true
 
 /*
  * ÜÇÜNCÜ ÖRNEK VİDEO (Rabia, 28 Ara) — örnek görselin (ornek/yatay.jpg)
- * hareketli hâli: yıldızlar parlıyor, ufukta ışık geziyor, ağ hafifçe
+ * hareketli hâli: yavaş yükselen ışık parçacıkları (birkaç turuncu), ufukta
+ * gezen mavi ve turuncu ışık, yıldızlar parlıyor; yakınlaştırma yok. Ağ hafifçe
  * nabız gibi parlıyor. 8 sn, başı sonuna birleşik, bitmeden döner
- * (public/ornek-video/dunya-dongu.mp4, kapak dunya-dongu-kapak.jpg).
+ * (public/ornek-video/dunya-dongu-v2.mp4, kapak dunya-dongu-v2-kapak.jpg).
  * İçerik kimliği 'sample3'. false = listeden kalkar (dosyalar silinmez).
  */
 export const ORNEK_UCUNCU_VIDEO = true

@@ -35,8 +35,8 @@ export const ORNEK_VIDEO_KAPAK = SAMPLE_VIDEO_SRC
 export const ORNEK_VIDEO2_SRC = varlik('ornek-video/led-canli.mp4')
 export const ORNEK_VIDEO2_POSTER = varlik('ornek-video/led-canli-kapak.jpg')
 /* Üçüncü örnek video (bkz. featureFlags ORNEK_UCUNCU_VIDEO). */
-export const ORNEK_VIDEO3_SRC = varlik('ornek-video/dunya-dongu.mp4')
-export const ORNEK_VIDEO3_POSTER = varlik('ornek-video/dunya-dongu-kapak.jpg')
+export const ORNEK_VIDEO3_SRC = varlik('ornek-video/dunya-dongu-v2.mp4')
+export const ORNEK_VIDEO3_POSTER = varlik('ornek-video/dunya-dongu-v2-kapak.jpg')
 export const ORNEK_VIDEO_POSTER = ORNEK_CANLI ? varlik('ornek-video/dunya-kapak.jpg') : ORNEK_LED_VIDEO ? varlik('ornek-video/led-kapak.jpg') : null
 
 /*

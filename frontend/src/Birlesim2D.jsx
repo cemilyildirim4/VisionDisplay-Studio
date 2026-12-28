@@ -149,6 +149,13 @@ export default function Birlesim2D({
   enCokW = 0,
   enCokH = 0,
   /*
+   * DUVARA SIĞDIRMA (bkz. featureFlags BIRLESIM_DUVARA_SIGAR): duvarBoy
+   * duvarın piksel boyu, seritBoy tasarım şeridinin boyu. Verilince çizim
+   * duvarın boyunu aşmıyor ve şeridin ortasına ortalanıyor.
+   */
+  duvarBoy = 0,
+  seritBoy = 0,
+  /*
    * ÖLÇÜ ETİKETLERİ İÇİN: HER EKRANIN ÇİZİMDE KAPLADIĞI YER.
    *
    * Etiketler şeridin (karşıdan bakışın) hesabına göre konuyordu; L'de ve
@@ -579,7 +586,10 @@ export default function Birlesim2D({
     1,
     enCokW > 0 ? enCokW / cizimEn : 1,
     enCokH > 0 ? enCokH / cizimBoy : 1,
+    duvarBoy > 0 ? duvarBoy / cizimBoy : 1,
   )
+  /* Şeridin ortasına ortalama payı (duvarBoy/seritBoy yoksa eski hizalama). */
+  const ortaPay = duvarBoy > 0 && seritBoy > 0 ? (seritBoy - cizimBoy * olcek) / 2 : (cizimBoy * (1 - olcek)) / 2
   /* Ölçüm bu ölçeği geri çeviriyor (bkz. yukarıdaki useLayoutEffect). */
   olcekRef.current = olcek
 
@@ -617,7 +627,7 @@ export default function Birlesim2D({
          * duvarın ortasında (bkz. WallPreview → stripTop).
          */
         /* Küçültme alttan sabitleniyordu: üst boşluk alttakinden büyük kalıyordu. Küçülen payın yarısı kadar yukarı: çizim dikeyde ortalı. */
-        marginBottom: -(PAY * olcek) + (cizimBoy * (1 - olcek)) / 2,
+        marginBottom: -(PAY * olcek) + ortaPay,
       }}
     >
       {/*
