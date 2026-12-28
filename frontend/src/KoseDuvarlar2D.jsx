@@ -75,6 +75,28 @@ export default function KoseDuvarlar2D({
   const ETIKET = showMeasurements && !sade ? 30 : 0
   const INSAN_M = 1.8
   const insanEn = (o) => INSAN_M * o * 0.43 + (showMeasurements && !sade ? 44 : 6)
+  /*
+   * AYAK HİZASI (Rabia): silüetin ayak altı, yanında durduğu duvarın ALT
+   * ÇİZGİSİNDE. Silüet 1. duvarın dış (sol) kenarının yanında duruyor;
+   * o kenarın alt köşesinin perspektifteki yeri ayak hizası, oradaki
+   * perspektif büyütmesi de silüetin boyuna uygulanıyor (aynı derinlikte).
+   */
+  const disKenar = (o) => {
+    const p = enBuyukDuvarM * o * PERSPEKTIF_K
+    const pox = enCokW / 2
+    const poy = enCokH * 0.45
+    const sH = enBoyM * o
+    const zemin = (enCokH - sH) / 2 + sH
+    const y0 = yerlesimFn(o)[0]
+    const sol = pox + y0.sol
+    const ox = sol + y0.ox
+    const a = (y0.donus * Math.PI) / 180
+    const dx = sol - ox
+    const xr = ox + dx * Math.cos(a)
+    const z = -dx * Math.sin(a)
+    const k = p - z > 1 ? p / (p - z) : 1
+    return { x: pox + (xr - pox) * k, y: poy + (zemin - poy) * k, k }
+  }
   const kutuHesapla = (o) => {
     const p = enBuyukDuvarM * o * PERSPEKTIF_K
     const pox = enCokW / 2
@@ -104,9 +126,10 @@ export default function KoseDuvarlar2D({
       }
     })
     if (insan) {
-      const zemin = sahneUst + sH
-      minY = Math.min(minY, zemin - INSAN_M * o)
-      minX = Math.min(minX, minX - insanEn(o) - 12)
+      const d = disKenar(o)
+      minY = Math.min(minY, d.y - INSAN_M * o * d.k)
+      maxY = Math.max(maxY, d.y)
+      minX = Math.min(minX, minX - insanEn(o * d.k) - 12)
     }
     return { minX, maxX, minY, maxY }
   }
@@ -147,8 +170,9 @@ export default function KoseDuvarlar2D({
         minX = Math.min(minX, pox + (xr - pox) * s)
       }
     })
-    return Math.max(KENAR, minX - insanEn(olcek) - 12)
+    return Math.max(KENAR, minX - insanEn(olcek * disKenar(olcek).k) - 12)
   })()
+  const insanAyak = insan ? disKenar(olcek) : null
 
   /*
    * EKRANLAR KÖŞEDE BİRLEŞİK (Rabia). Ortada duran ekranlar köşede
@@ -193,11 +217,11 @@ export default function KoseDuvarlar2D({
           style={{
             position: 'absolute',
             left: insanSol,
-            top: (enCokH + sahneH) / 2 - 1.8 * olcek,
+            top: insanAyak.y - 1.8 * olcek * insanAyak.k,
             pointerEvents: 'none',
           }}
         >
-          <HumanSilhouette height={1.8 * olcek} showMeasure={showMeasurements && !sade} />
+          <HumanSilhouette height={1.8 * olcek * insanAyak.k} showMeasure={showMeasurements && !sade} />
         </div>
       )}
       <div style={{ position: 'relative', width: 0, height: sahneH, transformStyle: 'preserve-3d' }}>
