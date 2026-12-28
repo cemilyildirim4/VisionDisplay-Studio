@@ -471,7 +471,7 @@ function SpecsBody({
 
         {has && isAdmin && breakdown.length > 0 && (
           <Kart baslik={t('sp.matchedHardware')} genis>
-            {baglanti && <Veri label={t('sp.link')} value={`Bağlantı tipi: ${baglanti}`} />}
+            {baglanti && <Veri label={t('sp.link')} value={`${t('sp.baglantiTipi')}: ${baglanti}`} />}
             {breakdown.filter((x) => x.quantity > 0).map((x) => (
               <Veri key={x.key} label={x.name} value={`${fmt(x.quantity)} ${t('sp.unit')}`} />
             ))}
@@ -480,7 +480,7 @@ function SpecsBody({
 
         {has && isAdmin && (
           <Kart baslik={t('sp.package')} genis vurgulu>
-            {baglanti && <Veri label={t('sp.link')} value={`Bağlantı tipi: ${baglanti}`} />}
+            {baglanti && <Veri label={t('sp.link')} value={`${t('sp.baglantiTipi')}: ${baglanti}`} />}
             <Veri label={t('sp.pkg.module')} value={`${fmt(total)} ${t('sp.unit')}`} />
             <Veri label={t('sp.pkg.processor')} value={lineQty('processor', 1)} />
             {Number(preview?.alternativeProcessorQuantity) > 0 && preview?.alternativeProcessor && (

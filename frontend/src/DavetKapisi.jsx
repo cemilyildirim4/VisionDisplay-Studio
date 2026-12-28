@@ -20,8 +20,10 @@
 
 import { useState } from 'react'
 import { API_URL } from './apiClient.js'
+import { useLang } from './useLang.js'
 
 export default function DavetKapisi({ acik, onKapat, onJeton }) {
+  const { t } = useLang()
   const [ad, setAd] = useState('')
   const [kod, setKod] = useState('')
   const [hata, setHata] = useState(null)
@@ -70,13 +72,13 @@ export default function DavetKapisi({ acik, onKapat, onJeton }) {
             autoFocus
             value={ad}
             onChange={(e) => setAd(e.target.value)}
-            placeholder="Kullanıcı adınız"
+            placeholder={t('davet.adPlaceholder')}
             className="w-full rounded-lg border border-neutral-200 dark:border-[#2c333f] bg-white dark:bg-[#1b2029] px-3 py-2.5 text-[15px] text-neutral-900 dark:text-neutral-100"
           />
           <input
             value={kod}
             onChange={(e) => setKod(e.target.value.toUpperCase())}
-            placeholder="ÖRN. MASAUSTU25"
+            placeholder={t('davet.kodPlaceholder')}
             className="w-full rounded-lg border border-neutral-200 dark:border-[#2c333f] bg-white dark:bg-[#1b2029] px-3 py-2.5 text-[16px] font-mono tracking-widest text-neutral-900 dark:text-neutral-100"
           />
           {hata && <p className="m-0 text-[13px] text-red-600 dark:text-red-400">{hata}</p>}

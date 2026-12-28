@@ -26,6 +26,7 @@ import { koseDonusumu } from './homografi.js'
 import { Screen } from './WallPreview.jsx'
 import Kup2D from './Kup2D.jsx'
 import { birlesimDilimleri } from './birlesimOlcu.js'
+import { useLang } from './useLang.js'
 
 /* Kasa: ışık alan yan yüzde açık, gölgede kalan arka yüzde koyu
    (aynı değerler Birlesim2D'de de var — iki çizim aynı kabini anlatıyor). */
@@ -56,6 +57,7 @@ export default function FotoYerlesim3D({
   /* Köşe tutamakları görünsün mü (perspektif ince ayarı). */
   koseTutamagi = true,
 }) {
+  const { t } = useLang()
   const surukle = useRef(null)
   const tasarimRef = useRef(null)
   const kokRef = useRef(null)
@@ -486,7 +488,7 @@ export default function FotoYerlesim3D({
             <div
               key={i}
               data-kose={i}
-              title="Köşeyi sürükle: perspektif"
+              title={t('foto.koseSurukle')}
               style={{
                 position: 'absolute',
                 left: k.x - 9,

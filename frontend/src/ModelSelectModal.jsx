@@ -528,7 +528,7 @@ export default function ModelSelectModal({ open, onClose, cabinets, onChoose, on
         ]
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#001334]/45 flex items-center justify-center p-0 sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-[#001334]/45 flex items-center justify-center p-0 sm:p-4 select-none" onClick={onClose}>
       <div
         className="bg-white dark:bg-[#161a21] rounded-2xl sm:rounded-3xl w-full max-w-[calc(100%-2rem)] mx-4 md:mx-auto md:max-w-[1040px] max-h-[90vh] overflow-y-auto flex flex-col relative shadow-2xl"
         onClick={(e) => e.stopPropagation()}

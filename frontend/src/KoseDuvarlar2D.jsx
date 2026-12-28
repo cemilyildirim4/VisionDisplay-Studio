@@ -13,6 +13,7 @@
  * aynı yol. Ölçü gerçek: duvarın ve ekranın eni/boyu kendi metresinden.
  */
 import { Screen, HumanSilhouette } from './WallPreview.jsx'
+import { useLang } from './useLang.js'
 
 
 export default function KoseDuvarlar2D({
@@ -33,6 +34,7 @@ export default function KoseDuvarlar2D({
   /* "Mekân yok"ta 1,80 m insan silüeti — köşe duvarlarda da ölçek görünsün. */
   insan = false,
 }) {
+  const { t } = useLang()
   const n = ekranlar.length
   const duvarM = ekranlar.map((s) => ({ en: Number(s.duvar?.en) || s.wm, boy: Number(s.duvar?.boy) || s.hm }))
   const enBoyM = Math.max(...duvarM.map((d) => d.boy))
@@ -284,7 +286,7 @@ export default function KoseDuvarlar2D({
                   }}
                   className="text-neutral-700 dark:text-neutral-200"
                 >
-                  {`${s.sira || i + 1}. duvar · ${Math.round(d.en * 100)} × ${Math.round(d.boy * 100)} cm`}
+                  {`${t('kose.duvarEtiket').replace('{n}', s.sira || i + 1)} · ${Math.round(d.en * 100)} × ${Math.round(d.boy * 100)} cm`}
                 </div>
               )}
             </div>

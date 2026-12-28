@@ -19540,6 +19540,7 @@ export default App
  * tıklayınca o ayar sıfırlanıyor. Boyutun yanında tasarımın gerçek ölçüsü.
  */
 function PerspSatiri({ etiket, deger, min, max, birim, onDegis, onSifirla, arac, ek = null }) {
+  const { t } = useLang()
   const [taslak, setTaslak] = useState(null)
   const bitir = () => {
     if (taslak == null) return
@@ -19554,7 +19555,7 @@ function PerspSatiri({ etiket, deger, min, max, birim, onDegis, onSifirla, arac,
   return (
     <div
       onDoubleClick={onSifirla}
-      title="Çift tıkla: sıfırla"
+      title={t('persp.ciftTikla')}
       className={`flex min-w-0 items-center ${arac ? 'gap-1 text-[11px] leading-tight' : 'mb-1 gap-2 text-[12.5px] text-neutral-600 dark:text-neutral-300'}`}
     >
       <span className={`shrink-0 ${arac ? 'w-[58px] whitespace-normal break-words' : 'w-[92px]'}`}>{etiket}</span>

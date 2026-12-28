@@ -1,3 +1,4 @@
+import { useLang } from './useLang.js'
 /**
  * ADAY YERLEŞİM KARELERİ KATMANI.
  *
@@ -11,6 +12,7 @@
  */
 
 export default function AdaySecici({ adaylar, tuvalW, tuvalH, onSec }) {
+  const { t } = useLang()
   if (!adaylar?.length) return null
 
   return (
@@ -61,7 +63,7 @@ export default function AdaySecici({ adaylar, tuvalW, tuvalH, onSec }) {
                 Kareyi kalabalıklaştırmadan kararı açıklıyor.
               */}
               <title>
-                {`${i + 1}. ${a.sebep || a.etiket || 'Uygun yüzey'}${a.sigmiyor ? ' — tasarım bu yüzeye sığmıyor' : ''}`}
+                {`${i + 1}. ${a.sebep || a.etiket || t('aday.uygunYuzey')}${a.sigmiyor ? ' — ' + t('aday.sigmiyor') : ''}`}
               </title>
               <polygon
                 points={nokta}

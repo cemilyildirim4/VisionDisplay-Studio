@@ -131,7 +131,7 @@ export default function GirisKapisi() {
                       required
                       value={kod}
                       onChange={(e) => setKod(e.target.value.toUpperCase())}
-                      placeholder="ÖRN. MASAUSTU25"
+                      placeholder={t('davet.kodPlaceholder')}
                       className={`${girisAlan} font-mono tracking-widest`}
                     />
                   </label>

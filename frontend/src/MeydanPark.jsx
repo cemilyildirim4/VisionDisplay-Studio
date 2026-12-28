@@ -13,6 +13,7 @@
 
 import { koseDonusumu } from './homografi.js'
 import { KAMERA_M, KAIDE_M, KAIDE_TASMA_M } from './meydanKamera.js'
+import { useLang } from './useLang.js'
 
 /* Taşın hafif dokusu: gri gürültü, düşük opaklık. */
 const DOKU =
@@ -128,6 +129,7 @@ export default function MeydanPark({
   duvarKosesi = null,
   olcuGoster = false,
 }) {
+  const { t } = useLang()
   const P = kam.pxPerM
   /* Göz yüksekliği kameradan (ekranın ortası); eski kayıtta 1,6 m. */
   const gozM = kam.kameraM ?? KAMERA_M
@@ -298,7 +300,7 @@ export default function MeydanPark({
             letterSpacing: '0.03em',
           }}
         >
-          {`Duvar ${Math.round(duvarWm * 100)} × ${Math.round(duvarHm * 100)} cm`}
+          {`${t('meydan.duvar')} ${Math.round(duvarWm * 100)} × ${Math.round(duvarHm * 100)} cm`}
         </span>
       )}
     </>
