@@ -1854,6 +1854,7 @@ const dict = {
   'content.default': { tr: 'ÖRNEK GÖRÜNTÜ', en: 'SAMPLE IMAGE', ar: 'صورة نموذجية' },
   'content.sample': { tr: 'ÖRNEK VİDEO', en: 'SAMPLE VIDEO', ar: 'فيديو تجريبي' },
   'content.sample2': { tr: 'ÖRNEK VİDEO 2', en: 'SAMPLE VIDEO 2', ar: 'فيديو تجريبي 2' },
+  'content.sample3': { tr: 'ÖRNEK VİDEO 3', en: 'SAMPLE VIDEO 3', ar: 'فيديو تجريبي 3' },
   'content.upload': { tr: 'Resim Ekle', en: 'Add Image', ar: 'إضافة صورة' },
   'content.uploadVideo': { tr: 'Video Ekle', en: 'Add Video', ar: 'إضافة فيديو' },
   'content.errVideoFormat': {

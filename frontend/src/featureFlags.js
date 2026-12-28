@@ -160,6 +160,15 @@ export const ORNEK_LED_VIDEO = true
 export const ORNEK_IKINCI_VIDEO = true
 
 /*
+ * ÜÇÜNCÜ ÖRNEK VİDEO (Rabia, 28 Ara) — örnek görselin (ornek/yatay.jpg)
+ * hareketli hâli: yıldızlar parlıyor, ufukta ışık geziyor, ağ hafifçe
+ * nabız gibi parlıyor. 8 sn, başı sonuna birleşik, bitmeden döner
+ * (public/ornek-video/dunya-dongu.mp4, kapak dunya-dongu-kapak.jpg).
+ * İçerik kimliği 'sample3'. false = listeden kalkar (dosyalar silinmez).
+ */
+export const ORNEK_UCUNCU_VIDEO = true
+
+/*
  * ÖRNEK İÇERİK ORANA KIRPILIYOR — örnek görsel ve iki örnek video
  * tasarımın oranına göre ORTADAN kırpılıyor (CSS cover gibi); esneyip
  * ezilmiyor, bulanıklaşmıyor. Kullanıcının kendi içeriğine dokunulmuyor.

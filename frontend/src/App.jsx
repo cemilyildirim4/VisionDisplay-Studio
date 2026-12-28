@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_IKINCI_VIDEO, KOSE_DUVAR_VARSAYILAN } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, KOSE_DUVAR_VARSAYILAN } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -227,7 +227,7 @@ const YERINDE_3B = false
 import { DEFAULT_CONTENT_SRC, ORNEK_KAPAK, ornekGorseliSec, ornekYuklenince, LED_GRADIENT, ledDotsStyle, curveArcDegrees, curveDiameterM, curveAmountForDiameter, L_KIRILMA_PCT, curveDepthFor, IMAGE_MAX_MB, KAVIS_ACI_ADIMI, curveAmountForArc, kavisAciSecenekleri, kavisYuzdesiniOturt } from './content.js'
 import { LANGUAGES } from './i18n.js'
 import { useAcilirKonum } from './hooks/useAcilirKonum.js'
-import { ORNEK_VIDEO_KAPAK, ORNEK_VIDEO_POSTER, ORNEK_VIDEO2_SRC, ORNEK_VIDEO2_POSTER, videoSrcFor, ornekVideoSec, ornekVideoYuklenince, ornekVideolariIsit, VIDEO_TYPES, VIDEO_MAX_MB } from './videoContent.js'
+import { ORNEK_VIDEO_KAPAK, ORNEK_VIDEO_POSTER, ORNEK_VIDEO2_SRC, ORNEK_VIDEO2_POSTER, ORNEK_VIDEO3_SRC, ORNEK_VIDEO3_POSTER, videoSrcFor, ornekVideoSec, ornekVideoYuklenince, ornekVideolariIsit, VIDEO_TYPES, VIDEO_MAX_MB } from './videoContent.js'
 import { useLang } from './useLang.js'
 import { useCabinets } from './hooks/useCabinets.js'
 import { mmYazi } from './birim.js'
@@ -7411,6 +7411,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     { id: 'photo', ad: t('content.default'), tip: 'gorsel', content: 'photo', url: ORNEK_KAPAK },
     { id: 'sample', ad: t('content.sample'), tip: 'video', content: 'sample', url: ORNEK_VIDEO_KAPAK, kapak: ORNEK_VIDEO_POSTER },
     ...(ORNEK_IKINCI_VIDEO ? [{ id: 'sample2', ad: t('content.sample2'), tip: 'video', content: 'sample2', url: ORNEK_VIDEO2_SRC, kapak: ORNEK_VIDEO2_POSTER }] : []),
+    ...(ORNEK_UCUNCU_VIDEO ? [{ id: 'sample3', ad: t('content.sample3'), tip: 'video', content: 'sample3', url: ORNEK_VIDEO3_SRC, kapak: ORNEK_VIDEO3_POSTER }] : []),
     ...icerikHavuzu.map((h) => ({ ...h, content: h.tip === 'video' ? 'video' : 'upload' })),
   ]
 

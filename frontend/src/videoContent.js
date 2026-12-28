@@ -34,6 +34,9 @@ export const ORNEK_VIDEO_KAPAK = SAMPLE_VIDEO_SRC
 /* İkinci örnek video (bkz. featureFlags ORNEK_IKINCI_VIDEO). */
 export const ORNEK_VIDEO2_SRC = varlik('ornek-video/led-canli.mp4')
 export const ORNEK_VIDEO2_POSTER = varlik('ornek-video/led-canli-kapak.jpg')
+/* Üçüncü örnek video (bkz. featureFlags ORNEK_UCUNCU_VIDEO). */
+export const ORNEK_VIDEO3_SRC = varlik('ornek-video/dunya-dongu.mp4')
+export const ORNEK_VIDEO3_POSTER = varlik('ornek-video/dunya-dongu-kapak.jpg')
 export const ORNEK_VIDEO_POSTER = ORNEK_CANLI ? varlik('ornek-video/dunya-kapak.jpg') : ORNEK_LED_VIDEO ? varlik('ornek-video/led-kapak.jpg') : null
 
 /*
@@ -92,12 +95,14 @@ export function ornekVideoSec(oran) {
 export function videoKapagi(src) {
   if (src === SAMPLE_VIDEO_SRC) return ORNEK_VIDEO_POSTER
   if (src === ORNEK_VIDEO2_SRC) return ORNEK_VIDEO2_POSTER
+  if (src === ORNEK_VIDEO3_SRC) return ORNEK_VIDEO3_POSTER
   return null
 }
 
 export function videoSrcFor(content, contentUrl) {
   if (content === 'sample') return SAMPLE_VIDEO_SRC
   if (content === 'sample2') return ORNEK_VIDEO2_SRC
+  if (content === 'sample3') return ORNEK_VIDEO3_SRC
   if (content === 'video' && contentUrl) return contentUrl
   return null
 }
@@ -137,7 +142,7 @@ export function kaynakKutusu(el) {
   const size = sourceSize(el)
   if (!size) return null
   const s = el.getAttribute?.('src') || ''
-  if (ORNEK_ORANA_KIRP && s && (s === SAMPLE_VIDEO_SRC || s === ORNEK_VIDEO2_SRC)) return ornekKirpKutusu(size.w, size.h)
+  if (ORNEK_ORANA_KIRP && s && (s === SAMPLE_VIDEO_SRC || s === ORNEK_VIDEO2_SRC || s === ORNEK_VIDEO3_SRC)) return ornekKirpKutusu(size.w, size.h)
   return { sx: 0, sy: 0, sw: size.w, sh: size.h }
 }
 
@@ -222,7 +227,7 @@ export function paylasilanVideo(src) {
 }
 
 function ornekVideoMu(src) {
-  return !!src && (src === SAMPLE_VIDEO_SRC || src === ORNEK_VIDEO2_SRC)
+  return !!src && (src === SAMPLE_VIDEO_SRC || src === ORNEK_VIDEO2_SRC || src === ORNEK_VIDEO3_SRC)
 }
 
 /*
@@ -232,7 +237,7 @@ function ornekVideoMu(src) {
  */
 export function ornekVideolariIsit() {
   if (typeof document === 'undefined') return
-  for (const src of [SAMPLE_VIDEO_SRC, ORNEK_VIDEO2_SRC]) {
+  for (const src of [SAMPLE_VIDEO_SRC, ORNEK_VIDEO2_SRC, ORNEK_VIDEO3_SRC]) {
     if (paylasilanlar.has(src)) continue
     const el = createVideoElement(src)
     el.dataset.bekle = '1'
