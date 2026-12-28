@@ -92,7 +92,8 @@ export const GETIR_PERSPEKTIF = false
  * bütün hâlinde getiriliyor ve kullanıcı boyutunu kendisi ayarlıyor, dört
  * köşe akışı köşeler + genişlik/yükseklik ile çalışıyor. true = eski akış.
  */
-export const REFERANS_ADIMI = false
+/* Rabia, 28 Ara: ölçü işaretleme geri gelsin; "Tasarımı ekrana getir" ek seçenek olarak kalıyor. */
+export const REFERANS_ADIMI = true
 
 /*
  * KENDİ FOTOĞRAFIMDA TASARIM DUVAR KUTUSUNDAN BÜYÜK OLAMAZ (Rabia, 28 Ara).
@@ -111,6 +112,13 @@ export const FOTO_DUVAR_SINIRI = true
  * false = eski hizalama.
  */
 export const BIRLESIM_DUVARA_SIGAR = true
+
+/*
+ * BÖLÜNEN GÖRSEL ÖNİZLEMESİ (İçerik → Ekranlara böl): ekran ekran kesik
+ * çizgili küçük resim ve "Logo/yazıyı birleşim çizgisine koymayın" uyarısı.
+ * Rabia, 28 Ara: kaldırılsın. true = geri gelir.
+ */
+export const BOLME_ONIZLEME = false
 
 /*
  * SANAL MEKÂN BAŞTAN YAPILDI (bkz. SanalOda.jsx): aydınlık ortam, oda parçası
@@ -171,9 +179,9 @@ export const ORNEK_IKINCI_VIDEO = true
 /*
  * ÜÇÜNCÜ ÖRNEK VİDEO (Rabia, 28 Ara) — örnek görselin (ornek/yatay.jpg)
  * hareketli hâli: yavaş yükselen ışık parçacıkları (birkaç turuncu), ufukta
- * gezen mavi ve turuncu ışık, yıldızlar parlıyor; yakınlaştırma yok. Ağ hafifçe
+ * ve gökyüzünde kayan ışık çizgileri, ufuk boyunca akan ışık noktaları, yıldızlar parlıyor; yakınlaştırma yok. Ağ hafifçe
  * nabız gibi parlıyor. 8 sn, başı sonuna birleşik, bitmeden döner
- * (public/ornek-video/dunya-dongu-v2.mp4, kapak dunya-dongu-v2-kapak.jpg).
+ * (public/ornek-video/dunya-dongu-v3.mp4, kapak dunya-dongu-v3-kapak.jpg).
  * İçerik kimliği 'sample3'. false = listeden kalkar (dosyalar silinmez).
  */
 export const ORNEK_UCUNCU_VIDEO = true

@@ -27,6 +27,15 @@ const ADRES = process.env.ADRES || 'http://localhost:5174/'
 const TARAYICI =
   process.env.TARAYICI ||
   'C:/Users/rabia/AppData/Local/ms-playwright/chromium-1234/chrome-win64/chrome.exe'
+/*
+ * REFERANS ADIMI BAYRAĞA BAĞLI (featureFlags REFERANS_ADIMI). 28 Ara 2026:
+ * Rabia ölçü işaretlemeyi geri istedi. Açıkken fotoğraftan sonra referans
+ * adımı GÖRÜNMELİ ve "Tasarımı ekrana getir" ölçüm bitene kadar bekler;
+ * kapalıyken eski (22 Ara) akış denetleniyor.
+ */
+const REFERANS_ACIK = /export const REFERANS_ADIMI = true/.test(
+  (await import('node:fs')).readFileSync(fileURLToPath(new URL('../src/featureFlags.js', import.meta.url)), 'utf8'),
+)
 const FOTO = fileURLToPath(new URL('../public/test-ofis.jpg', import.meta.url))
 /* Fotoğraf yüklenince tarayıcı içi iki model çalışıyor; ilk seferde iniyorlar. */
 const INCELEME_SURESI = Number(process.env.INCELEME_MS || 95000)
@@ -394,8 +403,13 @@ async function akis(baslik, yol) {
      * dört köşe + genişlik/yükseklik ile yerleşiyor.
      */
     if (await icerir('Belirli bir alanım')) return dus('eski giriş sorusu hâlâ çıkıyor')
-    if (await icerir('Referans ölçü')) return dus('referans adımı/kutusu hâlâ görünüyor')
-    if (!(await denetle('referans adımı yok'))) return false
+    if (REFERANS_ACIK) {
+      if (!(await icerir('Referans ölçü'))) return dus('referans adımı açık ama görünmüyor')
+      if (!(await denetle('referans adımı görünüyor'))) return false
+    } else {
+      if (await icerir('Referans ölçü')) return dus('referans adımı/kutusu hâlâ görünüyor')
+      if (!(await denetle('referans adımı yok'))) return false
+    }
 
     /* Her kart tek iş yapmalı: seçim kartında santim kutusu olmamalı. */
     if ((await kartBilgisi(s)).sayiKutusu) {
@@ -475,7 +489,9 @@ const a = await akis('A — TASARIMI FOTOĞRAFA YERLEŞTİR', async ({ s, bas, d
    * YENİ AKIŞ (22 Ara 2026): referans yok, duvar köşesi sorulmuyor.
    * "Tasarımı ekrana getir" tasarımı bütün hâlinde fotoğrafa koyuyor;
    * bakış açısı ve Boyut kaydırıcılarla ayarlanıyor (oran sabit).
+   * Referans adımı açıkken getir ölçümden sonra çalışıyor: burada denenmiyor.
    */
+  if (REFERANS_ACIK) return true
   if (!(await bas('Tasarımı ekrana getir', 2000))) return dus('"Tasarımı ekrana getir" düğmesi yok')
   if (await icerir('Tasarımın konacağı duvarın')) return dus('düğme hâlâ duvarın köşelerini istiyor')
   const g = await yer3dTasarim(s)
@@ -533,6 +549,10 @@ const dYol = await akis('D — SIFIRLA VE BAŞTAN KUR', async ({ s, bas, denetle
   await modelVeFotograf(s, bas, INCELEME_SURESI)
   if (!(await denetle('sıfırlamadan sonra yeniden kuruldu'))) return false
 
+  if (REFERANS_ACIK) {
+    if (!(await icerir('Referans ölçü'))) return dus('ikinci kurulumda referans adımı görünmüyor')
+    return await denetle('ikinci kurulumda referans adımı görünüyor')
+  }
   if (await icerir('Referans ölçü')) return dus('ikinci kurulumda referans adımı çıktı')
   if (!(await bas('Tasarımı ekrana getir', 2000))) return dus('ikinci kurulumda "Tasarımı ekrana getir" yok')
   const g2 = await yer3dTasarim(s)

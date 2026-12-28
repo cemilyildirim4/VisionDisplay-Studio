@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, KOSE_DUVAR_VARSAYILAN } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -15639,7 +15639,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                                  * Bölünen görselin üstünde ekranların birleşim yerleri
                                  * kesik çizgiyle; logo/yazı oraya denk gelmesin.
                                  */
-                                if (grup.tekGorsel === false) return null
+                                if (!BOLME_ONIZLEME || grup.tekGorsel === false) return null
                                 const h = icerikHavuzuTam.find((x) => x.id === e.havuzId)
                                 if (!h || !String(h.id).startsWith('y')) return null
                                 const kume = paylasimKumesi(e.id)
