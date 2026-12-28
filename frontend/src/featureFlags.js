@@ -95,6 +95,15 @@ export const GETIR_PERSPEKTIF = false
 export const REFERANS_ADIMI = false
 
 /*
+ * KENDİ FOTOĞRAFIMDA TASARIM DUVAR KUTUSUNDAN BÜYÜK OLAMAZ (Rabia, 28 Ara).
+ * Kutunun ölçüsü sabitken (alan işaretli) sütun/satır + düğmesi kutu
+ * dolunca pasif olur, diğer mekânlardaki gibi. Kutu tasarımla birlikte
+ * büyüyorsa (serbest taslak) sınır yok, yoksa + hep pasif kalırdı.
+ * false = eski davranış (sınır yok).
+ */
+export const FOTO_DUVAR_SINIRI = true
+
+/*
  * SANAL MEKÂN BAŞTAN YAPILDI (bkz. SanalOda.jsx): aydınlık ortam, oda parçası
  * ekleme, duvar rengi, sıfır dayama, tavana takma. false yapılınca eski koyu
  * pencere (SanalMekan.jsx) geri geliyor.

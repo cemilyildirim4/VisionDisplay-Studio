@@ -17,7 +17,7 @@ import { BrandMark, BrandStripe } from './BrandChrome.jsx'
 import ProductTypeBadge from './ProductTypeBadge.jsx'
 import ProfileMenu from './ProfileMenu.jsx'
 import DikeyUyari from './DikeyUyari.jsx'
-import { FOTO_YERLESIM_V1, MEKAN_DENE_ACIK, GETIR_PERSPEKTIF, REFERANS_ADIMI } from './featureFlags.js'
+import { FOTO_YERLESIM_V1, MEKAN_DENE_ACIK, GETIR_PERSPEKTIF, REFERANS_ADIMI, FOTO_DUVAR_SINIRI } from './featureFlags.js'
 import ChatHelp from './ChatHelp.jsx'
 import Scene, { PANO_ID, SALON_ID, CEPHE_ID } from './Scene.jsx'
 import { salonOlcek } from './Salon.jsx'
@@ -12751,13 +12751,28 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * dışarı taşıyordu. Gövde ekranın katı olduğu için duvar payı o
    * katla bölünüyor: kalan yere kaç kabin sığdığı böyle çıkıyor.
    */
-  const colsSinir = duvarSinirli
-    ? Math.max(1, Math.min(colsMax, Math.floor(duvardaKalanEn / govdeEnKat / cwM + 1e-9)))
+  /*
+   * KENDİ FOTOĞRAFIM: SINIR FOTOĞRAFTAKİ DUVAR KUTUSU (bkz. FOTO_DUVAR_SINIRI).
+   * Kutu tasarımı izlerken (serbest taslak, alan işaretsiz) sınır konmuyor.
+   */
+  const fotoKutuSinirli =
+    FOTO_DUVAR_SINIRI &&
+    scene === 'ozel' &&
+    !!ozelSahne &&
+    cwM > 0 &&
+    chM > 0 &&
+    olcuKutu?.enCm > 0 &&
+    olcuKutu?.boyCm > 0 &&
+    !(hedefTur === 'taslak' && alanNokta.length !== 4)
+  const sinirEn = fotoKutuSinirli ? olcuKutu.enCm / 100 : duvardaKalanEn
+  const sinirBoy = fotoKutuSinirli ? olcuKutu.boyCm / 100 : duvardaBoy
+  const colsSinir = duvarSinirli || fotoKutuSinirli
+    ? Math.max(1, Math.min(colsMax, Math.floor(sinirEn / govdeEnKat / cwM + 1e-9)))
     : colsMax
-  const rowsSinir = duvarSinirli
+  const rowsSinir = duvarSinirli || fotoKutuSinirli
     ? Math.max(
         1,
-        Math.min(rowsMax, Math.floor(duvardaBoy / govdeBoyKat / chM + 1e-9)),
+        Math.min(rowsMax, Math.floor(sinirBoy / govdeBoyKat / chM + 1e-9)),
       )
     : rowsMax
   /* Duvar elle küçültülünce tasarım dışarıda kalabiliyor: söylenmesi gerek. */
@@ -13645,8 +13660,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
               }}
               colsMax={colsSinir}
               rowsMax={rowsSinir}
-              colsIpucu={duvarSinirli ? t('ekran.duvarDolu') : null}
-              rowsIpucu={duvarSinirli ? t('ekran.duvarDolu') : null}
+              colsIpucu={duvarSinirli || fotoKutuSinirli ? t('ekran.duvarDolu') : null}
+              rowsIpucu={duvarSinirli || fotoKutuSinirli ? t('ekran.duvarDolu') : null}
               donus={mekanDurusuKilitli ? { yaw: varsayilanYaw, egim: 0 } : grupDonus}
               donusVarsayilan={{ yaw: varsayilanYaw, egim: 0 }}
               /* Duvarı aşan tasarımın çevresi çizimde kırmızı. */
@@ -15415,8 +15430,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                           */}
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                             {/* Pasif "+"ın sebebi fare ucunda yazıyor (bkz. ustIpucu). */}
-                            <SayiKutusu etiket={t('screen.colsShort')} deger={cols} onChange={setCols} min={1} max={colsSinir} ustIpucu={duvarSinirli ? t('ekran.duvarDolu') : null} />
-                            <SayiKutusu etiket={t('screen.rowsShort')} deger={rows} onChange={setRows} min={1} max={rowsSinir} ustIpucu={duvarSinirli ? t('ekran.duvarDolu') : null} />
+                            <SayiKutusu etiket={t('screen.colsShort')} deger={cols} onChange={setCols} min={1} max={colsSinir} ustIpucu={duvarSinirli || fotoKutuSinirli ? t('ekran.duvarDolu') : null} />
+                            <SayiKutusu etiket={t('screen.rowsShort')} deger={rows} onChange={setRows} min={1} max={rowsSinir} ustIpucu={duvarSinirli || fotoKutuSinirli ? t('ekran.duvarDolu') : null} />
                           </div>
                           {/*
                             "Duvar dolu" satırı kalktı: aynı şey zaten pasif
