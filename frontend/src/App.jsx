@@ -16335,7 +16335,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                            */
                           if (s.id === 'ozel' && !ozelSahne) ozelDosyaRef.current?.click()
                         }}
-                        className={`py-2.5 rounded-lg text-[16px] transition-colors hover:border-neutral-300 dark:hover:border-[#39414f] ${
+                        className={`py-2.5 rounded-lg ${lang === 'tr' ? 'text-[16px]' : 'px-1 text-[14px] leading-tight'} transition-colors hover:border-neutral-300 dark:hover:border-[#39414f] ${
                           scene === s.id
                             ? 'btn-selected border-2'
                             : 'border border-neutral-200 dark:border-[#2c333f] text-neutral-600 dark:text-neutral-400'

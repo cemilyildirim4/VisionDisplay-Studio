@@ -69,6 +69,17 @@ body,
   box-sizing: border-box;
 }
 
+/*
+ * TÜRKÇE DIŞINDAKİ DİLLERDE DÜĞME YAZISI TAŞMASIN (Rabia, 29 Ara).
+ * Almanca kelimeler uzun; sığmayan kelime heceden bölünüyor. Türkçeye
+ * dokunulmuyor (lang="tr" hariç).
+ */
+html:not([lang="tr"]) button {
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+
 button:not(:disabled),
 label,
 select,
