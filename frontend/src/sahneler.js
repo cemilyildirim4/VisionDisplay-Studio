@@ -267,7 +267,7 @@ export const SAHNELER = [
   },
   {
     /*
-     * DIŞ MEKÂN — FOTOĞRAFLI BİNA CEPHESİ (bkz. featureFlags DIS_MEKAN_FOTO).
+     * ŞEHİR MEYDANI — FOTOĞRAFLI BİNA CEPHESİ (bkz. featureFlags MEYDAN_FOTO).
      *
      * Rabia'nın fotoğrafı (2688 × 1512), 1920 × 1080'e indirildi. Ortadaki
      * LED ekran kaldırıldı; yerine beton ve taş kaplamanın gerçek dokusu
@@ -279,10 +279,10 @@ export const SAHNELER = [
      * genişlik, ~7,8 m yükseklik. Ölçeği yine kullanıcının girdiği duvar
      * belirliyor (duvarPayW, dokuz dilim).
      */
-    id: 'dis-foto',
+    id: 'meydan-foto',
     kiosk: true,
     zoomlu: true,
-    ad: 'scene.cephe',
+    ad: 'dis.title',
     dosya: varlik('dis-mekan-cephe.jpg'),
     kaynak: { w: 1920, h: 1080 },
     panel: { x0: 603, y0: 314, x1: 1314, y1: 684 },

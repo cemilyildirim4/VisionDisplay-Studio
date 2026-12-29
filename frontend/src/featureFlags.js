@@ -190,7 +190,24 @@ export const ORNEK_ILK_VIDEO = false
  * çıkarıldı, yerine duvar dokusu tamamlandı (public/dis-mekan-cephe.jpg).
  * Tasarım duvara AVM'deki gibi yerleşiyor. false = çizilmiş cephe geri gelir.
  */
-export const DIS_MEKAN_FOTO = true
+/* Rabia, 29 Ara: yanlış mekân söylenmişti; dış mekân eski (çizilmiş cephe) hâline döndü, fotoğraf meydana geçti (bkz. MEYDAN_FOTO). */
+export const DIS_MEKAN_FOTO = false
+
+/*
+ * ŞEHİR MEYDANI FOTOĞRAFLI (Rabia, 29 Ara). "Şehir meydanı" düğmesi park
+ * fotoğrafı + çizilmiş duvar (MeydanPark) yerine bina cephesi fotoğrafını
+ * açıyor (sahneler.js 'meydan-foto', public/dis-mekan-cephe.jpg). Ortadaki
+ * LED ekran fotoğraftan çıkarıldı; tasarım gri duvara yerleşiyor.
+ * false = eski park meydanı.
+ */
+export const MEYDAN_FOTO = true
+
+/*
+ * İÇ MEKÂNDA ÇİZGİ YOK (Rabia, 29 Ara): tavandaki ışık şeritleri, zemin
+ * derzleri ve oda köşe çizgileri kaldırıldı. Odayı kutu gibi gösteren
+ * köşe gölgesi ve yüzey renkleri duruyor. true = çizgiler geri gelir.
+ */
+export const SALON_CIZGILER = false
 
 /*
  * ÜÇÜNCÜ ÖRNEK VİDEO (Rabia, 28 Ara) — örnek görselin (ornek/yatay.jpg)

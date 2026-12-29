@@ -1,4 +1,5 @@
 import { mekanOlcegi } from './mekanOlcek.js'
+import { SALON_CIZGILER } from './featureFlags.js'
 
 /**
  * TOPLANTI SALONU — çizilmiş mekân, fotoğraf değil.
@@ -257,7 +258,7 @@ export default function Salon({
           ince ve sönük tutuldular.
         */}
         <g clipPath="url(#salon-tavan-kirp)">
-          {[0.18, 0.38, 0.62, 0.82].map((t, i) => {
+          {(SALON_CIZGILER ? [0.18, 0.38, 0.62, 0.82] : []).map((t, i) => {
             /*
              * Şerit, arka duvarın üst kenarındaki bir noktadan kaçış noktası
              * doğrultusunda ÖNE uzatılır — yani odanın gerçek derinlik
@@ -304,7 +305,7 @@ export default function Salon({
           çizgiler (perspektifte uzak sıralar sıkışır). İkisi de sönük;
           zemin ekranın önüne geçmemeli.
         */}
-        <g clipPath="url(#salon-zemin-kirp)" opacity="0.4">
+        {SALON_CIZGILER && <g clipPath="url(#salon-zemin-kirp)" opacity="0.4">
           {[0, 0.2, 0.4, 0.6, 0.8, 1].map((t, i) => {
             const arkaX = duvarSol + t * (duvarSag - duvarSol)
             const [onX, onY] = ileri(arkaX, sahneY)
@@ -336,7 +337,7 @@ export default function Salon({
               />
             )
           })}
-        </g>
+        </g>}
 
         {/*
           KÖŞE ÇİZGİLERİ — duvar/tavan/zemin birleşimleri.
@@ -345,12 +346,12 @@ export default function Salon({
           mekândan ayrı bir levha gibi gösteriyordu. Artık yalnızca bir iz:
           odanın kutu olduğunu asıl köşe gölgesi anlatıyor.
         */}
-        <g stroke="#9aa6b8" strokeWidth="1" opacity="0.16" fill="none">
+        {SALON_CIZGILER && <g stroke="#9aa6b8" strokeWidth="1" opacity="0.16" fill="none">
           <polyline points={`${onSol},${onUst} ${duvarSol},${tavanY} ${duvarSag},${tavanY} ${onSag},${onUst}`} />
           <polyline points={`${onSol},${onAlt} ${duvarSol},${sahneY} ${duvarSag},${sahneY} ${onSag},${onAlt}`} />
           <line x1={duvarSol} y1={tavanY} x2={duvarSol} y2={sahneY} />
           <line x1={duvarSag} y1={tavanY} x2={duvarSag} y2={sahneY} />
-        </g>
+        </g>}
 
         {/* Köşelere doğru yumuşak kararma — odayı kutu yapan asıl şey. */}
         <rect x={0} y={0} width={tuvalW} height={tuvalH} fill="url(#salon-kose-golge)" />

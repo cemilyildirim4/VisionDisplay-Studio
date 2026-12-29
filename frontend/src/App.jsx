@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, DIS_MEKAN_FOTO, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -154,7 +154,7 @@ import { cepheOlcek } from './Cephe.jsx'
  * ve mekânsız görünümde kioskun duracağı bir zemin yok; kiosk seçiliyken
  * mekân listesi bu üçe iniyor.
  */
-const KIOSK_MEKANLARI = ['avm', 'meydan-gece', 'ozel', 'dis-foto']
+const KIOSK_MEKANLARI = ['avm', 'meydan-gece', 'ozel', 'meydan-foto']
 
 // SAHNELER (fotoğraflı mekânlar) şu an listede yok; sahneBul yine de gerekli
 // çünkü kayıtlı bir mekân geri açılırsa ölçek hesabı ondan çıkıyor.
@@ -9096,7 +9096,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       [SALON_ID]: 'scene.salon',
       [CEPHE_ID]: 'scene.cephe',
       avm: 'avm.title',
-      'dis-foto': 'scene.cephe',
+      'meydan-foto': 'dis.title',
       'meydan-gece': 'dis.title',
       ozel: 'scene.custom',
       none: 'scene.customOff',
@@ -16291,9 +16291,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                   */}
                   <div className="grid grid-cols-3 gap-2">
                     {[{ id: SALON_ID, ad: 'scene.salon' },
-                      { id: DIS_MEKAN_FOTO ? 'dis-foto' : CEPHE_ID, ad: 'scene.cephe' },
+                      { id: CEPHE_ID, ad: 'scene.cephe' },
                       { id: 'avm', ad: 'avm.title' },
-                      { id: 'meydan-gece', ad: 'dis.title' },
+                      { id: MEYDAN_FOTO ? 'meydan-foto' : 'meydan-gece', ad: 'dis.title' },
                       /* Fotoğraf henüz yokken de listede: seçmek dosya seçiciyi açıyor. */
                       { id: 'ozel', ad: 'scene.custom' },
                       { id: 'none', ad: 'scene.customOff' }]
