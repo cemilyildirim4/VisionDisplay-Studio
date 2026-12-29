@@ -223,8 +223,10 @@ export const SALON_CIZGILER = false
  * ÜÇÜNCÜ ÖRNEK VİDEO (Rabia, 28 Ara) — örnek görselin (ornek/yatay.jpg)
  * hareketli hâli: yavaş yükselen ışık parçacıkları (birkaç turuncu), ufukta
  * ve gökyüzünde kayan ışık çizgileri, ufuk boyunca akan ışık noktaları, yıldızlar parlıyor; yakınlaştırma yok. Ağ hafifçe
- * nabız gibi parlıyor. 8 sn, başı sonuna birleşik, bitmeden döner
- * (public/ornek-video/dunya-dongu-v3.mp4, kapak dunya-dongu-v3-kapak.jpg).
+ * nabız gibi parlıyor. 29 Ara: 2560 × 1080, doğrudan orijinal görselden
+ * (çift sıkıştırma yok), ağ çizgilerinde akan ışık noktaları ve yanıp sönen
+ * düğümler eklendi. 10 sn, başı sonuna birleşik, bitmeden döner
+ * (public/ornek-video/dunya-dongu-v4.mp4, kapak dunya-dongu-v4-kapak.jpg).
  * İçerik kimliği 'sample3'. false = listeden kalkar (dosyalar silinmez).
  */
 export const ORNEK_UCUNCU_VIDEO = true
