@@ -174,7 +174,23 @@ export const ORNEK_LED_VIDEO = true
  * kimliği 'sample2'; bütün önizlemeler videoSrcFor üzerinden alıyor.
  * false yapılınca listeden kalkar (dosyalar silinmez).
  */
-export const ORNEK_IKINCI_VIDEO = true
+/* Rabia, 29 Ara: eski, şimdilik gizli (dosyalar duruyor). */
+export const ORNEK_IKINCI_VIDEO = false
+
+/*
+ * BİRİNCİ ÖRNEK VİDEO (logolu, altında dünya dönen; içerik kimliği 'sample').
+ * Rabia, 29 Ara: eski, şimdilik gizli. true = listeye geri gelir.
+ */
+export const ORNEK_ILK_VIDEO = false
+
+/*
+ * DIŞ MEKÂN FOTOĞRAFLI (Rabia, 29 Ara). "Dış mekân" düğmesi çizilmiş
+ * cephe (Cephe.jsx) yerine fotoğraflı sahneyi açıyor: beton/taş kaplı
+ * bina duvarı, iki yanda camlı cephe, önde meydan. Fotoğraftaki LED ekran
+ * çıkarıldı, yerine duvar dokusu tamamlandı (public/dis-mekan-cephe.jpg).
+ * Tasarım duvara AVM'deki gibi yerleşiyor. false = çizilmiş cephe geri gelir.
+ */
+export const DIS_MEKAN_FOTO = true
 
 /*
  * ÜÇÜNCÜ ÖRNEK VİDEO (Rabia, 28 Ara) — örnek görselin (ornek/yatay.jpg)

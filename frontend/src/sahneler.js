@@ -266,6 +266,38 @@ export const SAHNELER = [
     olculer: [],
   },
   {
+    /*
+     * DIŞ MEKÂN — FOTOĞRAFLI BİNA CEPHESİ (bkz. featureFlags DIS_MEKAN_FOTO).
+     *
+     * Rabia'nın fotoğrafı (2688 × 1512), 1920 × 1080'e indirildi. Ortadaki
+     * LED ekran kaldırıldı; yerine beton ve taş kaplamanın gerçek dokusu
+     * tamamlandı. Başka hiçbir şeye dokunulmadı.
+     *
+     * Duvar (beton/taş blok) ölçüldü: kaynak x 585–2098, y 287–1092 →
+     * 1920 ölçeğinde x 418–1499, y 205–780. Alt kenar meydan zemini.
+     * Beton paneller ~124 kaynak piksel; 1,2 m kabulüyle duvar ~14,6 m
+     * genişlik, ~7,8 m yükseklik. Ölçeği yine kullanıcının girdiği duvar
+     * belirliyor (duvarPayW, dokuz dilim).
+     */
+    id: 'dis-foto',
+    kiosk: true,
+    zoomlu: true,
+    ad: 'scene.cephe',
+    dosya: varlik('dis-mekan-cephe.jpg'),
+    kaynak: { w: 1920, h: 1080 },
+    panel: { x0: 603, y0: 314, x1: 1314, y1: 684 },
+    zeminY: 780,
+    panelEnM: 9.6,
+    duvarPayW: 0.563,
+    duvarKutu: { x0: 418, y0: 205, x1: 1499, y1: 780 },
+    /* Duvar fotoğrafta zaten ayrı bir blok: ek kenar, gölge, kaide yok. */
+    duvarYuzeyi: false,
+    duvarKaide: false,
+    supurgelikPx: 0,
+    maskeli: false,
+    olculer: [],
+  },
+  {
     id: 'foto',
     ad: 'scene.foto', // i18n anahtarı
     dosya: varlik('pano-foto.jpg'),

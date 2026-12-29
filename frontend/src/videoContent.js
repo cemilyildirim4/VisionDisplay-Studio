@@ -1,5 +1,5 @@
 import { varlik } from './varlik.js'
-import { ORNEK_CANLI, ORNEK_LED_VIDEO, ORNEK_TEK_DOSYA, ORNEK_ORANA_KIRP } from './featureFlags.js'
+import { ORNEK_CANLI, ORNEK_LED_VIDEO, ORNEK_TEK_DOSYA, ORNEK_ORANA_KIRP, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO } from './featureFlags.js'
 import { ornekOraniniAyarla, ornekKirpKutusu } from './ornekKirp.js'
 /**
  * Video içerik yardımcıları.
@@ -237,7 +237,8 @@ function ornekVideoMu(src) {
  */
 export function ornekVideolariIsit() {
   if (typeof document === 'undefined') return
-  for (const src of [SAMPLE_VIDEO_SRC, ORNEK_VIDEO2_SRC, ORNEK_VIDEO3_SRC]) {
+  /* Gizli örnekler arkada indirilmiyor (bkz. featureFlags). */
+  for (const src of [ORNEK_ILK_VIDEO && SAMPLE_VIDEO_SRC, ORNEK_IKINCI_VIDEO && ORNEK_VIDEO2_SRC, ORNEK_UCUNCU_VIDEO && ORNEK_VIDEO3_SRC].filter(Boolean)) {
     if (paylasilanlar.has(src)) continue
     const el = createVideoElement(src)
     el.dataset.bekle = '1'

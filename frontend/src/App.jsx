@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, DIS_MEKAN_FOTO, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -154,7 +154,7 @@ import { cepheOlcek } from './Cephe.jsx'
  * ve mekânsız görünümde kioskun duracağı bir zemin yok; kiosk seçiliyken
  * mekân listesi bu üçe iniyor.
  */
-const KIOSK_MEKANLARI = ['avm', 'meydan-gece', 'ozel']
+const KIOSK_MEKANLARI = ['avm', 'meydan-gece', 'ozel', 'dis-foto']
 
 // SAHNELER (fotoğraflı mekânlar) şu an listede yok; sahneBul yine de gerekli
 // çünkü kayıtlı bir mekân geri açılırsa ölçek hesabı ondan çıkıyor.
@@ -7409,7 +7409,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     { id: 'led', ad: t('content.led'), tip: 'desen', content: 'led', url: null },
     { id: 'none', ad: t('content.none'), tip: 'bos', content: 'none', url: null },
     { id: 'photo', ad: t('content.default'), tip: 'gorsel', content: 'photo', url: ORNEK_KAPAK },
-    { id: 'sample', ad: t('content.sample'), tip: 'video', content: 'sample', url: ORNEK_VIDEO_KAPAK, kapak: ORNEK_VIDEO_POSTER },
+    ...(ORNEK_ILK_VIDEO ? [{ id: 'sample', ad: t('content.sample'), tip: 'video', content: 'sample', url: ORNEK_VIDEO_KAPAK, kapak: ORNEK_VIDEO_POSTER }] : []),
     ...(ORNEK_IKINCI_VIDEO ? [{ id: 'sample2', ad: t('content.sample2'), tip: 'video', content: 'sample2', url: ORNEK_VIDEO2_SRC, kapak: ORNEK_VIDEO2_POSTER }] : []),
     ...(ORNEK_UCUNCU_VIDEO ? [{ id: 'sample3', ad: t('content.sample3'), tip: 'video', content: 'sample3', url: ORNEK_VIDEO3_SRC, kapak: ORNEK_VIDEO3_POSTER }] : []),
     ...icerikHavuzu.map((h) => ({ ...h, content: h.tip === 'video' ? 'video' : 'upload' })),
@@ -9096,6 +9096,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       [SALON_ID]: 'scene.salon',
       [CEPHE_ID]: 'scene.cephe',
       avm: 'avm.title',
+      'dis-foto': 'scene.cephe',
       'meydan-gece': 'dis.title',
       ozel: 'scene.custom',
       none: 'scene.customOff',
@@ -16290,7 +16291,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                   */}
                   <div className="grid grid-cols-3 gap-2">
                     {[{ id: SALON_ID, ad: 'scene.salon' },
-                      { id: CEPHE_ID, ad: 'scene.cephe' },
+                      { id: DIS_MEKAN_FOTO ? 'dis-foto' : CEPHE_ID, ad: 'scene.cephe' },
                       { id: 'avm', ad: 'avm.title' },
                       { id: 'meydan-gece', ad: 'dis.title' },
                       /* Fotoğraf henüz yokken de listede: seçmek dosya seçiciyi açıyor. */
