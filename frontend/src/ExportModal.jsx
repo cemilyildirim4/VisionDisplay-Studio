@@ -201,7 +201,7 @@ function jpegDataUrl(canvas, startQuality = 0.88) {
   return url.length > limit ? null : url
 }
 
-async function captureScreenPreview() {
+export async function captureScreenPreview() {
   const el = document.getElementById('pdf-onizleme')
   if (!el) return null
   const modal = document.getElementById('export-modal-root')
@@ -381,6 +381,8 @@ async function resolveMiniPcFields(hasMiniPc) {
 export default function ExportModal({
   open,
   onClose,
+  /* PDF görseli için tasarım ekranına geçer; geri dönüş fonksiyonu döndürür (bkz. PDF_IKI_GORUNUM). */
+  tasarimEkraninaGec = null,
   summary,
   onMiniPc,
   campaignPreview = null,
@@ -621,7 +623,13 @@ export default function ExportModal({
     setFormError(null)
     try {
       const projectName = (customer ? `${customer} - ${summary.modelCode || ''}` : `Taslak - ${belgeNo}`).slice(0, 100)
-      const previewImageBase64 = await captureScreenPreview()
+      const geriDon = tasarimEkraninaGec ? await tasarimEkraninaGec() : null
+      let previewImageBase64 = null
+      try {
+        previewImageBase64 = await captureScreenPreview()
+      } finally {
+        geriDon?.()
+      }
       const miniPc = await resolveMiniPcFields(Boolean(summary.hasMiniPc))
       const campaignPdf = campaignQuotePayload(campaignPreview, campaignRewardId, {
         sourceQuoteId: null,

@@ -404,6 +404,9 @@ const dict = {
   'persp.kose': { tr: 'İnce ayar: fotoğrafta tasarımın dört köşesindeki mavi noktaları sürükleyin.', en: 'Fine tune: drag the blue dots at the four corners of the design on the photo.', ar: 'ضبط دقيق: اسحب النقاط الزرقاء في زوايا التصميم الأربع على الصورة.' },
   'persp.koseSifirla': { tr: 'Köşeleri sıfırla', en: 'Reset corners', ar: 'إعادة الزوايا' },
   'persp.sifirla': { tr: 'Hepsini sıfırla', en: 'Reset all', ar: 'إعادة الكل' },
+  'pdf.fotoKaydet': { tr: 'Fotoğrafı PDF\'e kaydet', en: 'Save photo to PDF', ar: 'احفظ الصورة في PDF' },
+  'pdf.fotoKaydedildi': { tr: 'PDF\'e kaydedildi', en: 'Saved to PDF', ar: 'تم الحفظ في PDF' },
+  'pdf.fotoKaydetIpucu': { tr: 'Fotoğraftaki bu görünüm PDF\'e ayrı sayfa olarak girer', en: 'This photo view is added to the PDF as a separate page', ar: 'تُضاف هذه الصورة إلى PDF كصفحة منفصلة' },
   'yer3d.getir': { tr: 'Tasarımı ekrana getir', en: 'Bring the design onto the photo', ar: 'أحضر التصميم إلى الصورة' },
   'yer3d.refYok': { tr: 'Önce referans ölçü girin.', en: 'Enter a reference measurement first.', ar: 'أدخل قياسًا مرجعيًا أولاً.' },
   'yer3d.bitir': { tr: 'Yerleşimi bitir', en: 'Finish placement', ar: 'إنهاء الوضع' },
@@ -1754,6 +1757,7 @@ const dict = {
   },
   /* Kamera ve AR kareleri AYRI değerlendiriliyor: biri diğerini düşürmüyor. */
   'frame.kindCamera': { tr: 'kamera karesi', en: 'camera frame(s)', ar: 'لقطة كاميرا' },
+  'frame.kindFoto': { tr: 'fotoğraf görünümü', en: 'photo view(s)', ar: 'عرض الصورة' },
   'frame.kindAr': { tr: 'AR karesi', en: 'AR frame(s)', ar: 'لقطة واقع معزز' },
   'frame.keepAll': { tr: 'Hepsi kalsın', en: 'Keep all of them', ar: 'الاحتفاظ بها جميعًا' },
   'frame.keepAllNote': {

@@ -5,7 +5,7 @@ import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARL
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
-import ExportModal from './ExportModal.jsx'
+import ExportModal, { captureScreenPreview } from './ExportModal.jsx'
 import WallPreview from './WallPreview.jsx'
 import SpecsSection from './SpecsSection.jsx'
 import { useConfigurationPreview } from './useConfigurationPreview.js'
@@ -17,7 +17,7 @@ import { BrandMark, BrandStripe } from './BrandChrome.jsx'
 import ProductTypeBadge from './ProductTypeBadge.jsx'
 import ProfileMenu from './ProfileMenu.jsx'
 import DikeyUyari from './DikeyUyari.jsx'
-import { FOTO_YERLESIM_V1, MEKAN_DENE_ACIK, GETIR_PERSPEKTIF, REFERANS_ADIMI, FOTO_DUVAR_SINIRI } from './featureFlags.js'
+import { FOTO_YERLESIM_V1, MEKAN_DENE_ACIK, GETIR_PERSPEKTIF, REFERANS_ADIMI, FOTO_DUVAR_SINIRI, PDF_IKI_GORUNUM } from './featureFlags.js'
 import ChatHelp from './ChatHelp.jsx'
 import Scene, { PANO_ID, SALON_ID, CEPHE_ID } from './Scene.jsx'
 import { salonOlcek } from './Salon.jsx'
@@ -715,6 +715,32 @@ function App({ theme, onToggleTheme: temaDegistir }) {
 
   /* Tasarım kimlik değiştirdiğinde (sıfırlama, model değişimi, kayıtlı
      projeye dönüş) kareler ve varsa bekleyen soru birlikte silinir. */
+  /*
+   * PDF'TE İKİ GÖRÜNÜM (bkz. PDF_IKI_GORUNUM).
+   * Fotoğraftaki görünüm küçük düğmeyle kaydediliyor (ayrı sayfa); PDF'in
+   * ana görseli için de tasarım ekranına bir anlığına geçiliyor.
+   */
+  const [fotoPdfDurum, setFotoPdfDurum] = useState(null)
+  const fotoyuPdfeKaydet = async () => {
+    if (fotoPdfDurum === 'bekle') return
+    setFotoPdfDurum('bekle')
+    const veri = await captureScreenPreview()
+    if (!veri) {
+      setFotoPdfDurum(null)
+      return
+    }
+    kareKaydedildi(veri, 'foto')
+    setFotoPdfDurum('tamam')
+    setTimeout(() => setFotoPdfDurum(null), 2500)
+  }
+  const pdfIcinTasarimEkrani = async () => {
+    const onceki = scene
+    if (onceki === 'none') return null
+    setScene('none')
+    await new Promise((r) => setTimeout(r, 900))
+    return () => setScene(onceki)
+  }
+
   const kareleriTemizle = () => {
     setArFotolar([])
     setKareSorusu(null)
@@ -16634,6 +16660,17 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                     </div>
                   )}
 
+                {PDF_IKI_GORUNUM && scene === 'ozel' && ozelSahne && (
+                  <button
+                    type="button"
+                    onClick={fotoyuPdfeKaydet}
+                    disabled={fotoPdfDurum === 'bekle'}
+                    title={t('pdf.fotoKaydetIpucu')}
+                    className="mt-2 w-full rounded-md border border-neutral-300 px-2 py-1 text-[12px] font-medium text-neutral-600 transition-colors hover:border-brand hover:text-brand disabled:opacity-50 dark:border-[#39414f] dark:text-neutral-300"
+                  >
+                    {fotoPdfDurum === 'tamam' ? '✓ ' + t('pdf.fotoKaydedildi') : t('pdf.fotoKaydet')}
+                  </button>
+                )}
                 {scene === 'ozel' && ozelSahne && !alanKipi && (
                   <div className="mt-2">
                     {/*
@@ -18333,6 +18370,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       <ExportModal
         open={exportOpen}
         onClose={() => setExportOpen(false)}
+        tasarimEkraninaGec={PDF_IKI_GORUNUM ? pdfIcinTasarimEkrani : null}
         /* Mini PC kararı PDF penceresinde; cevap buraya dönüyor. */
         onMiniPc={setHasMiniPc}
         campaignPreview={campaignQuote.preview}
@@ -18425,7 +18463,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             <p className="text-sm text-neutral-600 dark:text-neutral-400 text-center mt-2">
               {t('frame.body')
                 .replace('{n}', String(ayniTurKareler.length))
-                .replace('{k}', t(kareSorusu.kaynak === 'ar' ? 'frame.kindAr' : 'frame.kindCamera'))}
+                .replace('{k}', t(kareSorusu.kaynak === 'ar' ? 'frame.kindAr' : kareSorusu.kaynak === 'foto' ? 'frame.kindFoto' : 'frame.kindCamera'))}
             </p>
 
             {/*

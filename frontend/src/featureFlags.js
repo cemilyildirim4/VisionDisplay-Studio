@@ -288,3 +288,13 @@ export const KOSE_DUVARLAR = true
  * duvarda. false yapılınca köşe yine ortada, iki ekran eşit açıyla.
  */
 export const L_SOL_DUZ = true
+
+/*
+ * PDF'TE İKİ GÖRÜNÜM (Rabia, 29 Ara 2026).
+ * 1) Ana sayfadaki görsel her zaman TASARIM EKRANI: PDF başka bir mekândayken
+ *    alınırsa tasarım ekranına bir anlığına geçilip o çekiliyor, sonra geri dönülüyor.
+ * 2) Kendi fotoğrafımda sağ panelde küçük "Fotoğrafı PDF'e kaydet" düğmesi:
+ *    fotoğraftaki görünüm PDF'e ayrı sayfa olarak giriyor (kamera kareleri gibi).
+ * false = eski davranış (PDF o an açık olan ekranı çeker, düğme yok).
+ */
+export const PDF_IKI_GORUNUM = true
