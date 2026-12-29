@@ -283,7 +283,8 @@ export const SAHNELER = [
     kiosk: true,
     zoomlu: true,
     ad: 'dis.title',
-    dosya: varlik('dis-mekan-cephe.jpg'),
+    /* Derzleri hafifletilmiş hâli (Rabia, 29 Ara: "çizgileri temizle, yapay durmasın"). */
+    dosya: varlik('dis-mekan-cephe-2.jpg'),
     kaynak: { w: 1920, h: 1080 },
     panel: { x0: 603, y0: 314, x1: 1314, y1: 684 },
     zeminY: 780,
@@ -291,6 +292,37 @@ export const SAHNELER = [
     duvarPayW: 0.563,
     duvarKutu: { x0: 418, y0: 205, x1: 1499, y1: 780 },
     /* Duvar fotoğrafta zaten ayrı bir blok: ek kenar, gölge, kaide yok. */
+    duvarYuzeyi: false,
+    duvarKaide: false,
+    supurgelikPx: 0,
+    maskeli: false,
+    olculer: [],
+  },
+  {
+    /*
+     * AVM — MAĞAZALI KORİDOR FOTOĞRAFI (bkz. featureFlags AVM_FOTO_YENI).
+     *
+     * Rabia'nın fotoğrafı (2688 × 1512), 1920 × 1080'e indirildi. Ortadaki
+     * LED ekran çıkarıldı; yerine fotoğrafın kendi taş plakaları (8 sütun,
+     * gölgesiz sıralardan) döşendi, plaka içi ışık farkı düzleştirildi.
+     *
+     * Duvar = iki koyu bronz kolon arasındaki taş kaplama: kaynak x 848–1837,
+     * y 302–1088 → 1920 ölçeğinde x 606–1312, y 216–777. Plaka ~124 × 67
+     * kaynak piksel; 120 × 65 cm kabulüyle duvar ~9,6 m × 7,6 m. Ölçeği yine
+     * kullanıcının girdiği duvar belirliyor (duvarPayW, dokuz dilim).
+     */
+    id: 'avm-foto',
+    kiosk: true,
+    zoomlu: true,
+    ad: 'avm.title',
+    dosya: varlik('avm-magaza.jpg'),
+    kaynak: { w: 1920, h: 1080 },
+    panel: { x0: 606, y0: 352, x1: 1312, y1: 640 },
+    zeminY: 777,
+    panelEnM: 9.6,
+    duvarPayW: 0.368,
+    duvarKutu: { x0: 606, y0: 216, x1: 1312, y1: 777 },
+    /* Duvar fotoğrafta kolonlarla zaten ayrılıyor: ek kenar, gölge, kaide yok. */
     duvarYuzeyi: false,
     duvarKaide: false,
     supurgelikPx: 0,

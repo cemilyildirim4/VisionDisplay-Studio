@@ -203,6 +203,16 @@ export const DIS_MEKAN_FOTO = false
 export const MEYDAN_FOTO = true
 
 /*
+ * AVM KORİDORU YENİ FOTOĞRAF (Rabia, 29 Ara). "AVM koridoru" düğmesi eski
+ * koridor fotoğrafı yerine iki yanında mağazalar olan, ortasında taş kaplı
+ * duvar bulunan fotoğrafı açıyor (sahneler.js 'avm-foto',
+ * public/avm-magaza.jpg). Fotoğraftaki LED ekran çıkarıldı, yerine gerçek
+ * taş plakalar döşendi. Eski AVM fotoğrafı ve ayarları duruyor:
+ * false = eski koridor geri gelir.
+ */
+export const AVM_FOTO_YENI = true
+
+/*
  * İÇ MEKÂNDA ÇİZGİ YOK (Rabia, 29 Ara): tavandaki ışık şeritleri, zemin
  * derzleri ve oda köşe çizgileri kaldırıldı. Odayı kutu gibi gösteren
  * köşe gölgesi ve yüzey renkleri duruyor. true = çizgiler geri gelir.
