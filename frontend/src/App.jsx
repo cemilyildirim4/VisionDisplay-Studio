@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -133,6 +133,7 @@ function SekilTus({ onClick, etiket, yol }) {
 import { lKoseGeometri, lKoseYanKanat, cepheYanYuzu, icBukeyKose, duvarYayi, koseYayOlcusu } from './lKose.js'
 /* Alan içine yerleştirme ve sığdırma — ikisi de hazır (bkz. homografi.js). */
 import { dortgenNoktasi, sigdirDortgen, koseDonusumu } from './homografi.js'
+import { dilimNoktasi } from './DuvarDilim.jsx'
 
 /* İşaretlenen alanın GERÇEK ölçüsü — eğimi hesaba katarak (bkz. alanOlcu.js). */
 import {
@@ -4932,6 +4933,48 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       kirilmaDerece: lKirilma,
       kosePayM: lKosePayM,
     })
+  })()
+
+  /*
+   * YAN DUVARLI NİŞ (bkz. featureFlags NIS_MEKAN).
+   *
+   * AVM ve şehir meydanında L seçilince arka planda niş fotoğrafı açılıyor.
+   * Ön kanat bugünkü gibi arka duvarda; yan kanadın dört köşesi ise
+   * fotoğraftaki GERÇEK yan duvardan geliyor: yan duvarın köşeleri dokuz
+   * dilimle aynı hesapla tuvale taşınıyor, kanat o dörtgenin içine
+   * perspektifle (homografi) yerleşiyor. Derinlik metre olarak:
+   * nişin derinliği (arka duvar × derinlikOran), kanat sığmazsa biraz
+   * daha derin sayılıyor — fotoğraf değişmiyor, yalnızca oran.
+   */
+  const nisSahne = NIS_MEKAN && fotoSahne?.nis ? sahneBul(fotoSahne.nis) : null
+  const nisAcik = !!nisSahne?.yanDuvar && lFotoDuvarMekan && !!lEkran && lKose !== 'orta' && !!lKoseGeo
+  const nisYanGeo = (() => {
+    if (!nisAcik || !(cizimOlcek > 0) || !(tuvalBoyut.w > 0)) return null
+    const duvarWpx = mekanDuvarWm * cizimOlcek
+    const duvarHpx = mekanDuvarHm * cizimOlcek
+    const ayar = { sahne: nisSahne, kutu: nisSahne.duvarKutu, tuvalW: tuvalBoyut.w, tuvalH: tuvalBoyut.h, duvarWpx, duvarHpx }
+    const solMu = lKose !== 'sag'
+    const Q = (solMu ? nisSahne.yanDuvar.sol : nisSahne.yanDuvar.sag).map((p) => dilimNoktasi(ayar, p))
+    const sol = lEkran.solCols || Math.max(1, Math.ceil(lEkran.cols / 2))
+    const sag = Math.max(1, lEkran.cols - sol)
+    const yanM = (solMu ? sol : sag) * cwM
+    const derinlikM = Math.max((nisSahne.derinlikOran || 0.4) * mekanDuvarWm, (yanM + lKosePayM) * 1.12)
+    const u0 = lKosePayM / derinlikM
+    const u1 = (lKosePayM + yanM) / derinlikM
+    const duvarUst = tuvalBoyut.h / 2 - duvarHpx / 2
+    const onK = lKoseGeo.on.koseler
+    const ust = Math.min(...onK.map((k) => k.y))
+    const alt = Math.max(...onK.map((k) => k.y))
+    const vUst = (ust - duvarUst) / duvarHpx
+    const vAlt = (alt - duvarUst) / duvarHpx
+    const n = (u, v) => dortgenNoktasi(Q, u, v)
+    const koseUst = n(u0, vUst)
+    const koseAlt = n(u0, vAlt)
+    const yakinUst = n(u1, vUst)
+    const yakinAlt = n(u1, vAlt)
+    if (!koseUst || !koseAlt || !yakinUst || !yakinAlt) return null
+    const koseler = solMu ? [yakinUst, koseUst, koseAlt, yakinAlt] : [koseUst, yakinUst, yakinAlt, koseAlt]
+    return { ...lKoseGeo, yan: { ...lKoseGeo.yan, koseler }, yay: undefined }
   })()
 
   /* Mekânın duvarı da aynı yayla dönüyor: ekran boşta kalmasın. */
@@ -11018,7 +11061,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * lKoseFotoGeo bu satırın üstünde hesaplandığı için kısayol burada duruyor;
    * daha yukarıda tanımlanırsa henüz başlatılmamış değişkeni okur.
    */
-  const lKoseCizimi = lKoseCizgiGeo || lKoseGeo || lKoseFotoGeo || lKoseHamGeo
+  const lKoseCizimi = lKoseCizgiGeo || nisYanGeo || lKoseGeo || lKoseFotoGeo || lKoseHamGeo
 
   /*
    * TASLAK KUTU TUVALDE Mİ.
@@ -13516,7 +13559,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
           */}
           {hasModel && (
             <Scene
-              id={scene}
+              /* L seçiliyken AVM/meydanda yan duvarlı niş fotoğrafı (bkz. nisAcik). */
+              id={nisAcik ? nisSahne.id : scene}
               tuvalW={tuvalBoyut.w}
               tuvalH={tuvalBoyut.h}
               /* Pano ekranın ölçüsüne göre çizildiği için piksel karşılığı gerekiyor */
@@ -13529,7 +13573,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
               /* Dış mekânda binanın dönen yan yüzü (yalnızca L tipinde). */
               yanYuz={cepheKoseYuzu}
               /* Fotoğraflı mekânda duvarın dönen yüzü (yalnızca L tipinde). */
-              duvarKosesi={fotoDuvarKosesi}
+              duvarKosesi={nisAcik ? null : fotoDuvarKosesi}
               ekranWpx={tasarimWm * (cizimOlcek || 0)}
               ekranHpx={tasarimHm * (cizimOlcek || 0)}
               /* Kasa dikdörtgen değil, ekranın dış hattını izlesin (iç L tipi) */

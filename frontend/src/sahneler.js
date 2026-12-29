@@ -280,6 +280,7 @@ export const SAHNELER = [
      * belirliyor (duvarPayW, dokuz dilim).
      */
     id: 'meydan-foto',
+    nis: 'meydan-nis',
     kiosk: true,
     zoomlu: true,
     ad: 'dis.title',
@@ -312,6 +313,8 @@ export const SAHNELER = [
      * kullanıcının girdiği duvar belirliyor (duvarPayW, dokuz dilim).
      */
     id: 'avm-foto',
+    /* Yan duvar gerektiğinde açılan niş (bkz. NIS_MEKAN). */
+    nis: 'avm-nis',
     kiosk: true,
     zoomlu: true,
     ad: 'avm.title',
@@ -323,6 +326,61 @@ export const SAHNELER = [
     duvarPayW: 0.368,
     duvarKutu: { x0: 606, y0: 216, x1: 1312, y1: 777 },
     /* Duvar fotoğrafta kolonlarla zaten ayrılıyor: ek kenar, gölge, kaide yok. */
+    duvarYuzeyi: false,
+    duvarKaide: false,
+    supurgelikPx: 0,
+    maskeli: false,
+    olculer: [],
+  },
+  /*
+   * NİŞLER — yan duvarlı hâller (bkz. featureFlags NIS_MEKAN).
+   *
+   * Rabia'nın fotoğrafları (2688 × 1512), 1920 × 1080'e indirildi; arka
+   * duvardaki ekran çıkarıldı. duvarKutu = nişin arka duvarı; yanDuvar =
+   * yan duvarların dört köşesi (kaynak piksel), sıra: arka üst, ön üst,
+   * ön alt, arka alt. derinlikOran = niş derinliği / arka duvar genişliği,
+   * fotoğrafın perspektifinden (ön açıklık / arka duvar oranı, ~60° görüş).
+   */
+  {
+    id: 'avm-nis',
+    kiosk: true,
+    zoomlu: true,
+    ad: 'avm.title',
+    dosya: varlik('avm-nis.jpg'),
+    kaynak: { w: 1920, h: 1080 },
+    panel: { x0: 643, y0: 380, x1: 1275, y1: 670 },
+    zeminY: 749,
+    panelEnM: 9.6,
+    duvarPayW: 0.329,
+    duvarKutu: { x0: 643, y0: 301, x1: 1275, y1: 749 },
+    yanDuvar: {
+      sol: [{ x: 643, y: 301 }, { x: 569, y: 220 }, { x: 569, y: 771 }, { x: 643, y: 749 }],
+      sag: [{ x: 1275, y: 301 }, { x: 1350, y: 220 }, { x: 1350, y: 771 }, { x: 1275, y: 749 }],
+    },
+    derinlikOran: 0.5,
+    duvarYuzeyi: false,
+    duvarKaide: false,
+    supurgelikPx: 0,
+    maskeli: false,
+    olculer: [],
+  },
+  {
+    id: 'meydan-nis',
+    kiosk: true,
+    zoomlu: true,
+    ad: 'dis.title',
+    dosya: varlik('meydan-nis.jpg'),
+    kaynak: { w: 1920, h: 1080 },
+    panel: { x0: 579, y0: 400, x1: 1336, y1: 700 },
+    zeminY: 770,
+    panelEnM: 9.6,
+    duvarPayW: 0.394,
+    duvarKutu: { x0: 579, y0: 332, x1: 1336, y1: 770 },
+    yanDuvar: {
+      sol: [{ x: 579, y: 332 }, { x: 514, y: 264 }, { x: 514, y: 779 }, { x: 579, y: 770 }],
+      sag: [{ x: 1336, y: 332 }, { x: 1399, y: 264 }, { x: 1399, y: 779 }, { x: 1336, y: 770 }],
+    },
+    derinlikOran: 0.32,
     duvarYuzeyi: false,
     duvarKaide: false,
     supurgelikPx: 0,

@@ -213,6 +213,17 @@ export const MEYDAN_FOTO = true
 export const AVM_FOTO_YENI = true
 
 /*
+ * YAN DUVARLI NİŞ (Rabia, 29 Ara). AVM ve şehir meydanında L tipi
+ * (tek parça L ya da iki ekranlı L) seçilince düz fotoğraf yerine iki yanı
+ * ve tavanı gerçek duvar olan niş fotoğrafı açılıyor; yan ekran
+ * fotoğraftaki yan duvara perspektifle oturuyor, çizilmiş yapay yan duvar
+ * (DuvarKose) çizilmiyor. Tek ekranda düz fotoğraf kalıyor. Fotoğraflar:
+ * public/avm-nis.jpg, public/meydan-nis.jpg (ekranları çıkarıldı).
+ * false = eski hâl (düz fotoğraf + çizilmiş yan duvar).
+ */
+export const NIS_MEKAN = true
+
+/*
  * İÇ MEKÂNDA ÇİZGİ YOK (Rabia, 29 Ara): tavandaki ışık şeritleri, zemin
  * derzleri ve oda köşe çizgileri kaldırıldı. Odayı kutu gibi gösteren
  * köşe gölgesi ve yüzey renkleri duruyor. true = çizgiler geri gelir.

@@ -20,6 +20,35 @@
  * batmıyor; panolar biraz genişliyor ya da daralıyor, o kadar.
  */
 
+/**
+ * KAYNAK NOKTASININ TUVALDEKİ YERİ — dokuz dilimle AYNI hesap.
+ * Nişin yan duvar köşeleri (sahneler.js yanDuvar) tuvale böyle taşınıyor;
+ * yan ekran fotoğraftaki duvarın tam üstüne oturuyor (bkz. App nisYanGeo).
+ */
+export function dilimNoktasi({ sahne, kutu, tuvalW, tuvalH, duvarWpx, duvarHpx, disOlcek = 1 }, p) {
+  const { w: kw, h: kh } = sahne.kaynak
+  const duvarSol = tuvalW / 2 - duvarWpx / 2
+  const duvarUst = tuvalH / 2 - duvarHpx / 2
+  const solPx = Math.max(0, duvarSol)
+  const sagPx = Math.max(0, tuvalW - duvarSol - duvarWpx)
+  const ustPx = Math.max(0, duvarUst)
+  const altPx = Math.max(0, tuvalH - duvarUst - duvarHpx)
+  const esne = (hedef, kaynak) => (kaynak > 0 ? hedef / kaynak : disOlcek)
+  const x =
+    p.x < kutu.x0
+      ? duvarSol - (kutu.x0 - p.x) * esne(solPx, kutu.x0)
+      : p.x > kutu.x1
+        ? duvarSol + duvarWpx + (p.x - kutu.x1) * esne(sagPx, kw - kutu.x1)
+        : duvarSol + ((p.x - kutu.x0) * duvarWpx) / (kutu.x1 - kutu.x0)
+  const y =
+    p.y < kutu.y0
+      ? duvarUst - (kutu.y0 - p.y) * esne(ustPx, kutu.y0)
+      : p.y > kutu.y1
+        ? duvarUst + duvarHpx + (p.y - kutu.y1) * esne(altPx, kh - kutu.y1)
+        : duvarUst + ((p.y - kutu.y0) * duvarHpx) / (kutu.y1 - kutu.y0)
+  return { x, y }
+}
+
 /* Duvar kenarı/kaidesi çizilmiyor (bkz. aşağıda). */
 const DUVAR_KENARI = false
 
