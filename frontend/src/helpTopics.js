@@ -13,6 +13,7 @@
  */
 
 import { CONTACT } from './contactInfo.js'
+import { DE_YARDIM } from './helpTopics-de.js'
 
 /**
  * Cevaplayamadığımız (fiyat, garanti, kurulum gibi ticari) konularda
@@ -844,8 +845,17 @@ export const TOPICS = [
  * tek tek eklemek yerine burada bir kez ekleniyor, yeni konu eklendiğinde de
  * kendiliğinden geçerli oluyor.
  */
+/* ALMANCA (Rabia, 29 Ara): konuların Almancası helpTopics-de.js'te; burada konulara ekleniyor. */
 for (const topic of TOPICS) {
-  for (const dil of ['tr', 'en', 'ar']) {
+  const de = DE_YARDIM.topics[topic.id]
+  if (!de) continue
+  topic.q.de = de.q
+  topic.a.de = de.a
+  topic.keys.de = [...(de.keys || [])]
+}
+
+for (const topic of TOPICS) {
+  for (const dil of ['tr', 'en', 'ar', 'de']) {
     const baslik = topic.q[dil]
     if (!baslik) continue
     if (!topic.keys[dil]) topic.keys[dil] = []
@@ -919,6 +929,7 @@ export const GREETING = {
   tr: `Merhaba! 👋 Ben Masaüstü Bilişim Teknolojileri asistanıyım.\n\nFirmamız, ürünlerimiz ve LED ekran çözümleri hakkında merak ettiklerinizi sorabilirsiniz.\n\nTasarımınızı tamamlayıp PDF olarak indirdikten sonra bizimle paylaşmanız yeterli; üzerinde birlikte çalışır, dilediğiniz revizyonları yaparız.\n\nFiyat, garanti ve kurulum gibi konular için de bize ulaşabilirsiniz:\n\n${ILETISIM_TR}`,
   en: `Hello! 👋 I am the Masaüstü Bilişim Teknolojileri assistant.\n\nFeel free to ask anything about our company, our products and LED display solutions.\n\nOnce you have finished your design and downloaded the PDF, simply share it with us — we will go over it together and make any revisions you need.\n\nYou can also reach us for pricing, warranty and installation:\n\n${ILETISIM_EN}`,
   ar: `مرحبًا! 👋 أنا مساعد Masaüstü Bilişim Teknolojileri.\n\nاسألني عمّا تريد معرفته عن شركتنا ومنتجاتنا وحلول شاشات LED.\n\nبعد إنهاء تصميمك وتنزيل ملف PDF، شاركه معنا وسنراجعه معك وننفّذ التعديلات التي ترغب بها.\n\nكما يمكنك التواصل معنا للأسعار والضمان والتركيب:\n\n${ILETISIM_EN}`,
+  de: `Hallo! 👋 Ich bin der Assistent von Masaüstü Bilişim Teknolojileri.\n\nFragen Sie mich gern alles über unser Unternehmen, unsere Produkte und LED-Display-Lösungen.\n\nWenn Sie Ihr Design fertiggestellt und als PDF heruntergeladen haben, teilen Sie es einfach mit uns — wir gehen es gemeinsam durch und nehmen die gewünschten Änderungen vor.\n\nFür Preise, Garantie und Installation erreichen Sie uns hier:\n\n${ILETISIM_EN}`,
 }
 
 /**
@@ -1103,6 +1114,7 @@ const ONAY = {
   tr: ['evet', 'evt', 'aynen', 'tamam', 'olur', 'he', 'hee', 'oyle', 'öyle', 'dogru', 'doğru', 'tabii', 'tabi'],
   en: ['yes', 'yep', 'yeah', 'correct', 'right', 'ok', 'okay', 'sure'],
   ar: ['نعم', 'أجل', 'صحيح', 'تمام'],
+  de: ['ja', 'genau', 'richtig', 'stimmt', 'ok', 'okay', 'klar', 'gerne'],
 }
 
 /** Kullanıcı önceki öneriyi onaylıyor mu? */
@@ -1122,6 +1134,7 @@ const DEVAM = {
   tr: ['peki', 'ya', 'neden', 'niye', 'nasil', 'nasıl', 'daha', 'devam', 'detay', 'ayrinti', 'ayrıntı', 'baska', 'başka', 'ornek', 'örnek', 'anlamadim', 'anlamadım', 'aciklar', 'açıklar', 'yani'],
   en: ['why', 'how', 'more', 'detail', 'continue', 'else', 'example', 'explain'],
   ar: ['لماذا', 'كيف', 'المزيد', 'تفصيل', 'مثال'],
+  de: ['warum', 'wieso', 'wie', 'mehr', 'details', 'weiter', 'beispiel', 'erklär', 'noch'],
 }
 
 /** Mesaj, kendi başına değil önceki soruya bağlı bir devam sorusu mu? */
@@ -1298,4 +1311,9 @@ export function olasiKonu(text, lang = 'tr') {
   if (!sirali.length) return null
   if (sirali[0].puan < 0.55) return null
   return { topic: sirali[0].topic, puan: sirali[0].puan }
+}
+
+/* Almanca yedek cevaplar (bkz. helpTopics-de.js). */
+for (const [ad, metin] of Object.entries(DE_YARDIM.fallback || {})) {
+  if (FALLBACK[ad]) FALLBACK[ad].de = metin
 }

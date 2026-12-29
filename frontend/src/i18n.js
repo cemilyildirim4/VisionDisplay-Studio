@@ -8,6 +8,8 @@
  * Anahtar bulunamazsa Türkçe karşılığı, o da yoksa anahtarın kendisi gösterilir.
  */
 
+import { DE_DICT, DE_OPT } from './i18n-de.js'
+
 export const LANGUAGES = [
   { code: 'tr', label: 'Türkçe', dir: 'ltr' },
   { code: 'en', label: 'English', dir: 'ltr' },
@@ -20,6 +22,8 @@ export const LANGUAGES = [
    * doğru işleniyor.
    */
   { code: 'ar', label: 'العربية', dir: 'ltr' },
+  /* Almanca (Rabia, 29 Ara). Metinler i18n-de.js'te; eksik anahtar İngilizceye düşer. */
+  { code: 'de', label: 'Deutsch', dir: 'ltr' },
 ]
 
 export const DEFAULT_LANG = 'tr'
@@ -2403,6 +2407,7 @@ const optionDict = {
 /** Filtre seçeneğinin görünen metnini çevirir; karşılığı yoksa olduğu gibi bırakır. */
 export function translateOption(value, lang) {
   if (lang === DEFAULT_LANG) return value
+  if (lang === 'de') return DE_OPT[value] || optionDict[value]?.en || value
   return optionDict[value]?.[lang] || value
 }
 
@@ -2410,6 +2415,7 @@ export function translateOption(value, lang) {
 export function translate(key, lang) {
   const entry = dict[key]
   if (!entry) return key
+  if (lang === 'de') return DE_DICT[key] || entry.en || entry[DEFAULT_LANG] || key
   return entry[lang] || entry[DEFAULT_LANG] || key
 }
 

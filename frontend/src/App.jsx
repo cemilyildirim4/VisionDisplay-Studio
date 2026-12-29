@@ -18758,8 +18758,18 @@ function FlagSA() {
   )
 }
 
+function FlagDE() {
+  return (
+    <svg viewBox="0 0 60 40" preserveAspectRatio="xMidYMid slice" className="w-full h-full block">
+      <rect width="60" height="13.34" fill="#000" />
+      <rect y="13.33" width="60" height="13.34" fill="#DD0000" />
+      <rect y="26.66" width="60" height="13.34" fill="#FFCE00" />
+    </svg>
+  )
+}
+
 // Bayraklar dil kodlarıyla eşleştirilir; dil listesi i18n.js'ten gelir
-const FLAGS = { tr: FlagTR, en: FlagGB, ar: FlagSA }
+const FLAGS = { tr: FlagTR, en: FlagGB, ar: FlagSA, de: FlagDE }
 
 function LanguageSelect({ value, onChange }) {
   const { t } = useLang()

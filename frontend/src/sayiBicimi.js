@@ -16,7 +16,7 @@
 let yer = 'tr-TR'
 
 export function sayiYeriniKur(lang) {
-  yer = lang === 'en' ? 'en-US' : 'tr-TR'
+  yer = lang === 'en' ? 'en-US' : lang === 'de' ? 'de-DE' : 'tr-TR'
 }
 
 export function sayiYeri() {
