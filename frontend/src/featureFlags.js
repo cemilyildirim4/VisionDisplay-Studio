@@ -84,8 +84,12 @@ export const MEKAN_DENE_ACIK = false
  * perspektif sonra kaydırıcılar (sağa/sola, yukarı/aşağı, eğ) ve dört
  * köşe tutamağıyla ayarlansın (bkz. FotoYerlesim3D, App.jsx "PERSPEKTİF").
  * Kod duruyor; true yapılınca duvar ölçüsüyle getirme geri gelir.
+ *
+ * AÇIK (29 Ara 2026): Rabia, kendi fotoğrafımda ölçü/referans/perspektif
+ * 22 Aralık öncesindeki gibi olsun dedi: duvar ölçüsüyle perspektifli
+ * getirme ve köşe tutamakları geri geldi. false = 22 Ara sonrası hâl.
  */
-export const GETIR_PERSPEKTIF = false
+export const GETIR_PERSPEKTIF = true
 
 /*
  * REFERANS ÖLÇÜ ADIMI (Kendi fotoğrafım). Rabia: tamamen kalksın; tasarım

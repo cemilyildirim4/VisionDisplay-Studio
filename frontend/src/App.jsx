@@ -14288,7 +14288,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
               grupTipi={grup?.tip || null}
               kilitli={!!yer3d.kilit}
               /* Köşe tutamakları oranı bozuyordu (Rabia: oran asla değişmesin). */
-              koseTutamagi={false}
+              koseTutamagi={GETIR_PERSPEKTIF}
               onDegis={(y) => setYer3d((eski) => ({ ...eski, ...y }))}
             />
           )}
