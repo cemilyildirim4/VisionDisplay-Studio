@@ -385,3 +385,11 @@ export const L_SOL_DUZ = true
  * false = eski davranış (PDF o an açık olan ekranı çeker, düğme yok).
  */
 export const PDF_IKI_GORUNUM = true
+
+/*
+ * DUVAR SABİT (Rabia, 30 Ara 2026). Duvar kutusuna ne yazılırsa o kalıyor;
+ * ekranın ölçüsüne geri zıplamıyor. Duvar ekrandan küçük yazılırsa EKRAN
+ * küçülüyor (sütun/satır duvara iniyor). "Duvara sığdır" yalnız ekranı değiştirir.
+ * false = eski davranış (duvar, ekranın ölçüsünden küçük yazılamaz).
+ */
+export const DUVAR_SABIT = true

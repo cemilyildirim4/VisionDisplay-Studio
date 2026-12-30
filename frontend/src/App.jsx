@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, U_MEKAN_DUVAR, FOTO_GIZLEME_SADECE_FOTO, L_KANAT_KADRAJA_SIGAR, U_EKRAN_BIRLESIK, L_NIS_YOK, FOTO_HIZLI_YERLESIM, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, U_MEKAN_DUVAR, FOTO_GIZLEME_SADECE_FOTO, L_KANAT_KADRAJA_SIGAR, U_EKRAN_BIRLESIK, L_NIS_YOK, FOTO_HIZLI_YERLESIM, DUVAR_SABIT, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -13247,6 +13247,16 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     if (kartDuvarOlcu) setAktifDuvar((o) => ({ ...(o || kartDuvarOlcu), [alan]: v }))
     else if (alan === 'en') setWidth(v)
     else setHeight(v)
+    /* DUVAR SABİT: duvar küçülünce ekran ona iniyor, duvar ekrana göre değişmiyor. */
+    if (DUVAR_SABIT && duvarSinirli && (kartDuvarOlcu || !cokluAktif)) {
+      if (alan === 'en') {
+        const s = Math.max(1, Math.floor(((Number(v) || 0) - (kartDuvarOlcu ? 0 : digerlerininEni)) / govdeEnKat / cwM + 1e-9))
+        if (cols > s) setCols(s)
+      } else {
+        const s = Math.max(1, Math.floor((Number(v) || 0) / govdeBoyKat / chM + 1e-9))
+        if (rows > s) setRows(s)
+      }
+    }
   }
   const duvariHepsineUygula = () => {
     if (!aktifDuvarOlcu) return
@@ -15585,7 +15595,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                               deger={Number(kartDuvarEn) || 0}
                               onChange={(v) => kartDuvarYaz('en', v)}
                               onAltSinir={(enAz) => setDuvarUyari(enAz == null ? null : { yon: 'en', enAz })}
-                              min={Math.ceil((Number(kartDuvarEnAz) || 0) * 100 - 1e-6) / 100}
+                              min={DUVAR_SABIT ? widthMin : Math.ceil((Number(kartDuvarEnAz) || 0) * 100 - 1e-6) / 100}
                               altIpucu={t('duvar.tasarimdanKucuk')}
                               max={40}
                               adim={0.1}
@@ -15599,7 +15609,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                               deger={Number(kartDuvarBoy) || 0}
                               onChange={(v) => kartDuvarYaz('boy', v)}
                               onAltSinir={(enAz) => setDuvarUyari(enAz == null ? null : { yon: 'boy', enAz })}
-                              min={Math.ceil((Number(kartDuvarBoyAz) || 0) * 100 - 1e-6) / 100}
+                              min={DUVAR_SABIT ? heightMin : Math.ceil((Number(kartDuvarBoyAz) || 0) * 100 - 1e-6) / 100}
                               altIpucu={t('duvar.tasarimdanKucuk')}
                               max={20}
                               adim={0.1}
