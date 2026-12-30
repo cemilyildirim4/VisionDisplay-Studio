@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, U_MEKAN_DUVAR, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, U_MEKAN_DUVAR, FOTO_GIZLEME_SADECE_FOTO, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -14034,7 +14034,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                 138 px/m; düz çizim ise 206 px/m ile çiziliyordu — panelde
                 yazan ölçekle ekranda görünen ölçü tutmuyordu.
               */
-              ekranGizle={(tasarimGizli && !olcuTamam) || olcuAraciAcik || yer3dAcik || ((lCokluMekan || !!uKoseGeo) && !!lKoseCizimi)}
+              ekranGizle={((!FOTO_GIZLEME_SADECE_FOTO || (scene === 'ozel' && !!ozelSahne)) && ((tasarimGizli && !olcuTamam) || olcuAraciAcik)) || yer3dAcik || ((lCokluMekan || !!uKoseGeo) && !!lKoseCizimi)}
               uc3dKatman={
                 uc3dKatmanVar
                   ? ({ koseler, genislik, yukseklik }) => (

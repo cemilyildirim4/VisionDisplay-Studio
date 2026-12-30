@@ -238,6 +238,15 @@ export const NIS_MEKAN = true
 export const U_MEKAN_DUVAR = true
 
 /*
+ * FOTOĞRAF ÖLÇÜ ARAÇLARI SADECE FOTOĞRAF MEKÂNINDA GİZLİYOR (30 Ara 2026).
+ * Kendi fotoğrafımda dört köşe yerleşimi / referans / sihirbaz açık kalınca
+ * Mekân yok, AVM vb. 2B mekânlarda da tasarım gizleniyordu. true: bu
+ * gizleme yalnızca fotoğraf mekânında (scene === 'ozel') geçerli.
+ * false: eski davranış.
+ */
+export const FOTO_GIZLEME_SADECE_FOTO = true
+
+/*
  * İÇ MEKÂNDA ÇİZGİ YOK (Rabia, 29 Ara): tavandaki ışık şeritleri, zemin
  * derzleri ve oda köşe çizgileri kaldırıldı. Odayı kutu gibi gösteren
  * köşe gölgesi ve yüzey renkleri duruyor. true = çizgiler geri gelir.
