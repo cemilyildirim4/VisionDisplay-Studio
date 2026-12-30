@@ -52,6 +52,8 @@ export default function FotoYerlesim3D({
   durum,
   onDegis,
   kilitli = false,
+  /* Tasarımı saran kesikli çerçeve (hızlı yerleştirmede gizli, bkz. FOTO_HIZLI_YERLESIM). */
+  cerceveCizgisi = true,
   /* Birleşim tipi: küp kapalı bir kutu, zincir kuralıyla dizilemiyor. */
   grupTipi = null,
   /* Köşe tutamakları görünsün mü (perspektif ince ayarı). */
@@ -471,7 +473,7 @@ export default function FotoYerlesim3D({
       {/* Çerçeve çizgisi ve dört köşe tutamağı. */}
       {koseTutamagi && !kilitli && koseNoktalari && (
         <>
-          <svg
+          {cerceveCizgisi && <svg
             width={tuvalW}
             height={tuvalH}
             style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', overflow: 'visible' }}
@@ -483,7 +485,7 @@ export default function FotoYerlesim3D({
               strokeWidth={1.5}
               strokeDasharray="6 4"
             />
-          </svg>
+          </svg>}
           {koseNoktalari.map((k, i) => (
             <div
               key={i}

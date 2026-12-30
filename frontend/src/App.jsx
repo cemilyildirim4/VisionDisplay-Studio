@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, U_MEKAN_DUVAR, FOTO_GIZLEME_SADECE_FOTO, L_KANAT_KADRAJA_SIGAR, U_EKRAN_BIRLESIK, L_NIS_YOK, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, U_MEKAN_DUVAR, FOTO_GIZLEME_SADECE_FOTO, L_KANAT_KADRAJA_SIGAR, U_EKRAN_BIRLESIK, L_NIS_YOK, FOTO_HIZLI_YERLESIM, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -1229,6 +1229,12 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * ("Yerleşimi düzenle").
    */
   const [yerlesimBitti, setYerlesimBitti] = useState(false)
+  /*
+   * HIZLI YERLEŞTİRME (bkz. featureFlags FOTO_HIZLI_YERLESIM). gercekOlcuKipi:
+   * kullanıcı "Gerçek ölçüyle yerleştir"i seçti, eski referans / 4 köşe akışı açık.
+   */
+  const [gercekOlcuKipi, setGercekOlcuKipi] = useState(false)
+  const hizliKip = FOTO_HIZLI_YERLESIM && !gercekOlcuKipi
   /*
    * TASARIMI EKRANA GETİR — fotoğrafın üstünde 3B yerleşim.
    *
@@ -2510,9 +2516,10 @@ function App({ theme, onToggleTheme: temaDegistir }) {
        * geliyor: atlandığında ölçek hiç kurulmuyor, ekranlar da gerçek
        * ölçüsüyle değil göz kararıyla yerleşiyordu.
        */
-      setRefKipi(REFERANS_ADIMI)
+      setGercekOlcuKipi(false)
+      setRefKipi(REFERANS_ADIMI && !FOTO_HIZLI_YERLESIM)
       setLKoseKipi(false)
-      setSihirbazAdim(REFERANS_ADIMI ? 1 : 0)
+      setSihirbazAdim(REFERANS_ADIMI && !FOTO_HIZLI_YERLESIM ? 1 : 0)
       let kayit = null
       incelemeIptalRef.current = false
       setOzelAsama('zemin')
@@ -6905,7 +6912,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      */
     setAlanKipi(false)
     /* Ölçü sihirbazı fotoğrafa ait; fotoğrafsız sahnede açılacak adım yok. */
-    if (scene === 'ozel') setSihirbazAdim(3)
+    if (scene === 'ozel' && !hizliKip) setSihirbazAdim(3)
   }
 
   const ekranEkleEski = () => {
@@ -7185,7 +7192,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      * kartına tıklamak bütün ekranları yok ediyor gibi görünmesinin
      * sebebi buydu.
      */
-    if (scene !== 'ozel') {
+    if (scene !== 'ozel' || hizliKip) {
       setDuzenlemede(false)
       setRefKipi(false)
       setAlanKipi(false)
@@ -14254,7 +14261,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             işi biten bir yardımcı işaret, teklif ekran görüntüsüne de
             giriyordu. Ölçüm kapanınca tasarım temiz kalıyor.
           */}
-          {showMeasurements && olcuAcik && !yerlesimBitti && scene === 'ozel' && !refKipi && !lKoseKipi && (
+          {showMeasurements && olcuAcik && !yerlesimBitti && scene === 'ozel' && !refKipi && !lKoseKipi && !(hizliKip && yer3d) && (
             <EkranNumaralari
               aktifId={aktifEkranId}
               ekranlar={[
@@ -14493,6 +14500,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
               kilitli={!!yer3d.kilit}
               /* Köşe tutamakları oranı bozuyordu (Rabia: oran asla değişmesin). */
               koseTutamagi={GETIR_PERSPEKTIF}
+              cerceveCizgisi={!hizliKip}
               onDegis={(y) => setYer3d((eski) => ({ ...eski, ...y }))}
             />
           )}
@@ -16838,7 +16846,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                     </div>
                   )}
 
-                {PDF_IKI_GORUNUM && scene === 'ozel' && ozelSahne && (
+                {PDF_IKI_GORUNUM && !FOTO_HIZLI_YERLESIM && scene === 'ozel' && ozelSahne && (
                   <button
                     type="button"
                     onClick={fotoyuPdfeKaydet}
@@ -16849,7 +16857,102 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                     {fotoPdfDurum === 'tamam' ? '✓ ' + t('pdf.fotoKaydedildi') : t('pdf.fotoKaydet')}
                   </button>
                 )}
-                {scene === 'ozel' && ozelSahne && !alanKipi && (
+                {scene === 'ozel' && ozelSahne && hizliKip && (
+                  <div className="mt-2">
+                    {!yer3d ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSihirbazAdim(0)
+                          setRefKipi(false)
+                          setYerSira(null)
+                          setYerNokta([])
+                          setTasarimAcik(true)
+                          setYerlesimBitti(false)
+                          const th = tuvalBoyut.h
+                          const hPx = tasarimHm * yer3dOlcek
+                          const fh = yer3dFoto.h || th
+                          const orta = yer3dFoto.ust + fh / 2
+                          const sinir = yer3dFoto.ust + fh * 0.65 - hPx / 2
+                          const y = Math.max(yer3dFoto.ust + hPx / 2, Math.min(orta, sinir))
+                          setYer3d({
+                            ux: 0.5,
+                            uy: th > 0 && yer3dOlcek > 0 ? Math.max(0.05, Math.min(0.95, y / th)) : 0.5,
+                            olcek: 1,
+                            yaw: 0,
+                            egim: 0,
+                            donme: refEgimDerece,
+                            kilit: false,
+                          })
+                        }}
+                        className="w-full rounded-lg bg-brand px-4 py-2.5 text-[16px] font-semibold text-white transition-opacity hover:opacity-90"
+                      >
+                        {t('hizli.getir')}
+                      </button>
+                    ) : !yer3d.kilit ? (
+                      <>
+                        <div data-perspektif className="rounded-lg border border-neutral-200 p-2.5 dark:border-[#2c333f]">
+                          <PerspAyarlari
+                            t={t}
+                            yer3d={yer3d}
+                            setYer3d={setYer3d}
+                            refEgimDerece={refEgimDerece}
+                            tasarimWm={tasarimWm}
+                            tasarimHm={tasarimHm}
+                          />
+                        </div>
+                        <p className="m-0 mt-1 text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
+                          {t('yer3d.ipucu')}
+                        </p>
+                        <button
+                          type="button"
+                          disabled={fotoPdfDurum === 'bekle'}
+                          onClick={() => {
+                            setYer3d((y) => ({ ...y, kilit: true }))
+                            setYerlesimBitti(true)
+                            /* Kilitli hâl çizilsin, sonra kare PDF'e kaydedilsin. */
+                            setTimeout(() => fotoyuPdfeKaydet(), 400)
+                          }}
+                          className="mt-2 w-full rounded-lg bg-brand px-4 py-2.5 text-[16px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                        >
+                          {t('hizli.bitir')}
+                        </button>
+                      </>
+                    ) : (
+                      <div className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200 px-3.5 py-2.5 dark:border-[#2c333f]">
+                        <span className="text-[13px] text-neutral-600 dark:text-neutral-300">
+                          <span aria-hidden="true" className="font-bold text-emerald-700 dark:text-emerald-400">✓ </span>
+                          {t('hizli.kaydedildi')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setYer3d((y) => ({ ...y, kilit: false }))
+                            setYerlesimBitti(false)
+                          }}
+                          className="shrink-0 text-[13px] font-medium text-brand transition-opacity hover:opacity-80"
+                        >
+                          {t('hizli.duzenle')}
+                        </button>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGercekOlcuKipi(true)
+                        setYer3d(null)
+                        setYerlesimBitti(false)
+                        setRefNokta([])
+                        setRefKipi(REFERANS_ADIMI)
+                        setSihirbazAdim(REFERANS_ADIMI ? 1 : 0)
+                      }}
+                      className="mt-3 w-full text-center text-[12px] font-medium text-neutral-500 underline underline-offset-2 hover:text-brand dark:text-neutral-400"
+                    >
+                      {t('hizli.gercekOlcu')}
+                    </button>
+                  </div>
+                )}
+                {scene === 'ozel' && ozelSahne && !alanKipi && !hizliKip && (
                   <div className="mt-2">
                     {/*
                       "TASARIMI EKRANA GETİR" AÇILI GRUBUN YÖNTEMİ.
@@ -17165,7 +17268,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                   buradaki tasarımın tamamını büyütüyor. Yerleştirme bitince
                   bu yine görünüyor.
                 */}
-                {scene === 'ozel' && ozelSahne && sihirbazAdim !== 3 && (refPxCm || alanIsaretli) && (
+                {scene === 'ozel' && ozelSahne && !hizliKip && sihirbazAdim !== 3 && (refPxCm || alanIsaretli) && (
                   <>
                     <button
                       type="button"
@@ -17225,7 +17328,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                   kamera ile ekran arasındaki uzaklık. Bu alan kaldırıldı,
                   değer aşağıdaki MESAFE alanından alınıyor.
                 */}
-                {scene === 'ozel' && ozelSahne && (
+                {scene === 'ozel' && ozelSahne && !hizliKip && (
                   <div className="mt-2 border border-neutral-200 dark:border-[#2c333f] rounded-lg p-2.5 empty:hidden">
                     {/*
                       YERLEŞİM DENETİMLERİ — iş sırasına göre.

@@ -33,9 +33,15 @@ const TARAYICI =
  * adımı GÖRÜNMELİ ve "Tasarımı ekrana getir" ölçüm bitene kadar bekler;
  * kapalıyken eski (22 Ara) akış denetleniyor.
  */
-const REFERANS_ACIK = /export const REFERANS_ADIMI = true/.test(
-  (await import('node:fs')).readFileSync(fileURLToPath(new URL('../src/featureFlags.js', import.meta.url)), 'utf8'),
-)
+const BAYRAKLAR = (await import('node:fs')).readFileSync(fileURLToPath(new URL('../src/featureFlags.js', import.meta.url)), 'utf8')
+/*
+ * HIZLI YERLEŞTİRME (featureFlags FOTO_HIZLI_YERLESIM, 30 Ara 2026): fotoğraftan
+ * sonra referans açılmıyor, ana düğme "Tasarımı getir". Referans yalnızca
+ * "Gerçek ölçüyle yerleştir" ile açılıyor; burada denetlenen yol hızlı yol.
+ */
+const HIZLI = /export const FOTO_HIZLI_YERLESIM = true/.test(BAYRAKLAR)
+const REFERANS_ACIK = !HIZLI && /export const REFERANS_ADIMI = true/.test(BAYRAKLAR)
+const GETIR = HIZLI ? 'Tasarımı getir' : 'Tasarımı ekrana getir'
 const FOTO = fileURLToPath(new URL('../public/test-ofis.jpg', import.meta.url))
 /* Fotoğraf yüklenince tarayıcı içi iki model çalışıyor; ilk seferde iniyorlar. */
 const INCELEME_SURESI = Number(process.env.INCELEME_MS || 95000)
@@ -492,7 +498,7 @@ const a = await akis('A — TASARIMI FOTOĞRAFA YERLEŞTİR', async ({ s, bas, d
    * Referans adımı açıkken getir ölçümden sonra çalışıyor: burada denenmiyor.
    */
   if (REFERANS_ACIK) return true
-  if (!(await bas('Tasarımı ekrana getir', 2000))) return dus('"Tasarımı ekrana getir" düğmesi yok')
+  if (!(await bas(GETIR, 2000))) return dus('"' + GETIR + '" düğmesi yok')
   if (await icerir('Tasarımın konacağı duvarın')) return dus('düğme hâlâ duvarın köşelerini istiyor')
   const g = await yer3dTasarim(s)
   console.log('  · fotoğraftaki tasarım        :', JSON.stringify(g))
@@ -554,7 +560,7 @@ const dYol = await akis('D — SIFIRLA VE BAŞTAN KUR', async ({ s, bas, denetle
     return await denetle('ikinci kurulumda referans adımı görünüyor')
   }
   if (await icerir('Referans ölçü')) return dus('ikinci kurulumda referans adımı çıktı')
-  if (!(await bas('Tasarımı ekrana getir', 2000))) return dus('ikinci kurulumda "Tasarımı ekrana getir" yok')
+  if (!(await bas(GETIR, 2000))) return dus('ikinci kurulumda "' + GETIR + '" yok')
   const g2 = await yer3dTasarim(s)
   if (!g2.var) return dus('ikinci kurulumda tasarım fotoğrafa gelmedi')
   if (!(await denetle('ikinci kurulumda getir çalıştı'))) return false

@@ -273,6 +273,16 @@ export const U_EKRAN_BIRLESIK = true
 export const L_NIS_YOK = true
 
 /*
+ * KENDİ FOTOĞRAFIMDA HIZLI YERLEŞTİRME (30 Ara 2026).
+ * Fotoğraf yüklenince referans / 4 köşe adımı açılmıyor. Panelde tek ana
+ * düğme: önce "Tasarımı getir", sonra kaydırıcılarla ayar ve "Bitir"
+ * (Bitir fotoğrafı PDF'e kendiliğinden kaydediyor). Referans ve 4 köşe
+ * silinmedi: altta "Gerçek ölçüyle yerleştir (isteğe bağlı)" ile açılıyor.
+ * false: eski akış.
+ */
+export const FOTO_HIZLI_YERLESIM = true
+
+/*
  * PDF GÖRSELİNDE İNSAN SİLÜETİ YOK (30 Ara 2026).
  * true: tasarım ekranındaki ölçek silüeti PDF görseline girmiyor (ekranda
  * yerinde duruyor). false: eski davranış, silüet PDF'te de çıkar.

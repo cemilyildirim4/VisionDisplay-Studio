@@ -102,6 +102,12 @@ for (const g of await s.$$('input[type="file"]')) {
 }
 await s.waitForTimeout(95000)
 
+/*
+ * HIZLI YERLEŞTİRME AÇIKSA (featureFlags FOTO_HIZLI_YERLESIM) referans ve dört
+ * köşe yolu "Gerçek ölçüyle yerleştir" ile açılıyor; bu test o yolu deniyor.
+ */
+await bas('Gerçek ölçüyle yerleştir (isteğe bağlı)', 1500)
+
 /* Referans */
 const m0 = await tuval()
 await tikla([
