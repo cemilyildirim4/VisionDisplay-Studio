@@ -9,6 +9,8 @@
  */
 
 import { DE_DICT, DE_OPT } from './i18n-de.js'
+import { RU_DICT, RU_OPT } from './i18n-ru.js'
+import { DIL_RUSCA } from './featureFlags.js'
 
 export const LANGUAGES = [
   { code: 'tr', label: 'Türkçe', dir: 'ltr' },
@@ -23,7 +25,8 @@ export const LANGUAGES = [
    */
   { code: 'ar', label: 'العربية', dir: 'ltr' },
   /* Almanca (Rabia, 29 Ara). Metinler i18n-de.js'te; eksik anahtar İngilizceye düşer. */
-  { code: 'de', label: 'Deutsch', dir: 'ltr' },
+  /* Rusça (Rabia, 30 Ara) Almancanın yerine geçti (bkz. DIL_RUSCA); metinler i18n-ru.js'te. */
+  DIL_RUSCA ? { code: 'ru', label: 'Русский', dir: 'ltr' } : { code: 'de', label: 'Deutsch', dir: 'ltr' },
 ]
 
 export const DEFAULT_LANG = 'tr'
@@ -2412,6 +2415,7 @@ const optionDict = {
 export function translateOption(value, lang) {
   if (lang === DEFAULT_LANG) return value
   if (lang === 'de') return DE_OPT[value] || optionDict[value]?.en || value
+  if (lang === 'ru') return RU_OPT[value] || optionDict[value]?.en || value
   return optionDict[value]?.[lang] || value
 }
 
@@ -2420,6 +2424,7 @@ export function translate(key, lang) {
   const entry = dict[key]
   if (!entry) return key
   if (lang === 'de') return DE_DICT[key] || entry.en || entry[DEFAULT_LANG] || key
+  if (lang === 'ru') return RU_DICT[key] || entry.en || entry[DEFAULT_LANG] || key
   return entry[lang] || entry[DEFAULT_LANG] || key
 }
 

@@ -272,6 +272,13 @@ export const PDF_3B_YUZLER = true
 export const SANAL_ODA_COKLU_DUZEN = true
 
 /*
+ * ALMANCA YERİNE RUSÇA (30 Ara 2026, Rabia: "almanca yerine rusça eklememiz
+ * gerekiyor"). true: dil menüsünde Deutsch yerine Русский. Almanca metinler
+ * (i18n-de.js, helpTopics-de.js) silinmedi; false yapılırsa Almanca geri gelir.
+ */
+export const DIL_RUSCA = true
+
+/*
  * İÇ MEKÂNDA ÇİZGİ YOK (Rabia, 29 Ara): tavandaki ışık şeritleri, zemin
  * derzleri ve oda köşe çizgileri kaldırıldı. Odayı kutu gibi gösteren
  * köşe gölgesi ve yüzey renkleri duruyor. true = çizgiler geri gelir.

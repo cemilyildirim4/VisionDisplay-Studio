@@ -14,6 +14,7 @@
 
 import { CONTACT } from './contactInfo.js'
 import { DE_YARDIM } from './helpTopics-de.js'
+import { RU_YARDIM } from './helpTopics-ru.js'
 
 /**
  * Cevaplayamadığımız (fiyat, garanti, kurulum gibi ticari) konularda
@@ -853,9 +854,17 @@ for (const topic of TOPICS) {
   topic.a.de = de.a
   topic.keys.de = [...(de.keys || [])]
 }
+/* RUSÇA (Rabia, 30 Ara): konuların Rusçası helpTopics-ru.js'te. */
+for (const topic of TOPICS) {
+  const ru = RU_YARDIM.topics[topic.id]
+  if (!ru) continue
+  topic.q.ru = ru.q
+  topic.a.ru = ru.a
+  topic.keys.ru = [...(ru.keys || [])]
+}
 
 for (const topic of TOPICS) {
-  for (const dil of ['tr', 'en', 'ar', 'de']) {
+  for (const dil of ['tr', 'en', 'ar', 'de', 'ru']) {
     const baslik = topic.q[dil]
     if (!baslik) continue
     if (!topic.keys[dil]) topic.keys[dil] = []
@@ -930,6 +939,7 @@ export const GREETING = {
   en: `Hello! 👋 I am the Masaüstü Bilişim Teknolojileri assistant.\n\nFeel free to ask anything about our company, our products and LED display solutions.\n\nOnce you have finished your design and downloaded the PDF, simply share it with us — we will go over it together and make any revisions you need.\n\nYou can also reach us for pricing, warranty and installation:\n\n${ILETISIM_EN}`,
   ar: `مرحبًا! 👋 أنا مساعد Masaüstü Bilişim Teknolojileri.\n\nاسألني عمّا تريد معرفته عن شركتنا ومنتجاتنا وحلول شاشات LED.\n\nبعد إنهاء تصميمك وتنزيل ملف PDF، شاركه معنا وسنراجعه معك وننفّذ التعديلات التي ترغب بها.\n\nكما يمكنك التواصل معنا للأسعار والضمان والتركيب:\n\n${ILETISIM_EN}`,
   de: `Hallo! 👋 Ich bin der Assistent von Masaüstü Bilişim Teknolojileri.\n\nFragen Sie mich gern alles über unser Unternehmen, unsere Produkte und LED-Display-Lösungen.\n\nWenn Sie Ihr Design fertiggestellt und als PDF heruntergeladen haben, teilen Sie es einfach mit uns — wir gehen es gemeinsam durch und nehmen die gewünschten Änderungen vor.\n\nFür Preise, Garantie und Installation erreichen Sie uns hier:\n\n${ILETISIM_EN}`,
+  ru: `Здравствуйте! 👋 Я ассистент Masaüstü Bilişim Teknolojileri.\n\nСпрашивайте всё, что вас интересует о нашей компании, продукции и решениях на LED-экранах.\n\nКогда вы закончите дизайн и скачаете PDF, поделитесь им с нами — мы вместе всё просмотрим и внесём нужные изменения.\n\nПо вопросам цен, гарантии и монтажа свяжитесь с нами:\n\n${ILETISIM_EN}`,
 }
 
 /**
@@ -973,7 +983,9 @@ function sadelestir(s) {
       .replace(/ة/g, 'ه')
       .replace(/[ىئ]/g, 'ي')
       .replace(/ؤ/g, 'و')
-      .replace(/[^a-z0-9؀-ۿ\s.]/g, ' ')
+      /* Rusça (Kiril) harfler de korunuyor; ё → е. */
+      .replace(/ё/g, 'е')
+      .replace(/[^a-z0-9؀-ۿа-я\s.]/g, ' ')
       .replace(/(.)\1+/g, '$1')
       .replace(/\s+/g, ' ')
       .trim()
@@ -1115,6 +1127,7 @@ const ONAY = {
   en: ['yes', 'yep', 'yeah', 'correct', 'right', 'ok', 'okay', 'sure'],
   ar: ['نعم', 'أجل', 'صحيح', 'تمام'],
   de: ['ja', 'genau', 'richtig', 'stimmt', 'ok', 'okay', 'klar', 'gerne'],
+  ru: ['да', 'ага', 'верно', 'точно', 'правильно', 'конечно', 'ок', 'ok', 'хорошо'],
 }
 
 /** Kullanıcı önceki öneriyi onaylıyor mu? */
@@ -1135,6 +1148,7 @@ const DEVAM = {
   en: ['why', 'how', 'more', 'detail', 'continue', 'else', 'example', 'explain'],
   ar: ['لماذا', 'كيف', 'المزيد', 'تفصيل', 'مثال'],
   de: ['warum', 'wieso', 'wie', 'mehr', 'details', 'weiter', 'beispiel', 'erklär', 'noch'],
+  ru: ['почему', 'зачем', 'как', 'подробнее', 'ещё', 'еще', 'дальше', 'пример', 'объясните'],
 }
 
 /** Mesaj, kendi başına değil önceki soruya bağlı bir devam sorusu mu? */
@@ -1316,4 +1330,9 @@ export function olasiKonu(text, lang = 'tr') {
 /* Almanca yedek cevaplar (bkz. helpTopics-de.js). */
 for (const [ad, metin] of Object.entries(DE_YARDIM.fallback || {})) {
   if (FALLBACK[ad]) FALLBACK[ad].de = metin
+}
+
+/* Rusça yedek cevaplar (bkz. helpTopics-ru.js). */
+for (const [ad, metin] of Object.entries(RU_YARDIM.fallback || {})) {
+  if (FALLBACK[ad]) FALLBACK[ad].ru = metin
 }

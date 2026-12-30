@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { DEFAULT_LANG, dirOf, translate } from './i18n.js'
+import { DEFAULT_LANG, LANGUAGES, dirOf, translate } from './i18n.js'
 import { LanguageContext } from './useLang.js'
 import { sayiYeriniKur } from './sayiBicimi.js'
 
@@ -16,7 +16,9 @@ const STORAGE_KEY = 'ekran-konfiguratoru-dil'
 export function LanguageProvider({ children }) {
   const [lang, setLangState] = useState(() => {
     try {
-      return localStorage.getItem(STORAGE_KEY) || DEFAULT_LANG
+      /* Menüden kalkan bir dil (ör. Almanca → Rusça) kayıtlıysa varsayılana dönülüyor. */
+      const kayitli = localStorage.getItem(STORAGE_KEY)
+      return LANGUAGES.some((l) => l.code === kayitli) ? kayitli : DEFAULT_LANG
     } catch {
       return DEFAULT_LANG
     }
