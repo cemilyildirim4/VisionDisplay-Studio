@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, U_MEKAN_DUVAR, FOTO_GIZLEME_SADECE_FOTO, L_KANAT_KADRAJA_SIGAR, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, U_MEKAN_DUVAR, FOTO_GIZLEME_SADECE_FOTO, L_KANAT_KADRAJA_SIGAR, U_EKRAN_BIRLESIK, L_NIS_YOK, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -4264,7 +4264,10 @@ function App({ theme, onToggleTheme: temaDegistir }) {
         grup.eklemler?.length === 2 &&
         grup.eklemler.every((e) => Math.abs((Number(e?.aci) || 0) - 90) < 1)))
   const uArkaDuvarM = (() => {
-    if (!uMekanTipi || !ayriDuvar || scene === 'ozel') return null
+    if (!uMekanTipi || scene === 'ozel') return null
+    /* Ekranlar birleşik: arka duvar ortadaki ekranın kendisi (bkz. U_EKRAN_BIRLESIK). */
+    if (U_EKRAN_BIRLESIK && (scene === SALON_ID || scene === CEPHE_ID || !!sahneBul(scene)?.duvarKutu) && ekranParcalari[1]?.wm > 0) return ekranParcalari[1].wm
+    if (!ayriDuvar) return null
     const d = ekranDuvari(ekranParcalari[1])
     return d ? d.en : null
   })()
@@ -5010,7 +5013,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * Yuvarlak köşede kanatlar köşeden geri çekiliyor ama nişte yay
    * çizilmiyordu; köşede boşluk kalıyordu. Nişin köşesi zaten keskin.
    */
-  const nisKeskin = NIS_MEKAN && lFotoDuvarMekan && !!fotoSahne?.nis && !!sahneBul(fotoSahne.nis)?.yanDuvar
+  const nisKeskin = NIS_MEKAN && !L_NIS_YOK && lFotoDuvarMekan && !!fotoSahne?.nis && !!sahneBul(fotoSahne.nis)?.yanDuvar
   const lKoseGeo = (() => {
     if (!lDuvarMekan || !lEkran) return null
     if (!(lOlcek > 0) || !(tuvalBoyut.w > 0)) return null
@@ -5050,7 +5053,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * daha derin sayılıyor — fotoğraf değişmiyor, yalnızca oran.
    */
   const nisSahne = NIS_MEKAN && fotoSahne?.nis ? sahneBul(fotoSahne.nis) : null
-  const nisAcik = !!nisSahne?.yanDuvar && lFotoDuvarMekan && !!lEkran && lKose !== 'orta' && !!lKoseGeo
+  const nisAcik = !L_NIS_YOK && !!nisSahne?.yanDuvar && lFotoDuvarMekan && !!lEkran && lKose !== 'orta' && !!lKoseGeo
   const nisYanGeo = (() => {
     if (!nisAcik || !(cizimOlcek > 0) || !(tuvalBoyut.w > 0)) return null
     const duvarWpx = mekanDuvarWm * cizimOlcek

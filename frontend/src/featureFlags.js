@@ -256,6 +256,23 @@ export const FOTO_GIZLEME_SADECE_FOTO = true
 export const L_KANAT_KADRAJA_SIGAR = true
 
 /*
+ * U TİPİ MEKÂNDA EKRANLAR BİRLEŞİK (30 Ara 2026).
+ * Arka duvar ortadaki ekrandan genişken ekran duvarın ortasında kalıyor,
+ * yan ekranlar ise odanın köşesinden başlıyordu: aralarında boşluk vardı.
+ * true: mekânda arka duvar ortadaki ekranın eni kadar; yan ekranlar ona değiyor.
+ * false: eski davranış.
+ */
+export const U_EKRAN_BIRLESIK = true
+
+/*
+ * L TİPİNDE AVM / MEYDANDA NİŞ FOTOĞRAFI YOK (30 Ara 2026).
+ * Niş fotoğrafında iki yan duvar var; L yalnızca birini kullanıyor ve öteki
+ * boş duruyordu. true: L'de normal fotoğraf + yalnızca ekranın döndüğü
+ * yan duvar (DuvarKose). U'da niş aynen kalıyor. false: eski davranış.
+ */
+export const L_NIS_YOK = true
+
+/*
  * PDF GÖRSELİNDE İNSAN SİLÜETİ YOK (30 Ara 2026).
  * true: tasarım ekranındaki ölçek silüeti PDF görseline girmiyor (ekranda
  * yerinde duruyor). false: eski davranış, silüet PDF'te de çıkar.
