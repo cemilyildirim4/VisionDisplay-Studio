@@ -228,6 +228,16 @@ export const AVM_FOTO_YENI = true
 export const NIS_MEKAN = true
 
 /*
+ * U TİPİ MEKÂNDA DUVARLARIN ÜSTÜNDE (Rabia, 30 Ara 2026): tasarım ekranı
+ * hariç her yerde duvar tasarımın şeklini alıyor. Üç ekranlı U (içe, 90°)
+ * mekânda: 2. ekran arka duvarda (arka duvar onun kendi duvar ölçüsünde),
+ * 1. ve 3. ekran mekânın sol ve sağ yan duvarında, köşeye yaslı. İç mekânda
+ * odanın yan duvarları, dış mekânda binanın iki yan yüzü, AVM ve meydanda
+ * iki yan duvarlı niş fotoğrafı. false = eski çizim (düz duvarın önünde U).
+ */
+export const U_MEKAN_DUVAR = true
+
+/*
  * İÇ MEKÂNDA ÇİZGİ YOK (Rabia, 29 Ara): tavandaki ışık şeritleri, zemin
  * derzleri ve oda köşe çizgileri kaldırıldı. Odayı kutu gibi gösteren
  * köşe gölgesi ve yüzey renkleri duruyor. true = çizgiler geri gelir.

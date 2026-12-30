@@ -34,6 +34,7 @@ export default function Scene({
   kacisKaymasi = 0,
   /* Dış mekânda binanın dönen yan yüzü (bkz. Cephe.jsx yanYuz). */
   yanYuz = null,
+  yanYuz2 = null,
   /* Fotoğraflı mekânda duvarın dönen yüzü (bkz. PanoFoto.jsx duvarKosesi). */
   duvarKosesi = null,
   id,
@@ -110,6 +111,7 @@ export default function Scene({
     return (
       <Cephe
         yanYuz={yanYuz}
+        yanYuz2={yanYuz2}
         wPx={ekranWpx}
         hPx={ekranHpx}
         tuvalW={tuvalW}

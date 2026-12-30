@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef, useState, useCallback } from 'react'
+import { U_MEKAN_DUVAR } from './featureFlags.js'
 import Onay from './Onay.jsx'
 import { useGovdeKilidi } from './hooks/useGovdeKilidi.js'
 import { Canvas, useThree, useFrame } from '@react-three/fiber'
@@ -820,7 +821,43 @@ function KupKapak({ kup, cabD, genel }) {
  * 3D katmanı (Mekan3D.jsx) aynı ekranı çiziyor. İki yerde iki ayrı ekran
  * geometrisi tutmak, birinde yapılan düzeltmenin ötekine geçmemesi demekti.
  */
-export function CabinetGrid({ model, cols, rows, content, contentUrl, detailLevel, screenType, curveAmount, leftCols, rightCols, lYon, screens, grupTipi = null }) {
+/*
+ * KÖŞE DUVARLARI 3D'DE (bkz. featureFlags U_MEKAN_DUVAR).
+ * L, U ve açılı tasarımda her ekranın arkasında KENDİ duvarı: eni ve boyu
+ * ekranın duvar ölçüsü, alt kenarı zeminde. Uçtaki ekranların duvarı
+ * köşeden dışa doğru uzanıyor, ortadakiler ortalı; köşelerde duvarlar
+ * birbirine değsin diye kabin derinliği kadar uzatılıyor. Ürünün dışında
+ * çiziliyor: kadraj, zemin ve AR modeli değişmiyor.
+ */
+function KoseDuvarlari3D({ zincir, zeminY }) {
+  if (!zincir || !Number.isFinite(zeminY)) return null
+  const { liste, cabD, cabW, cabH } = zincir
+  const n = liste.length
+  if (n < 2) return null
+  const rots = liste.map((y) => y.rot || 0)
+  if (rots.every((r) => Math.abs(r - rots[0]) < 1e-3)) return null
+  const uzat = cabD + 0.03
+  return (
+    <group>
+      {liste.map((y, i) => {
+        const w = y.wm > 0 ? y.wm : y.cols * cabW
+        const en = (Number(y.duvar?.en) > 0 ? Number(y.duvar.en) : w) + (i === 0 || i === n - 1 ? uzat : 2 * uzat)
+        const boy = Number(y.duvar?.boy) > 0 ? Number(y.duvar.boy) : y.rows * cabH
+        const cx = i === 0 ? w / 2 + uzat - en / 2 : i === n - 1 ? -w / 2 - uzat + en / 2 : 0
+        return (
+          <group key={y.key} position={[y.x, y.y, y.z]} rotation={[0, y.rot || 0, 0]}>
+            <mesh position={[cx, zeminY + boy / 2 - y.y, -cabD / 2 - 0.012]} receiveShadow>
+              <boxGeometry args={[en, boy, 0.02]} />
+              <meshStandardMaterial color="#e9ebef" roughness={0.95} metalness={0} />
+            </mesh>
+          </group>
+        )
+      })}
+    </group>
+  )
+}
+
+export function CabinetGrid({ model, cols, rows, content, contentUrl, detailLevel, screenType, curveAmount, leftCols, rightCols, lYon, screens, grupTipi = null, onYerlesim = null }) {
   const cabW = (model?.widthMm || 500) / 1000
   const cabH = (model?.heightMm || 500) / 1000
   /*
@@ -1090,6 +1127,20 @@ export function CabinetGrid({ model, cols, rows, content, contentUrl, detailLeve
       }
     })
   }, [screens, cabW, cabH, cabD, curveAmount])
+  useEffect(() => {
+    if (!onYerlesim) return
+    const dilimli = !!yerlesim && new Set(yerlesim.map((y) => y.ekran)).size !== yerlesim.length
+    onYerlesim(
+      yerlesim && !dilimli
+        ? {
+            liste: yerlesim.map((y) => ({ key: y.key, x: y.x, y: y.y, z: y.z, rot: y.rot, wm: y.s.wm, cols: y.s.cols, rows: y.s.rows, duvar: y.s.duvar || null })),
+            cabD,
+            cabW,
+            cabH,
+          }
+        : null,
+    )
+  }, [yerlesim, onYerlesim, cabD, cabW, cabH])
 
   if (kup) {
     return (
@@ -1312,6 +1363,8 @@ function Oda3D({ olcu, doku = null }) {
 
 function SceneContent({ model, cols, rows, content, contentUrl, onReady, screenType, curveAmount, leftCols, rightCols, lYon, screens, grupTipi, oda = false, arkaFoto = null, bakis = null, fotoYerlesim = null }) {
   const { camera } = useThree()
+  /* Çoklu ekran zinciri (köşe duvarları için, bkz. KoseDuvarlari3D). */
+  const [zincir, setZincir] = useState(null)
   /* Arka plan fotoğrafı arka duvarın dokusu (bkz. Oda3D). */
   const [odaDoku, setOdaDoku] = useState(null)
   useEffect(() => {
@@ -1551,8 +1604,10 @@ function SceneContent({ model, cols, rows, content, contentUrl, onReady, screenT
           lYon={lYon}
           screens={screens}
           grupTipi={grupTipi}
+          onYerlesim={U_MEKAN_DUVAR && oda && !fotoYerlesim ? setZincir : null}
         />
       </group>
+      {U_MEKAN_DUVAR && oda && !fotoYerlesim && <KoseDuvarlari3D zincir={zincir} zeminY={olcu?.zeminY} />}
 
       {/* Çizilmiş oda — fotoğraf varsa arka duvarın dokusu (bkz. Oda3D). */}
       {oda && !fotoYerlesim && <Oda3D olcu={olcu} doku={odaDoku} />}

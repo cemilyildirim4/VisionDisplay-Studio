@@ -1,4 +1,5 @@
 import { mekanOlcegi } from './mekanOlcek.js'
+import { Fragment } from 'react'
 import { MEKAN_PERVAZ_YOK } from './featureFlags.js'
 
 /**
@@ -57,6 +58,8 @@ export default function Cephe({
    * Verilmezse hiç çizilmiyor: düz ve kavisli ekranlarda cephe eskisi gibi.
    */
   yanYuz,
+  /* U tipinde binanın öteki yan yüzü (iki köşe birden). */
+  yanYuz2 = null,
 }) {
   if (!wPx || !hPx || !tuvalW || !tuvalH || !pxPerM) return null
   if (!(duvarWm > 0) || !(duvarHm > 0)) return null
@@ -338,8 +341,8 @@ export default function Cephe({
           BİNANIN DÖNEN YAN YÜZÜ — cepheden ÖNCE çiziliyor ki köşe dikişi
           cephenin altında kalsın, üstüne binmesin.
         */}
-        {yanYuz && (
-          <>
+        {[yanYuz, yanYuz2].filter(Boolean).map((yanYuz, yi) => (
+          <Fragment key={yi}>
             {/* Kaldırıma düşen gölge yan yüzün dibinde de sürüyor. */}
             <polygon points={serit(yanYuz, 1, 1 + (kaldirimH * 0.45) / duvarH)} fill="#5c626a" opacity="0.28" />
             {/* Opak: yarı saydamken arkasındaki ufuk çizgisi görünüyordu. */}
@@ -349,13 +352,14 @@ export default function Cephe({
             {!MEKAN_PERVAZ_YOK && <polygon points={serit(yanYuz, 0.97, 1)} fill="#c3cad3" opacity="0.7" />}
             {/* Yan yüz ışığı daha az alıyor: köşeyi okutan şey bu fark. */}
             <polygon points={serit(yanYuz, 0, 1)} fill="#2b3442" opacity="0.12" />
-          </>
-        )}
+          </Fragment>
+        ))}
         {/* CEPHE — ekranın monte edildiği yüzey */}
         <rect x={sol} y={ust} width={duvarW} height={duvarH} fill="url(#cephe-yuzey)" />
         {/* Köşe dikişi: iki yüzün birleştiği dikey çizgi. */}
-        {yanYuz && (
+        {[yanYuz, yanYuz2].filter(Boolean).map((yanYuz, yi) => (
           <line
+            key={yi}
             x1={yanYuz[1].x}
             y1={yanYuz[1].y}
             x2={yanYuz[2].x}
@@ -363,7 +367,7 @@ export default function Cephe({
             stroke="rgba(90,100,115,0.45)"
             strokeWidth="1"
           />
-        )}
+        ))}
         {/*
           CEPHEYE KARAKTER — üç ince ayrıntı, hiçbiri ekranla yarışmıyor:
             • Panel derzleri: düz beyaz levha kâğıt gibi duruyordu; ince

@@ -118,6 +118,8 @@ export default function LKoseEkran({
     >
       {/* Düpedüz dururken hiçbir kanat karartılmıyor (bkz. icBukeyKose). */}
       {kanatCiz(geo.yan, 'yan', geo.karartma !== false ? 1 : 0)}
+      {/* U tipi: öteki yan duvardaki kanat (bkz. App uKoseGeo). */}
+      {geo.yan2 && kanatCiz(geo.yan2, 'yan2', geo.karartma !== false ? 1 : 0)}
       {kanatCiz(geo.on, 'on', 0)}
       {/* Yuvarlak köşe: kanatların arasındaki yay (bkz. lKose.js). */}
       {geo.yay?.map((d, i) => kanatCiz(d, `yay${i}`, geo.karartma !== false ? d.oran : 0))}

@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, U_MEKAN_DUVAR, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -4251,7 +4251,24 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     const yan = ekranDuvari(k === 'sag' ? b : a)
     return on && yan ? { onM: on.en, yanM: yan.en } : null
   })()
-  const mekanDuvarWm = Math.max(0.1, lAyriDuvarlari?.onM || Number(width) || 0)
+  /*
+   * U TİPİNDE ARKA DUVAR ORTADAKİ EKRANIN KENDİ DUVARI (bkz. U_MEKAN_DUVAR).
+   * Yan duvarlar 1. ve 3. ekranın duvarı; arka duvar toplam değil.
+   */
+  const uMekanTipi =
+    U_MEKAN_DUVAR &&
+    ekranParcalari.length === 3 &&
+    (grup?.lYon || 'ice') === 'ice' &&
+    (grup?.tip === 'u' ||
+      (grup?.tip === 'acili' &&
+        grup.eklemler?.length === 2 &&
+        grup.eklemler.every((e) => Math.abs((Number(e?.aci) || 0) - 90) < 1)))
+  const uArkaDuvarM = (() => {
+    if (!uMekanTipi || !ayriDuvar || scene === 'ozel') return null
+    const d = ekranDuvari(ekranParcalari[1])
+    return d ? d.en : null
+  })()
+  const mekanDuvarWm = Math.max(0.1, uArkaDuvarM || lAyriDuvarlari?.onM || Number(width) || 0)
   const mekanDuvarHm = Math.max(0.1, Number(height) || 0)
   const panoOlcek =
     panoSahne && tuvalBoyut.w && ekranWm > 0 && ekranHm > 0
@@ -4718,6 +4735,19 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   /* İki ekranlı L'nin kanatlar arası açısı; tek parça L hep 90°. */
   const lKirilma = lCokluMekan && grup?.tip === 'acili' ? Number(grup.eklemler[0]?.aci) || 90 : 90
 
+  /*
+   * U TİPİ MEKÂNDA (bkz. U_MEKAN_DUVAR). L ile aynı şartlar, üç ekran:
+   * 1. ekran sol duvarda, 2. ekran arka duvarda, 3. ekran sağ duvarda.
+   */
+  const uCokluMekan =
+    uMekanTipi &&
+    (scene === SALON_ID || scene === CEPHE_ID || !!fotoSahne?.duvarKutu) &&
+    scene !== 'ozel' &&
+    cokluAktif &&
+    ekranParcalari.every((x) => (x.type || 'flat') === 'flat' && x.wm > 0 && x.hm > 0) &&
+    ekranParcalari.every((x) => x.rows === ekranParcalari[0].rows) &&
+    ekranParcalari.every((x) => (x.orientation || 'landscape') === (ekranParcalari[0].orientation || 'landscape'))
+
   const lEkran = (() => {
     if (lCokluMekan) {
       const a = Math.max(1, ekranParcalari[0].cols || 1)
@@ -5003,6 +5033,85 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     return { ...lKoseGeo, yan: { ...lKoseGeo.yan, koseler }, yay: undefined }
   })()
 
+  /*
+   * U TİPİ — ÜÇ KANAT, ÜÇ DUVAR.
+   * Yan kanatlar L ile aynı hesapla (lKoseGeometri, sol ve sağ köşe) yan
+   * duvarlarda, köşeye yaslı. Arka ekran arka duvarın ortasında (duvarı
+   * ekrandan genişse yanlarında boşluk kalıyor, tasarım ekranındaki köşe
+   * duvarlar gibi). AVM ve meydanda iki yan duvarlı niş fotoğrafı açılıyor.
+   * İçerik üç kanatta kesintisiz: sol, arka, sağ.
+   */
+  const uNisAcik = !!nisSahne?.yanDuvar && lFotoDuvarMekan && uCokluMekan
+  const uKoseGeo = (() => {
+    if (!uCokluMekan || !(lOlcek > 0) || !(tuvalBoyut.w > 0)) return null
+    if (!lCizimMekan && !uNisAcik) return null
+    const [a, b, c] = ekranParcalari
+    const m = lOlcek
+    const ortak = {
+      tuvalW: tuvalBoyut.w,
+      tuvalH: tuvalBoyut.h,
+      pxPerM: m,
+      duvarWm: mekanDuvarWm,
+      duvarHm: mekanDuvarHm,
+      onM: b.wm,
+      boyM: b.hm,
+      kacisKaymasi: 0,
+      gozM: scene === SALON_ID ? 1.6 : null,
+      kirilmaDerece: 90,
+      kosePayM: 0,
+    }
+    const gs = lKoseGeometri({ ...ortak, kose: 'sol', yanM: a.wm })
+    const gg = lKoseGeometri({ ...ortak, kose: 'sag', yanM: c.wm })
+    if (!gs || !gg) return null
+    const onK = gs.on.koseler
+    const ust = Math.min(...onK.map((k) => k.y))
+    const alt = Math.max(...onK.map((k) => k.y))
+    const cx = tuvalBoyut.w / 2
+    const bw = b.wm * m
+    let solK = gs.yan.koseler
+    let sagK = gg.yan.koseler
+    if (uNisAcik) {
+      const duvarWpx = mekanDuvarWm * cizimOlcek
+      const duvarHpx = mekanDuvarHm * cizimOlcek
+      const ayar = { sahne: nisSahne, kutu: nisSahne.duvarKutu, tuvalW: tuvalBoyut.w, tuvalH: tuvalBoyut.h, duvarWpx, duvarHpx }
+      const duvarUst = tuvalBoyut.h / 2 - duvarHpx / 2
+      const vUst = (ust - duvarUst) / duvarHpx
+      const vAlt = (alt - duvarUst) / duvarHpx
+      const nisKanat = (yan, yanM, solMu) => {
+        const Q = yan.map((p) => dilimNoktasi(ayar, p))
+        const derinlikM = Math.max((nisSahne.derinlikOran || 0.4) * mekanDuvarWm, yanM * 1.12)
+        const u1 = yanM / derinlikM
+        const n = (u, v) => dortgenNoktasi(Q, u, v)
+        const kU = n(0, vUst)
+        const kA = n(0, vAlt)
+        const yU = n(u1, vUst)
+        const yA = n(u1, vAlt)
+        if (!kU || !kA || !yU || !yA) return null
+        return solMu ? [yU, kU, kA, yA] : [kU, yU, yA, kA]
+      }
+      solK = nisKanat(nisSahne.yanDuvar.sol, a.wm, true)
+      sagK = nisKanat(nisSahne.yanDuvar.sag, c.wm, false)
+      if (!solK || !sagK) return null
+    }
+    return {
+      on: {
+        koseler: [
+          { x: cx - bw / 2, y: ust },
+          { x: cx + bw / 2, y: ust },
+          { x: cx + bw / 2, y: alt },
+          { x: cx - bw / 2, y: alt },
+        ],
+        wPx: bw,
+        hPx: b.hm * m,
+        kaydir: a.wm * m,
+      },
+      yan: { koseler: solK, wPx: a.wm * m, hPx: a.hm * m, kaydir: 0 },
+      yan2: { koseler: sagK, wPx: c.wm * m, hPx: c.hm * m, kaydir: (a.wm + b.wm) * m },
+      toplamWpx: (a.wm + b.wm + c.wm) * m,
+      kose: 'u',
+    }
+  })()
+
   /* Mekânın duvarı da aynı yayla dönüyor: ekran boşta kalmasın. */
   const lDuvarYayi =
     lKosePayM > 0 && lKoseGeo && lDuvarMekan
@@ -5036,6 +5145,24 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * Derinliği yan kanadın derinliğinden biraz fazla: ekran köşeyi sarıyor ama
    * bina ekranın bittiği yerde bitmiyor, biraz daha devam ediyor.
    */
+  /* U tipinde binanın iki yan yüzü (bkz. uKoseGeo). */
+  const cepheUYuzleri = (() => {
+    if (scene !== CEPHE_ID || !uKoseGeo || !(cepheOlcegi > 0)) return null
+    const [a, , c] = ekranParcalari
+    const yuz = (kose, p) =>
+      cepheYanYuzu({
+        tuvalW: tuvalBoyut.w,
+        tuvalH: tuvalBoyut.h,
+        pxPerM: cepheOlcegi,
+        duvarWm: mekanDuvarWm,
+        duvarHm: mekanDuvarHm,
+        kose,
+        derinlikM: Math.max(p.wm * 1.35, ekranDuvari(p)?.en || 0),
+        kacisKaymasi: 0,
+        kirilmaDerece: 90,
+      })
+    return [yuz('sol', a), yuz('sag', c)]
+  })()
   const cepheKoseYuzu = (() => {
     if (scene !== CEPHE_ID || !lEkran || !(cepheOlcegi > 0)) return null
     /* Kanat sütunları girilmişse onlar (4 + 2 ise 4 + 2 çizilsin). */
@@ -11087,7 +11214,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * lKoseFotoGeo bu satırın üstünde hesaplandığı için kısayol burada duruyor;
    * daha yukarıda tanımlanırsa henüz başlatılmamış değişkeni okur.
    */
-  const lKoseCizimi = lKoseCizgiGeo || nisYanGeo || lKoseGeo || lKoseFotoGeo || lKoseHamGeo
+  const lKoseCizimi = uKoseGeo || lKoseCizgiGeo || nisYanGeo || lKoseGeo || lKoseFotoGeo || lKoseHamGeo
 
   /*
    * TASLAK KUTU TUVALDE Mİ.
@@ -13586,7 +13713,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
           {hasModel && (
             <Scene
               /* L seçiliyken AVM/meydanda yan duvarlı niş fotoğrafı (bkz. nisAcik). */
-              id={nisAcik ? nisSahne.id : scene}
+              id={nisAcik || (uNisAcik && uKoseGeo) ? nisSahne.id : scene}
               tuvalW={tuvalBoyut.w}
               tuvalH={tuvalBoyut.h}
               /* Pano ekranın ölçüsüne göre çizildiği için piksel karşılığı gerekiyor */
@@ -13597,7 +13724,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
               /* L tipinde oda köşeyi gösterecek kadar dönüyor. */
               kacisKaymasi={lKacisKaymasi}
               /* Dış mekânda binanın dönen yan yüzü (yalnızca L tipinde). */
-              yanYuz={cepheKoseYuzu}
+              yanYuz={cepheUYuzleri ? cepheUYuzleri[0] : cepheKoseYuzu}
+              yanYuz2={cepheUYuzleri ? cepheUYuzleri[1] : null}
               /* Fotoğraflı mekânda duvarın dönen yüzü (yalnızca L tipinde). */
               duvarKosesi={nisAcik ? null : fotoDuvarKosesi}
               ekranWpx={tasarimWm * (cizimOlcek || 0)}
@@ -13900,7 +14028,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                 138 px/m; düz çizim ise 206 px/m ile çiziliyordu — panelde
                 yazan ölçekle ekranda görünen ölçü tutmuyordu.
               */
-              ekranGizle={(tasarimGizli && !olcuTamam) || olcuAraciAcik || yer3dAcik || (lCokluMekan && !!lKoseCizimi)}
+              ekranGizle={(tasarimGizli && !olcuTamam) || olcuAraciAcik || yer3dAcik || ((lCokluMekan || !!uKoseGeo) && !!lKoseCizimi)}
               uc3dKatman={
                 uc3dKatmanVar
                   ? ({ koseler, genislik, yukseklik }) => (
@@ -14225,17 +14353,17 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                 İşaretleme sürerken taşıma kapalı: o sırada tuvale yapılan
                 tıklama köşe noktalarına gitmeli, tasarıma değil.
               */
-              onSurukle={!lKoseKipi && !refKipi ? lKoseSurukle : null}
+              onSurukle={!uKoseGeo && !lKoseKipi && !refKipi ? lKoseSurukle : null}
               /* Kısıtlıyken imleç de çizgi boyunca olduğunu söylüyor. */
               surukleImleci={lTasimaSerbest ? 'move' : 'ns-resize'}
               geo={lKoseCizimi}
               tuvalW={tuvalBoyut.w}
               tuvalH={tuvalBoyut.h}
-              cols={lEkran?.cols || cols}
-              rows={lEkran?.rows || rows}
+              cols={uKoseGeo ? ekranParcalari.reduce((t, x) => t + (x.cols || 1), 0) : lEkran?.cols || cols}
+              rows={uKoseGeo ? ekranParcalari[0].rows || 1 : lEkran?.rows || rows}
               /* İki ekranlı L'de ortak görsel 1. ekranınki. */
-              content={lCokluMekan ? ekranParcalari[0]?.content || content : content}
-              contentUrl={lCokluMekan ? ekranParcalari[0]?.contentUrl || contentUrl : contentUrl}
+              content={lCokluMekan || uKoseGeo ? ekranParcalari[0]?.content || content : content}
+              contentUrl={lCokluMekan || uKoseGeo ? ekranParcalari[0]?.contentUrl || contentUrl : contentUrl}
               model={previewModel}
             />
           )}
