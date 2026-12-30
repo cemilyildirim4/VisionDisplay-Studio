@@ -21,7 +21,8 @@
 
 import { koseDonusumu } from './homografi.js'
 import { ledDotSize, ledDotsStyle, LED_LIT_FILTER } from './content.js'
-import { contentImage } from './WallPreview.jsx'
+import { contentImage, VideoLayer } from './WallPreview.jsx'
+import { videoSrcFor } from './videoContent.js'
 
 /* Yan yüzün ışığı: ön yüze göre bu oranda sönük. */
 const YAN_KARARTMA = 0.72
@@ -51,6 +52,8 @@ export default function LKoseEkran({
 
   const bgImage = content !== 'none' ? contentImage(content, contentUrl) : null
   const yayinda = content !== 'none' && content !== 'led'
+  /* Video (örnek video dahil) her kanatta kendi dilimiyle oynuyor. */
+  const videoSrc = content !== 'none' ? videoSrcFor(content, contentUrl) : null
   const toplamW = Math.ceil(geo.toplamWpx)
   const toplamH = Math.ceil(geo.on.hPx)
 
@@ -95,6 +98,7 @@ export default function LKoseEkran({
               : undefined,
         }}
       >
+        {videoSrc && <VideoLayer src={videoSrc} gw={toplamW} gh={toplamH} left={-kanat.kaydir} top={0} lit={false} />}
         {diyot && (
           <div
             style={{

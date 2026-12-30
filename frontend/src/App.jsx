@@ -4964,6 +4964,12 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * Hazır mekânlarda ve kendi fotoğrafında köşe tanımlı olmadığı için null
    * dönüyor ve L eskisi gibi düz çiziliyor.
    */
+  /*
+   * NİŞ FOTOĞRAFINDA KÖŞE KESKİN (Rabia, 30 Ara: ekranlar birleşik değil).
+   * Yuvarlak köşede kanatlar köşeden geri çekiliyor ama nişte yay
+   * çizilmiyordu; köşede boşluk kalıyordu. Nişin köşesi zaten keskin.
+   */
+  const nisKeskin = NIS_MEKAN && lFotoDuvarMekan && !!fotoSahne?.nis && !!sahneBul(fotoSahne.nis)?.yanDuvar
   const lKoseGeo = (() => {
     if (!lDuvarMekan || !lEkran) return null
     if (!(lOlcek > 0) || !(tuvalBoyut.w > 0)) return null
@@ -4987,7 +4993,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       /* Salon göz hizasından bakıyor: kaçış noktası aynı olsun. */
       gozM: scene === SALON_ID ? 1.6 : null,
       kirilmaDerece: lKirilma,
-      kosePayM: lKosePayM,
+      kosePayM: nisKeskin ? 0 : lKosePayM,
     })
   })()
 
@@ -5014,9 +5020,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     const sol = lEkran.solCols || Math.max(1, Math.ceil(lEkran.cols / 2))
     const sag = Math.max(1, lEkran.cols - sol)
     const yanM = (solMu ? sol : sag) * cwM
-    const derinlikM = Math.max((nisSahne.derinlikOran || 0.4) * mekanDuvarWm, (yanM + lKosePayM) * 1.12)
-    const u0 = lKosePayM / derinlikM
-    const u1 = (lKosePayM + yanM) / derinlikM
+    const derinlikM = Math.max((nisSahne.derinlikOran || 0.4) * mekanDuvarWm, yanM * 1.12)
+    const u0 = 0
+    const u1 = yanM / derinlikM
     const duvarUst = tuvalBoyut.h / 2 - duvarHpx / 2
     const onK = lKoseGeo.on.koseler
     const ust = Math.min(...onK.map((k) => k.y))
@@ -5114,7 +5120,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
 
   /* Mekânın duvarı da aynı yayla dönüyor: ekran boşta kalmasın. */
   const lDuvarYayi =
-    lKosePayM > 0 && lKoseGeo && lDuvarMekan
+    lKosePayM > 0 && lKoseGeo && lDuvarMekan && !nisKeskin
       ? duvarYayi({
           tuvalW: tuvalBoyut.w,
           tuvalH: tuvalBoyut.h,
