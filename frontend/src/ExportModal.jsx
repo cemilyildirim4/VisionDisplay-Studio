@@ -20,6 +20,7 @@ import {
 import { istanbulSimdi, turkiyeTarihSaat } from './turkiyeSaati.js'
 import CampaignQuoteCard from './CampaignQuoteCard.jsx'
 import { ACCEPTED_LOCKED_CODE, campaignQuotePayload } from './campaignQuote.js'
+import { PDF_3B_YUZLER } from './featureFlags.js'
 
 function snapshotWebglCanvases(root) {
   const snaps = []
@@ -201,6 +202,197 @@ function jpegDataUrl(canvas, startQuality = 0.88) {
   return url.length > limit ? null : url
 }
 
+/*
+ * 3B YÜZLER (L/U/Küp yan ekranları, köşe duvarları).
+ *
+ * Bu çizimler tarayıcının 3B dönüşümüyle (preserve-3d + rotateY) duruyor;
+ * html2canvas 3B dönüşümü çizemiyor, yan yüzler PDF görselinde kayboluyordu.
+ * Çözüm: her yüz (3B bağlamdaki düz levha) dönüşümsüz hâliyle ayrı çekiliyor,
+ * ekrandaki dört köşesi tarayıcının kendisine ölçtürülüyor (köşelere konan
+ * sıfır boyutlu işaretler) ve görüntü o dörtgene perspektifli bükülerek ana
+ * görselin üstüne çiziliyor.
+ */
+function ucBoyutluYuzler(root) {
+  if (!PDF_3B_YUZLER) return []
+  const adaylar = []
+  for (const el of root.querySelectorAll('*')) {
+    const ust = el.parentElement
+    if (!ust || getComputedStyle(ust).transformStyle !== 'preserve-3d') continue
+    const cs = getComputedStyle(el)
+    if (cs.transformStyle === 'preserve-3d') continue
+    if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) continue
+    if (el.closest('[data-pdf-gizle], [data-pdf-3d]')) continue
+    if (el.offsetWidth < 2 || el.offsetHeight < 2) continue
+    adaylar.push(el)
+  }
+  /* Başka bir yüzün içindeki yüz o yüzle birlikte çekiliyor. */
+  return adaylar.filter((el) => !adaylar.some((o) => o !== el && o.contains(el)))
+}
+
+function yuzKoseleri(el, kokRect, olcek) {
+  const cs = getComputedStyle(el)
+  const eskiPos = el.style.position
+  if (cs.position === 'static' && cs.transform === 'none') el.style.position = 'relative'
+  const w = el.offsetWidth
+  const h = el.offsetHeight
+  const bl = el.clientLeft
+  const bt = el.clientTop
+  const noktalar = [
+    [0, 0],
+    [w, 0],
+    [w, h],
+    [0, h],
+  ].map(([x, y]) => {
+    const m = document.createElement('div')
+    m.style.cssText = `position:absolute;left:${x - bl}px;top:${y - bt}px;width:0;height:0;margin:0;padding:0;border:0`
+    el.appendChild(m)
+    const r = m.getBoundingClientRect()
+    m.remove()
+    return [(r.left - kokRect.left) * olcek, (r.top - kokRect.top) * olcek]
+  })
+  el.style.position = eskiPos
+  return noktalar
+}
+
+/* Birim kareden dörtgene perspektif eşlemesi (köşe sırası: sol üst, sağ üst, sağ alt, sol alt). */
+function kareDortgen(q) {
+  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q
+  const dx1 = x1 - x2
+  const dx2 = x3 - x2
+  const dy1 = y1 - y2
+  const dy2 = y3 - y2
+  const sx = x0 - x1 + x2 - x3
+  const sy = y0 - y1 + y2 - y3
+  let g = 0
+  let hh = 0
+  if (Math.abs(sx) > 1e-9 || Math.abs(sy) > 1e-9) {
+    const det = dx1 * dy2 - dx2 * dy1
+    if (Math.abs(det) > 1e-12) {
+      g = (sx * dy2 - dx2 * sy) / det
+      hh = (dx1 * sy - sx * dy1) / det
+    }
+  }
+  const a = x1 - x0 + g * x1
+  const b = x3 - x0 + hh * x3
+  const d = y1 - y0 + g * y1
+  const e = y3 - y0 + hh * y3
+  return (u, v) => {
+    const W = g * u + hh * v + 1
+    return [(a * u + b * v + x0) / W, (d * u + e * v + y0) / W]
+  }
+}
+
+function ucgenCiz(ctx, img, s, d) {
+  const [s0, s1, s2] = s
+  const [d0, d1, d2] = d
+  const u1x = s1[0] - s0[0]
+  const u1y = s1[1] - s0[1]
+  const u2x = s2[0] - s0[0]
+  const u2y = s2[1] - s0[1]
+  const det = u1x * u2y - u2x * u1y
+  if (Math.abs(det) < 1e-9) return
+  const v1x = d1[0] - d0[0]
+  const v1y = d1[1] - d0[1]
+  const v2x = d2[0] - d0[0]
+  const v2y = d2[1] - d0[1]
+  const a = (v1x * u2y - v2x * u1y) / det
+  const c = (v2x * u1x - v1x * u2x) / det
+  const b = (v1y * u2y - v2y * u1y) / det
+  const dd = (v2y * u1x - v1y * u2x) / det
+  const e = d0[0] - (a * s0[0] + c * s0[1])
+  const f = d0[1] - (b * s0[0] + dd * s0[1])
+  /* Dikiş görünmesin diye kırpma üçgeni ağırlık merkezinden yarım piksel büyütülüyor. */
+  const mx = (d0[0] + d1[0] + d2[0]) / 3
+  const my = (d0[1] + d1[1] + d2[1]) / 3
+  const buyut = (p) => {
+    const vx = p[0] - mx
+    const vy = p[1] - my
+    const l = Math.hypot(vx, vy) || 1
+    return [p[0] + (vx / l) * 0.6, p[1] + (vy / l) * 0.6]
+  }
+  const [k0, k1, k2] = [buyut(d0), buyut(d1), buyut(d2)]
+  ctx.save()
+  ctx.beginPath()
+  ctx.moveTo(k0[0], k0[1])
+  ctx.lineTo(k1[0], k1[1])
+  ctx.lineTo(k2[0], k2[1])
+  ctx.closePath()
+  ctx.clip()
+  ctx.setTransform(a, b, c, dd, e, f)
+  ctx.drawImage(img, 0, 0)
+  ctx.restore()
+}
+
+function dortgeneBuk(ctx, img, q, N = 12) {
+  const H = kareDortgen(q)
+  const W = img.width
+  const Hh = img.height
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      const u0 = i / N
+      const u1 = (i + 1) / N
+      const v0 = j / N
+      const v1 = (j + 1) / N
+      const s00 = [u0 * W, v0 * Hh]
+      const s10 = [u1 * W, v0 * Hh]
+      const s11 = [u1 * W, v1 * Hh]
+      const s01 = [u0 * W, v1 * Hh]
+      const d00 = H(u0, v0)
+      const d10 = H(u1, v0)
+      const d11 = H(u1, v1)
+      const d01 = H(u0, v1)
+      ucgenCiz(ctx, img, [s00, s10, s11], [d00, d10, d11])
+      ucgenCiz(ctx, img, [s00, s11, s01], [d00, d11, d01])
+    }
+  }
+}
+
+function alanIsareti(q) {
+  let t = 0
+  for (let i = 0; i < 4; i++) {
+    const [x1, y1] = q[i]
+    const [x2, y2] = q[(i + 1) % 4]
+    t += x1 * y2 - x2 * y1
+  }
+  return t / 2
+}
+
+async function yuzleriYapistir(canvas, root, yuzler, olcek, opts) {
+  if (!yuzler.length) return
+  const kokRect = root.getBoundingClientRect()
+  const ctx = canvas.getContext('2d')
+  for (const el of yuzler) {
+    try {
+      const q = yuzKoseleri(el, kokRect, olcek)
+      if (q.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) continue
+      const alan = alanIsareti(q)
+      if (Math.abs(alan) < 4) continue
+      if (alan < 0 && getComputedStyle(el).backfaceVisibility === 'hidden') continue
+      const yuzCanvas = await html2canvas(el, {
+        ...opts,
+        backgroundColor: null,
+        scale: olcek,
+        ignoreElements: (n) =>
+          n.hasAttribute?.('data-pdf-gizle')
+          || n.hasAttribute?.('data-pdf-3d')
+          || !!n.closest?.('[data-pdf-3d]'),
+        onclone: (doc, kopya) => {
+          opts.onclone?.(doc, kopya)
+          /* Kopyada yüz ve ataları dönüşümsüz: yüz kendi düz hâliyle çiziliyor. */
+          for (let n = kopya; n && n !== doc.documentElement; n = n.parentElement) {
+            n.style.transform = 'none'
+            n.style.perspective = 'none'
+            n.style.transformStyle = 'flat'
+          }
+        },
+      })
+      dortgeneBuk(ctx, yuzCanvas, q)
+    } catch {
+      /* Tek yüz çekilemezse görselin geri kalanı yine basılıyor. */
+    }
+  }
+}
+
 export async function captureScreenPreview() {
   const el = document.getElementById('pdf-onizleme')
   if (!el) return null
@@ -228,11 +420,28 @@ export async function captureScreenPreview() {
         kok.querySelectorAll?.('img')?.forEach((img) => img.removeAttribute('crossorigin'))
       },
     }
-    let canvas = await html2canvas(el, { ...opts, scale: yakalamaOlcegi(el) })
-    let url = jpegDataUrl(canvas)
-    if (!url) {
-      canvas = await html2canvas(el, { ...opts, scale: Math.min(1, yakalamaOlcegi(el)) })
-      url = jpegDataUrl(canvas, 0.72)
+    /* 3B yüzler ana çekimde atlanıyor; aşağıda bükülerek yerine konuyor. */
+    const yuzler = ucBoyutluYuzler(el)
+    yuzler.forEach((y) => y.setAttribute('data-pdf-yuz3d', ''))
+    const anaOpts = yuzler.length
+      ? { ...opts, ignoreElements: (n) => opts.ignoreElements(n) || n.hasAttribute?.('data-pdf-yuz3d') }
+      : opts
+    const cek = async (olcek) => {
+      const c = await html2canvas(el, { ...anaOpts, scale: olcek })
+      await yuzleriYapistir(c, el, yuzler, olcek, opts)
+      return c
+    }
+    let canvas
+    let url
+    try {
+      canvas = await cek(yakalamaOlcegi(el))
+      url = jpegDataUrl(canvas)
+      if (!url) {
+        canvas = await cek(Math.min(1, yakalamaOlcegi(el)))
+        url = jpegDataUrl(canvas, 0.72)
+      }
+    } finally {
+      yuzler.forEach((y) => y.removeAttribute('data-pdf-yuz3d'))
     }
     return url
   } catch (err) {
@@ -663,6 +872,17 @@ export default function ExportModal({
           wallWidthM: Number(summary.width) || null,
           wallHeightM: Number(summary.height) || null,
           screenMode: summary.screenMode || 'single',
+          /*
+           * Çoklu ekranda (L/U/Küp) her ekranın ızgarası: sunucu ölçü, kabin,
+           * alan ve fiyatı hepsinin toplamından hesaplıyor (bkz. CokluHesaplaAsync).
+           */
+          screens: coklu
+            ? summary.screens.map((s) => ({
+                cols: clampGrid(s.cols),
+                rows: clampGrid(s.rows),
+                portrait: s.orientation === 'portrait',
+              }))
+            : null,
           campaignId: campaignPdf.campaignId,
           rewardOptionId: campaignPdf.rewardOptionId,
           previewImageBase64,

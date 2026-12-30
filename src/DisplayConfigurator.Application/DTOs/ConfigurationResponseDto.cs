@@ -48,7 +48,17 @@ public class ConfigurationResponseDto
     // Matris & Adet
     public int Cols { get; set; }
     public int Rows { get; set; }
-    public int TotalCabinets => Cols * Rows;
+    /// <summary>
+    /// Çoklu ekranda (L/U/Küp) bütün ekranların toplam kabin adedi. 0 ise
+    /// tek ekran: adet Cols × Rows. Çoklu ekranda Cols toplam sütun, Rows en
+    /// yüksek ekranın satırı olduğu için çarpım adedi vermiyor.
+    /// </summary>
+    public int PanelCount { get; set; }
+
+    /// <summary>Çoklu ekranda dizilim yazısı ("4 × 3 + 6 × 3"); tek ekranda boş.</summary>
+    public string? GridText { get; set; }
+
+    public int TotalCabinets => PanelCount > 0 ? PanelCount : Cols * Rows;
 
     // Fiziksel Ölçüler
     public int TotalWidthMm { get; set; }

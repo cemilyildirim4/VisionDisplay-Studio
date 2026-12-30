@@ -142,8 +142,10 @@ public class ConfigurationService : IConfigurationService
         if (cabin == null)
             throw new ArgumentException("Seçilen kabin veya modül modeli bulunamadı.");
 
-        var (hardware, unmet) = await ResolveHardwareAsync(dto, cabin, requireComplete: true);
         dto.LaborCostMultiplier ??= await _systemSettingsRepository.GetLaborCostMultiplierAsync();
+        if (CokluEkranlar(dto) is { } ekranlarOn)
+            return await CokluHesaplaAsync(dto, ekranlarOn, cabin, requireComplete: true);
+        var (hardware, unmet) = await ResolveHardwareAsync(dto, cabin, requireComplete: true);
         return CalculateConfigurationDto(dto, cabin, hardware, requireComplete: true, unmet);
     }
 
@@ -189,14 +191,170 @@ public class ConfigurationService : IConfigurationService
         if (cabin == null)
             throw new ArgumentException("Seçilen kabin veya modül modeli bulunamadı.");
 
-        var (hardware, unmet) = await ResolveHardwareAsync(dto, cabin, requireComplete: false);
         dto.LaborCostMultiplier ??= await _systemSettingsRepository.GetLaborCostMultiplierAsync();
-        var configDto = CalculateConfigurationDto(dto, cabin, hardware, requireComplete: false, unmet);
+        ConfigurationResponseDto configDto;
+        if (CokluEkranlar(dto) is { } ekranlar)
+        {
+            configDto = await CokluHesaplaAsync(dto, ekranlar, cabin, requireComplete: false);
+        }
+        else
+        {
+            var (hardware, unmet) = await ResolveHardwareAsync(dto, cabin, requireComplete: false);
+            configDto = CalculateConfigurationDto(dto, cabin, hardware, requireComplete: false, unmet);
+        }
         if (createdAt is { } kayit && kayit != default)
             configDto.CreatedAt = kayit;
         extras ??= new PdfReportExtras();
         await ApplyAdminRateAsync(extras, kind);
         return _pdfReportService.Generate(configDto, extras, cabin, kind);
+    }
+
+    /// <summary>Raporda birden fazla geçerli ekran varsa listesi; yoksa null (tek ekran yolu).</summary>
+    private static List<PdfScreenGridDto>? CokluEkranlar(CreateConfigurationDto dto)
+    {
+        var liste = (dto as PdfReportRequestDto)?.Screens?
+            .Where(s => s is { Cols: > 0, Rows: > 0 })
+            .ToList();
+        return liste is { Count: > 1 } ? liste : null;
+    }
+
+    private static CreateConfigurationDto EkranKopyasi(
+        CreateConfigurationDto dto, int cols, int rows, bool portrait, bool hasMiniPc) => new()
+    {
+        ProjectName = dto.ProjectName,
+        CustomerName = dto.CustomerName,
+        Customer = dto.Customer,
+        CabinId = dto.CabinId,
+        Cols = cols,
+        Rows = rows,
+        Portrait = portrait,
+        AssemblyType = dto.AssemblyType,
+        ModulesPerCard = dto.ModulesPerCard,
+        HasMiniPc = hasMiniPc,
+        ConnectionType = dto.ConnectionType,
+        LaborCostMultiplier = dto.LaborCostMultiplier,
+        PowerSupplyId = dto.PowerSupplyId,
+        MiniPcId = dto.MiniPcId,
+        PatchCableId = dto.PatchCableId,
+        ReceivingCardId = dto.ReceivingCardId,
+        ProcessorId = dto.ProcessorId,
+    };
+
+    /// <summary>
+    /// ÇOKLU EKRAN (L/U/Küp) TOPLAMI.
+    ///
+    /// Rapor eskiden yalnızca elde duran ekranın Cols × Rows'unu hesaplıyordu;
+    /// yan ekranlar ölçüye, kabin adedine, alana ve fiyata girmiyordu. Burada
+    /// her ekran kendi ızgarasıyla ayrı hesaplanıyor (modül, güç kaynağı, alıcı
+    /// kart, patch kablo, ağırlık, güç, alan, işçilik) ve toplanıyor. İşlemci ve
+    /// mini PC ise bütün ekranları süren TEK tuval için bir kez seçiliyor:
+    /// tuvalin eni ekranların piksel enlerinin toplamı, boyu en yüksek ekranınki.
+    /// </summary>
+    private async Task<ConfigurationResponseDto> CokluHesaplaAsync(
+        CreateConfigurationDto dto,
+        List<PdfScreenGridDto> ekranlar,
+        Cabin cabin,
+        bool requireComplete)
+    {
+        var parcalar = new List<ConfigurationResponseDto>();
+        var eksikler = new List<string>();
+        foreach (var e in ekranlar)
+        {
+            var kopya = EkranKopyasi(dto, e.Cols, e.Rows, e.Portrait, hasMiniPc: false);
+            var (hw, unmet) = await ResolveHardwareAsync(kopya, cabin, requireComplete);
+            parcalar.Add(CalculateConfigurationDto(kopya, cabin, hw, requireComplete, unmet));
+            eksikler.AddRange(unmet);
+        }
+
+        int ParseW(string r) => int.TryParse(r.Split('x')[0], out var v) ? v : 0;
+        int ParseH(string r) => r.Split('x') is { Length: 2 } p && int.TryParse(p[1], out var v) ? v : 0;
+        int tuvalPxW = parcalar.Sum(p => ParseW(p.TotalResolution));
+        int tuvalPxH = parcalar.Max(p => ParseH(p.TotalResolution));
+        int tuvalCols = Math.Max(1, (int)Math.Ceiling(tuvalPxW / (double)Math.Max(1, cabin.PixelWidth)));
+        int tuvalRows = Math.Max(1, (int)Math.Ceiling(tuvalPxH / (double)Math.Max(1, cabin.PixelHeight)));
+        var tuvalDto = EkranKopyasi(dto, tuvalCols, tuvalRows, portrait: false, dto.HasMiniPc);
+        var (tuvalHw, tuvalUnmet) = await ResolveHardwareAsync(tuvalDto, cabin, requireComplete);
+        var tuval = CalculateConfigurationDto(tuvalDto, cabin, tuvalHw, requireComplete, tuvalUnmet);
+        eksikler.AddRange(tuvalUnmet);
+
+        /* Ekran başına seçilen işlemcinin gücü toplamdan düşülüyor; yerine tuvalinki ekleniyor. */
+        decimal IslemciWatt(ConfigurationResponseDto p)
+        {
+            var satir = p.HardwareBreakdown.FirstOrDefault(x => x.Key == "processor");
+            var w = (satir?.Quantity ?? 0) * (tuvalHw.Processor?.PowerDrawWatt ?? 0m);
+            return ConfigurationCalculator.ApplyPsuLosses(w, p.PsuEfficiencyRatio ?? 1m);
+        }
+        decimal tuvalEk =
+            (tuval.HardwareBreakdown.FirstOrDefault(x => x.Key == "processor")?.Quantity ?? 0) * (tuvalHw.Processor?.PowerDrawWatt ?? 0m)
+            + (tuval.HardwareBreakdown.FirstOrDefault(x => x.Key == "miniPc")?.Quantity ?? 0) * (tuvalHw.MiniPc?.PowerDrawWatt ?? 0m);
+        decimal tuvalEkWatt = ConfigurationCalculator.ApplyPsuLosses(tuvalEk, tuval.PsuEfficiencyRatio ?? 1m);
+        decimal maxW = parcalar.Sum(p => p.MaxGridWatts - IslemciWatt(p)) + tuvalEkWatt;
+        decimal avgW = parcalar.Sum(p => p.AvgGridWatts - IslemciWatt(p)) + tuvalEkWatt;
+
+        var satirlar = new List<HardwareLineItemDto>();
+        foreach (var anahtar in parcalar[0].HardwareBreakdown.Select(x => x.Key))
+        {
+            HardwareLineItemDto Topla(IEnumerable<ConfigurationResponseDto> kaynak)
+            {
+                var hepsi = kaynak.SelectMany(p => p.HardwareBreakdown).Where(x => x.Key == anahtar).ToList();
+                var ilk = hepsi.FirstOrDefault(x => x.Quantity > 0) ?? hepsi[0];
+                int adet = hepsi.Sum(x => x.Quantity);
+                return new HardwareLineItemDto
+                {
+                    Key = anahtar,
+                    Name = ilk.Name,
+                    Quantity = adet,
+                    UnitPrice = ilk.UnitPrice,
+                    LineTotal = Math.Round(hepsi.Sum(x => x.LineTotal), 2),
+                };
+            }
+            satirlar.Add(anahtar is "processor" or "miniPc" ? Topla([tuval]) : Topla(parcalar));
+        }
+
+        decimal hardwareSubtotal = Math.Round(satirlar.Sum(x => x.LineTotal), 2);
+        decimal alan = Math.Round(parcalar.Sum(p => p.ScreenAreaM2), 4);
+        decimal labor = Math.Round(parcalar.Sum(p => p.LaborCost), 2);
+        int widthMm = parcalar.Sum(p => p.TotalWidthMm);
+        int heightMm = parcalar.Max(p => p.TotalHeightMm);
+        int kabin = parcalar.Sum(p => p.TotalCabinets);
+        var eksikTekil = eksikler.Distinct().ToList();
+
+        var sonuc = parcalar[0];
+        sonuc.Cols = parcalar.Sum(p => p.Cols);
+        sonuc.Rows = parcalar.Max(p => p.Rows);
+        sonuc.PanelCount = kabin;
+        sonuc.GridText = string.Join(" + ", parcalar.Select(p => $"{p.Cols} × {p.Rows}"));
+        sonuc.TotalWidthMm = widthMm;
+        sonuc.TotalHeightMm = heightMm;
+        sonuc.TotalResolution = $"{tuvalPxW}x{tuvalPxH}";
+        sonuc.AspectRatio = ConfigurationCalculator.CalculateAspectRatio(widthMm, heightMm);
+        sonuc.IsFullHd = tuvalPxW >= 1920 && tuvalPxH >= 1080;
+        sonuc.Is4K = tuvalPxW >= 3840 && tuvalPxH >= 2160;
+        sonuc.TotalWeightKg = Math.Round(parcalar.Sum(p => p.TotalWeightKg), 2);
+        sonuc.TotalMaxPowerWatts = maxW;
+        sonuc.TotalAvgPowerWatts = avgW;
+        sonuc.TotalMaxPowerKw = maxW / 1000m;
+        sonuc.TotalAvgPowerKw = avgW / 1000m;
+        sonuc.ModuleHeatDissipationBtu = parcalar.Sum(p => p.ModuleHeatDissipationBtu);
+        sonuc.ReceivingCardCount = parcalar.Sum(p => p.ReceivingCardCount);
+        sonuc.RequiredRj45Ports = tuval.RequiredRj45Ports;
+        sonuc.RecommendedProcessor = tuval.RecommendedProcessor;
+        sonuc.AlternativeProcessor = tuval.AlternativeProcessor;
+        sonuc.AlternativeProcessorQuantity = tuval.AlternativeProcessorQuantity;
+        sonuc.ProcessorId = tuval.ProcessorId;
+        sonuc.MiniPcId = tuval.MiniPcId;
+        sonuc.HasMiniPc = dto.HasMiniPc;
+        /* Kart planı tek ızgara içindir; birden fazla ekranda yanıltıcı olur. */
+        sonuc.LoopCardPlan = null;
+        sonuc.ModuleCardPlan = null;
+        sonuc.ScreenAreaM2 = alan;
+        sonuc.LaborCost = labor;
+        sonuc.HardwareBreakdown = satirlar;
+        sonuc.HardwareSubtotal = hardwareSubtotal;
+        sonuc.TotalPrice = Math.Round(hardwareSubtotal + labor, 2);
+        sonuc.HasUnmetHardwareRequirements = eksikTekil.Count > 0;
+        sonuc.UnmetHardwareDetails = eksikTekil.Count > 0 ? string.Join(", ", eksikTekil) : null;
+        return sonuc;
     }
 
     private async Task ApplyAdminRateAsync(PdfReportExtras extras, PdfReportKind kind)

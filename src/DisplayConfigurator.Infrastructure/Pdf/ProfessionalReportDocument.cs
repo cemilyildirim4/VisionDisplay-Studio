@@ -139,7 +139,7 @@ public class ProfessionalReportDocument : IDocument
                 .Background(Color.FromHex("#f8fafc")).Padding(8)
                 .Element(c => DrawContainedImage(c, gorsel, 520));
             col.Item().PaddingTop(10)
-                .Text($"{Empty(_config.CabinModelName, "Model")}  ·  {cols} × {rows}  ·  {wM:F2} × {hM:F2} m")
+                .Text($"{Empty(_config.CabinModelName, "Model")}  ·  {Dizilim}  ·  {wM:F2} × {hM:F2} m")
                 .FontSize(10).Bold().FontColor(Ink);
             col.Item().PaddingTop(4)
                 .Text(_isAdmin
@@ -169,7 +169,7 @@ public class ProfessionalReportDocument : IDocument
     {
         int cols = Math.Max(1, _config.Cols);
         int rows = Math.Max(1, _config.Rows);
-        int total = cols * rows;
+        int total = _config.TotalCabinets > 0 ? _config.TotalCabinets : cols * rows;
         double wMm = _config.TotalWidthMm;
         double hMm = _config.TotalHeightMm;
         double wM = wMm / 1000.0;
@@ -195,7 +195,7 @@ public class ProfessionalReportDocument : IDocument
                     {
                         card.Item().Text("EKRAN ÖZETİ").FontSize(7).Bold().FontColor(Colors.Grey.Darken1);
                         InfoLine(card, "Panel sayısı", $"{total} adet");
-                        InfoLine(card, "Dizilim", $"{cols} × {rows}");
+                        InfoLine(card, "Dizilim", $"{Dizilim}");
                         InfoLine(card, "Dış ölçü", $"{wMm:N0} × {hMm:N0} mm");
                         InfoLine(card, "Ölçü", $"{wM:F2} × {hM:F2} m");
                         InfoLine(card, "Alan", $"{areaM2:F2} m²");
@@ -305,7 +305,7 @@ public class ProfessionalReportDocument : IDocument
                     .Background(Color.FromHex("#f8fafc")).Padding(6)
                     .Element(c => DrawContainedImage(c, _extras.PreviewImage, 220));
                 col.Item().PaddingTop(10).Text("Ekran matrisi").FontSize(8).Bold().FontColor(Colors.Grey.Darken1);
-                col.Item().PaddingTop(2).Text($"{cols} × {rows}").FontSize(14).Bold().FontColor(Ink);
+                col.Item().PaddingTop(2).Text($"{Dizilim}").FontSize(14).Bold().FontColor(Ink);
                 col.Item().PaddingTop(2)
                     .Text($"{wM:F2} × {hM:F2} m  ·  {areaM2:F2} m²")
                     .FontSize(9).FontColor(Colors.Grey.Darken1);
@@ -411,10 +411,25 @@ public class ProfessionalReportDocument : IDocument
             }
 
             col.Item().PaddingTop(2)
-                .Text($"{Math.Max(1, _config.Cols)} × {Math.Max(1, _config.Rows)} — {ScreenTypeLabel(_extras.ScreenType)}")
+                .Text($"{Dizilim} — {ScreenTypeLabel(_extras.ScreenType)}")
                 .FontSize(9).Bold();
         });
     }
+
+    /// <summary>
+    /// Yapılandırma şemasında insan silüeti çizilsin mi (30 Ara 2026: Rabia
+    /// "PDF'teki yapılandırma görsellerinde insan silüeti olmasın" dedi).
+    /// true yapılırsa eski çizim geri gelir.
+    /// </summary>
+    private const bool PdfInsanSiluet = false;
+
+    /// <summary>
+    /// Izgara yazısı. Çoklu ekranda her ekranın ızgarası ("4 × 3 + 6 × 3"),
+    /// tek ekranda Cols × Rows.
+    /// </summary>
+    private string Dizilim => !string.IsNullOrWhiteSpace(_config.GridText)
+        ? _config.GridText!
+        : $"{Math.Max(1, _config.Cols)} × {Math.Max(1, _config.Rows)}";
 
     /// <summary>Ölçü hissi veren insan silüetinin gerçek boyu (metre).</summary>
     private const float HumanHeightM = 1.80f;
@@ -469,12 +484,12 @@ public class ProfessionalReportDocument : IDocument
                  * Ayak hizası ızgaranın alt kenarına oturur (PaddingBottom =
                  * kutunun kenarlık + iç payı).
                  */
-                row.ConstantItem(Math.Max(42f, insanH * HumanFigWRatio + 6f))
+                row.ConstantItem(PdfInsanSiluet ? Math.Max(42f, insanH * HumanFigWRatio + 6f) : 1f)
                     .AlignBottom().PaddingBottom(SchematicPad)
-                    .Element(c => DrawHuman(c, insanH));
+                    .Element(c => { if (PdfInsanSiluet) DrawHuman(c, insanH); });
             });
             col.Item().PaddingTop(10).AlignCenter()
-                .Text($"{Empty(_config.CabinModelName, "Model")}  ·  {cols} × {rows}  ·  {ScreenTypeLabel(_extras.ScreenType)}")
+                .Text($"{Empty(_config.CabinModelName, "Model")}  ·  {Dizilim}  ·  {ScreenTypeLabel(_extras.ScreenType)}")
                 .FontSize(9).FontColor(Colors.Grey.Darken1);
         });
     }
@@ -604,7 +619,7 @@ public class ProfessionalReportDocument : IDocument
     {
         int cols = Math.Max(1, _config.Cols);
         int rows = Math.Max(1, _config.Rows);
-        int total = cols * rows;
+        int total = _config.TotalCabinets > 0 ? _config.TotalCabinets : cols * rows;
         double wMm = _config.TotalWidthMm;
         double hMm = _config.TotalHeightMm;
         double wM = wMm / 1000.0;
@@ -670,7 +685,7 @@ public class ProfessionalReportDocument : IDocument
                 Kv(table, "Düzen", layout);
                 Kv(table, "Duvar (G × Y)", WallText());
                 Kv(table, "Ekran (G × Y)", $"{wM:F2} × {hM:F2} m");
-                Kv(table, "Izgara", $"{cols} × {rows}");
+                Kv(table, "Izgara", $"{Dizilim}");
                 Kv(table, "Sinyal", Empty(_extras.Resolution, dash));
                 Kv(table, "Ekran tipi", ScreenTypeLabel(_extras.ScreenType));
                 Kv(table, "Montaj", Empty(_config.AssemblyType, dash));
@@ -734,7 +749,7 @@ public class ProfessionalReportDocument : IDocument
                 AddRow(table, "Toplam çözünürlük", $"{_config.TotalResolution} piksel{mpxText}", ref alt);
                 if (viewDist > 0)
                     AddRow(table, "Önerilen izleme mesafesi", $"{viewDist:F1} m", ref alt);
-                AddRow(table, "Ünite adedi & matris", $"{total} adet ({cols} × {rows})", ref alt);
+                AddRow(table, "Ünite adedi & matris", $"{total} adet ({Dizilim})", ref alt);
                 if (_isAdmin)
                 {
                     if (ConfigurationCalculator.ConnectionTypeLabel(_config.ConnectionType) is string baglanti)

@@ -247,6 +247,31 @@ export const U_MEKAN_DUVAR = true
 export const FOTO_GIZLEME_SADECE_FOTO = true
 
 /*
+ * PDF GÖRSELİNDE İNSAN SİLÜETİ YOK (30 Ara 2026).
+ * true: tasarım ekranındaki ölçek silüeti PDF görseline girmiyor (ekranda
+ * yerinde duruyor). false: eski davranış, silüet PDF'te de çıkar.
+ */
+export const PDF_INSAN_YOK = true
+
+/*
+ * PDF GÖRSELİNDE YAN EKRANLAR (30 Ara 2026).
+ * L/U/Küp çiziminde yan ekranlar tarayıcının 3B döndürmesiyle duruyor;
+ * html2canvas bunu çizemediği için PDF'te yan ekranlar kayboluyordu.
+ * true: her 3B yüz düz çekilip ekranda göründüğü dört köşeye bükülerek
+ * görsele yapıştırılıyor. false: eski yakalama.
+ */
+export const PDF_3B_YUZLER = true
+
+/*
+ * SANAL MEKÂNDA ÇOKLU EKRAN DÜZENİ (30 Ara 2026).
+ * true: Tavanda/Zeminde bütün ekranlar aynı düzlemde yan yana yatıyor
+ * (orta ekran yatıp yan ekranlar sarkmıyor/tavanı delmiyor); Duvarda U'nun
+ * yan ekranlarının arkasında kendi duvarları var; başlıktaki tasarım ölçüsü
+ * bütün ekranların toplamı. false: eski davranış.
+ */
+export const SANAL_ODA_COKLU_DUZEN = true
+
+/*
  * İÇ MEKÂNDA ÇİZGİ YOK (Rabia, 29 Ara): tavandaki ışık şeritleri, zemin
  * derzleri ve oda köşe çizgileri kaldırıldı. Odayı kutu gibi gösteren
  * köşe gölgesi ve yüzey renkleri duruyor. true = çizgiler geri gelir.

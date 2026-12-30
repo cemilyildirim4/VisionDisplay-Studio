@@ -3,6 +3,7 @@ import { BackSide, Box3, CanvasTexture, Plane, Raycaster, RepeatWrapping, SRGBCo
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Html, Lightformer, Line, OrbitControls } from '@react-three/drei'
 import { CabinetGrid } from './Scene3D.jsx'
+import { SANAL_ODA_COKLU_DUZEN } from './featureFlags.js'
 
 /**
  * ═══════════════════════════════════════════════════════════════════════
@@ -523,6 +524,24 @@ function Sahne({
     window.addEventListener('pointercancel', birak)
   }
 
+  /*
+   * U'nun yan duvarları: yalnızca Duvarda, köşe sarılınca ('iki') ve U oda
+   * duvarlarına değmiyorsa. Oda yan duvarıyla aynı yere düşen çizilmiyor.
+   */
+  const nisDuvarlari = (() => {
+    if (!SANAL_ODA_COKLU_DUZEN || yer !== 'duvar' || koseTipi !== 'u' || kap?.kose !== 'iki') return []
+    const ekr = Array.isArray(urun?.screens) ? urun.screens : []
+    const ucEn = (s) => (Number(s?.duvar?.en) > 0 ? Number(s.duvar.en) : 0)
+    const solX = orta[0] - b.x / 2 - DUVAR_KALINLIK / 2
+    const sagX = orta[0] + b.x / 2 + DUVAR_KALINLIK / 2
+    const liste = []
+    if (!(ayar.sol && Math.abs(solX + en / 2 + DUVAR_KALINLIK / 2) < 0.03) && solX > -en / 2)
+      liste.push({ key: 'sol', x: solX, boy: Math.min(derin, Math.max(b.z, ucEn(ekr[0]))) })
+    if (!(ayar.sag && Math.abs(sagX - en / 2 - DUVAR_KALINLIK / 2) < 0.03) && sagX < en / 2)
+      liste.push({ key: 'sag', x: sagX, boy: Math.min(derin, Math.max(b.z, ucEn(ekr[ekr.length - 1]))) })
+    return liste
+  })()
+
   const buyuk = Math.max(en, boy, derin)
   return (
     <>
@@ -553,6 +572,19 @@ function Sahne({
       />
       <Oda en={en} boy={boy} derin={derin} ayar={ayar} />
       <Ekran urun={urun} konum={konum} yer={yer} onOlcu={onOlcu} onTut={tut} koseTipi={koseTipi} koseTaraf={ayar.koseTaraf} />
+      {/*
+        U'NUN YAN EKRANLARI KENDİ DUVARINA YASLI (bkz. SANAL_ODA_COKLU_DUZEN).
+        U arka duvarın ortasına oturuyor; oda duvardan genişse yan ekranlar
+        boşlukta duruyordu. Her yan ekranın arkasına, arka duvardan başlayıp
+        tavana kadar çıkan kendi duvarı çiziliyor. Boyu yan ekranın kendi
+        duvar ölçüsü (yoksa ekranın derinliği kadar).
+      */}
+      {nisDuvarlari.map((n) => (
+        <mesh key={n.key} position={[n.x, boy / 2, n.boy / 2]} castShadow receiveShadow>
+          <boxGeometry args={[DUVAR_KALINLIK, boy, n.boy]} />
+          <meshStandardMaterial color={ayar.duvarRengi} roughness={0.95} />
+        </mesh>
+      ))}
       {/* Askı telleri: ekranın üstünden tavana. */}
       {yer === 'asili' && boy - k.y - b.y > 0.02 && [-0.32, 0.32].map((o) => (
         <mesh key={o} position={[orta[0] + b.x * o, (k.y + b.y + boy) / 2, orta[2]]}>
@@ -690,6 +722,29 @@ export default function SanalOda({
 
   const { yer, dayama } = ayar
   const yatik = yer === 'tavan' || yer === 'zemin'
+  /*
+   * TAVANDA / ZEMİNDE BÜTÜN EKRANLAR AYNI DÜZLEMDE.
+   *
+   * U/L grubu olduğu gibi 90° yatırılınca orta ekran tavana/yere yatıyor,
+   * yan ekranlar ise dik kalıp aşağı sarkıyor ya da tavanı deliyordu.
+   * Yatık yerleşimde eklemler düzleşiyor: ekranlar yan yana tek düzlemde
+   * duruyor. Küp (kutu) kendi biçimiyle kalıyor.
+   */
+  const cokluDuz = SANAL_ODA_COKLU_DUZEN && yatik && Array.isArray(urun?.screens) && urun.screens.length > 1 && urun.grupTipi !== 'kutu'
+  const sahneUrun = useMemo(
+    () => (cokluDuz ? { ...urun, screens: urun.screens.map((s) => ({ ...s, yon: 0, yuvarlakSag: false })) } : urun),
+    [cokluDuz, urun],
+  )
+  /*
+   * BAŞLIKTAKİ TASARIM ÖLÇÜSÜ BÜTÜN EKRANLARIN TOPLAMI: enler toplanıyor,
+   * boy en yüksek ekranınki. Eskiden önden görünen genişlik yazıyordu; U'da
+   * bu yalnızca orta ekranın eniydi.
+   */
+  const toplamOlcu = (() => {
+    const ekr = Array.isArray(urun?.screens) ? urun.screens.filter((s) => Number(s?.wm) > 0) : []
+    if (!SANAL_ODA_COKLU_DUZEN || ekr.length < 2) return { w: enM, h: boyM }
+    return { w: ekr.reduce((t, s) => t + Number(s.wm), 0), h: Math.max(...ekr.map((s) => Number(s.hm) || 0)) }
+  })()
   /* L/U yalnızca arka duvara takılınca köşeyi sarıyor. */
   const koseTipi = yer === 'duvar' && (kose === 'l' || kose === 'u') ? kose : null
 
@@ -763,7 +818,7 @@ export default function SanalOda({
       <header className="flex shrink-0 items-center gap-3 border-b border-neutral-200 px-4 py-2.5 dark:border-[#2c333f]">
         <b className="text-[16px] font-semibold">{t('oda.baslik')}</b>
         <span className="hidden text-[13px] text-neutral-500 sm:inline dark:text-neutral-400">
-          {t('sanal.tasarim')}: {cm(enM)} × {cm(boyM)} cm
+          {t('sanal.tasarim')}: {cm(toplamOlcu.w)} × {cm(toplamOlcu.h)} cm
         </span>
         <button
           type="button"
@@ -783,7 +838,7 @@ export default function SanalOda({
               boy={boy}
               derin={derin}
               ayar={ayar}
-              urun={urun}
+              urun={sahneUrun}
               k={k}
               b={b}
               kap={kap}

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import CurvedScreen from './CurvedScreen.jsx'
-import { BIRLESIM_DUVARA_SIGAR } from './featureFlags.js'
+import { BIRLESIM_DUVARA_SIGAR, PDF_INSAN_YOK } from './featureFlags.js'
 import LedDotsCanvas from './LedDotsCanvas.jsx'
 import { viewingDistanceFor } from './viewingDistance.js'
 import { DEFAULT_CONTENT_SRC, LED_GRADIENT, LED_LIT_FILTER, LED_SHEEN, ledDotSize, L_KIRILMA_PCT, L_KACIS_ORANI } from './content.js'
@@ -991,6 +991,8 @@ export function HumanSilhouette({ height, showMeasure = true }) {
      * flexShrink:0 da bu kutunun dış flex akışında daralmasını engeller.
      */
     <div
+      /* PDF görseline girmiyor (bkz. PDF_INSAN_YOK); ekranda yerinde duruyor. */
+      data-pdf-gizle={PDF_INSAN_YOK ? '' : undefined}
       style={{
         position: 'relative',
         height,

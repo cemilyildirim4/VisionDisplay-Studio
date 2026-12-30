@@ -47,6 +47,13 @@ public class PdfReportRequestDto : CreateConfigurationDto
     /// </summary>
     public List<string>? ArImagesBase64 { get; set; }
 
+    /// <summary>
+    /// Çoklu ekranda (L/U/Küp) her ekranın kendi ızgarası. Birden fazla ekran
+    /// geldiğinde ölçü, kabin, alan ve fiyat hepsinin toplamından hesaplanır;
+    /// boş ya da tek ekransa eski yol (Cols × Rows) geçerli.
+    /// </summary>
+    public List<PdfScreenGridDto>? Screens { get; set; }
+
     /// <summary>PDF anındaki kampanya. İndirim tutarı istemciden alınmaz.</summary>
     public int? CampaignId { get; set; }
 
@@ -97,4 +104,16 @@ public class PdfReportRequestDto : CreateConfigurationDto
 
     private static byte[]? DecodePreview(string? raw) =>
         PreviewImageCodec.Decode(raw, MaxPreviewBytes);
+}
+
+/// <summary>Çoklu ekran raporunda tek bir ekranın ızgarası.</summary>
+public class PdfScreenGridDto
+{
+    [Range(1, 50)]
+    public int Cols { get; set; }
+
+    [Range(1, 50)]
+    public int Rows { get; set; }
+
+    public bool Portrait { get; set; }
 }
