@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, U_MEKAN_DUVAR, FOTO_GIZLEME_SADECE_FOTO, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, U_MEKAN_DUVAR, FOTO_GIZLEME_SADECE_FOTO, L_KANAT_KADRAJA_SIGAR, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -4545,7 +4545,48 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     if (!(aci >= 60 && aci <= 179)) return 0
     const yanM = ekranParcalari[0].wm || 0
     const phi = ((180 - aci) * Math.PI) / 180
-    return yanM * (Math.max(0, Math.cos(phi)) + 0.5 * Math.sin(phi))
+    const taban = yanM * (Math.max(0, Math.cos(phi)) + 0.5 * Math.sin(phi))
+    /*
+     * KANADIN GERÇEK İZDÜŞÜMÜ SIĞSIN (bkz. featureFlags L_KANAT_KADRAJA_SIGAR).
+     * Yarım kanat payı perspektifi saymıyordu: öne gelen kanat yakın ucunda
+     * birkaç kat büyüyor ve tuvalden taşıyordu (Rabia: "sağ duvarın hepsi
+     * görünmüyor"). Kanat, mekânda çizildiği hesapla (lKoseGeometri) iki
+     * köşe için de ölçülüyor; sığmıyorsa pay büyütülüp kamera geri çekiliyor.
+     */
+    if (!L_KANAT_KADRAJA_SIGAR || !(tuvalBoyut.w > 0) || !(tuvalBoyut.h > 0)) return taban
+    const ikinciM = ekranParcalari[1]?.wm || 0
+    const boyM = Math.max(ekranParcalari[0].hm || 0, ekranParcalari[1]?.hm || 0)
+    if (!(yanM > 0) || !(ikinciM > 0) || !(boyM > 0)) return taban
+    const duvarHm = Math.max(0.1, Number(height) || 0)
+    const kenarX = tuvalBoyut.w * 0.03
+    const kenarY = tuvalBoyut.h * 0.03
+    const sigar = (tasma) => {
+      const olcek = mekanOlcegi(tuvalBoyut.w, tuvalBoyut.h, mekanDuvarWm + 2 * tasma, duvarHm)
+      if (!(olcek > 0)) return true
+      for (const kose of ['sol', 'sag']) {
+        const g = lKoseGeometri({
+          tuvalW: tuvalBoyut.w,
+          tuvalH: tuvalBoyut.h,
+          pxPerM: olcek,
+          duvarWm: mekanDuvarWm,
+          duvarHm,
+          kose,
+          onM: kose === 'sol' ? ikinciM : yanM,
+          yanM: kose === 'sol' ? yanM : ikinciM,
+          boyM,
+          gozM: scene === SALON_ID ? 1.6 : null,
+          kirilmaDerece: aci,
+        })
+        if (!g) continue
+        for (const q of [...g.on.koseler, ...g.yan.koseler]) {
+          if (q.x < kenarX || q.x > tuvalBoyut.w - kenarX || q.y < kenarY || q.y > tuvalBoyut.h - kenarY) return false
+        }
+      }
+      return true
+    }
+    let tasma = taban
+    for (let i = 0; i < 60 && !sigar(tasma); i++) tasma += 0.1 * Math.max(yanM, ikinciM)
+    return tasma
   })()
   /* Şehir meydanı (park): kamera ve ölçek (bkz. meydanKamera.js). */
   const meydanKam = fotoSahne?.meydanPark

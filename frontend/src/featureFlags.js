@@ -247,6 +247,15 @@ export const U_MEKAN_DUVAR = true
 export const FOTO_GIZLEME_SADECE_FOTO = true
 
 /*
+ * L KANADI MEKÂNDA KADRAJA SIĞIYOR (30 Ara 2026).
+ * İki ekranlı L'de yan kanat perspektifle öne geliyor; mekân kamerası
+ * taşmayı yarım kanat sayıyordu ve sağ kanat tuvalden taşıyordu.
+ * true: kanadın gerçek izdüşümü kadraja girene kadar kamera geri çekiliyor.
+ * false: eski davranış.
+ */
+export const L_KANAT_KADRAJA_SIGAR = true
+
+/*
  * PDF GÖRSELİNDE İNSAN SİLÜETİ YOK (30 Ara 2026).
  * true: tasarım ekranındaki ölçek silüeti PDF görseline girmiyor (ekranda
  * yerinde duruyor). false: eski davranış, silüet PDF'te de çıkar.
