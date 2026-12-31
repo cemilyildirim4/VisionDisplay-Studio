@@ -2252,6 +2252,14 @@ const dict = {
   'exp.notGiven': { tr: 'Belirtilmedi', en: 'Not provided', ar: 'غير محدد' },
 
   // ---------- Teknik Özellikler / Bileşenler ----------
+  /* Üst paneldeki düğmenin yazısı (Rusçada kısa; pencere başlığı sp.title). */
+  'uyari.parcaYok': { tr: 'Seçilen konfigürasyon için veritabanında uygun {0} bulunamadı.', en: 'No suitable item in the database for this configuration: {0}.', ar: 'لا يوجد في قاعدة البيانات عنصر مناسب لهذا التكوين: {0}.' },
+  'parca.psu': { tr: 'Güç Kaynağı', en: 'power supply', ar: 'مزود الطاقة' },
+  'parca.alici': { tr: 'Alıcı Kart', en: 'receiving card', ar: 'بطاقة الاستقبال' },
+  'parca.islemci': { tr: 'İşlemci', en: 'processor', ar: 'المعالج' },
+  'parca.minipc': { tr: 'Mini PC', en: 'Mini PC', ar: 'Mini PC' },
+  'parca.patch': { tr: 'Patch Kablosu', en: 'patch cable', ar: 'كابل التوصيل' },
+  'sp.dugme': { tr: 'Teknik Özellikler', en: 'Specifications', ar: 'المواصفات' },
   'sp.title': { tr: 'Teknik Özellikler', en: 'Specifications', ar: 'المواصفات' },
   'sp.subtitle': { tr: 'Konfigürasyona ait teknik detaylar ve bileşen bilgileri', en: 'Technical details and component information for this configuration', ar: 'تفاصيل فنية ومعلومات المكونات لهذه التهيئة' },
   'sp.secScreenDesc': { tr: 'Fiziksel ekran ölçüleri ve temel görüntü özellikleri', en: 'Physical screen dimensions and basic display properties', ar: 'أبعاد الشاشة الفعلية وخصائص العرض الأساسية' },

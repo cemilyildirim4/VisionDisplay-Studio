@@ -3225,11 +3225,18 @@ function App({ theme, onToggleTheme: temaDegistir }) {
         }
         etiketler.forEach((e) => { e.style.display = 'inline' })
         const yaziliEn = icerikEni()
+        /*
+         * ŞERİT GERÇEKTEN TAŞIYOR MU. Çocukların toplamı dil ve profil
+         * düğmelerini saymıyordu (kutuları display: contents, eni 0); Rusçada
+         * yazılar açık kalıp profil sağdan taşıyordu. Şeridin kendi kaydırma
+         * eni her şeyi sayıyor.
+         */
+        const tasiyor = serit.scrollWidth > serit.clientWidth + 1
         etiketler.forEach((e) => { e.style.display = 'none' })
         const sadeEn = icerikEni()
         etiketler.forEach((e) => { e.style.display = '' })
         /* 10 piksel pay: offsetWidth tam sayıya yuvarlıyor, gerçek düzen kesirli. */
-        ata(setAracYazisi, aracYaziRef.current, yaziliEn > sadeEn && yaziliEn <= serit.clientWidth - 10)
+        ata(setAracYazisi, aracYaziRef.current, yaziliEn > sadeEn && yaziliEn <= serit.clientWidth - 10 && !tasiyor)
       }
       const bicim = getComputedStyle(antet)
       const icEn =
@@ -3335,6 +3342,17 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     hasMiniPc,
     enabled: sunucuModeli,
   })
+  /*
+   * SUNUCU MESAJI TÜRKÇE GELİYOR ("... uygun Güç Kaynağı bulunamadı.").
+   * Bilinen parça mesajları seçili dile çevriliyor (bant ve Teknik
+   * Özellikler); bilinmeyen mesaj olduğu gibi kalıyor.
+   */
+  const hwMatchMetni = (() => {
+    if (!hwMatchError || lang === 'tr') return hwMatchError
+    const PARCA = { 'Güç Kaynağı': 'psu', 'Alıcı Kart': 'alici', 'İşlemci': 'islemci', 'Mini PC': 'minipc', 'Patch Kablosu': 'patch' }
+    const r = /^Seçilen konfigürasyon için veritabanında uygun (.+) bulunamadı\.?$/.exec(String(hwMatchError))
+    return r && PARCA[r[1]] ? t('uyari.parcaYok').replace('{0}', t('parca.' + PARCA[r[1]])) : hwMatchError
+  })()
   const campaignQuote = useCampaignQuote({
     hardwareSubtotal: hwPreview?.hardwareSubtotal,
     laborCost: hwPreview?.laborCost,
@@ -13752,7 +13770,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
           <span className="w-px h-6 bg-neutral-200 dark:bg-[#2c333f] mx-1 hidden xl:block" />
 
           {/* Teknik Özellikler (Bileşenler de içinde) */}
-          <IconButton yazi={aracYazisi || dikeyTel} active={hasModel} pasifNot={t('tool.modelGerek')} label={t('sp.title')} onClick={() => hasModel && setSpecsOpen(true)}>
+          <IconButton yazi={aracYazisi || dikeyTel} active={hasModel} pasifNot={t('tool.modelGerek')} label={t('sp.dugme')} onClick={() => hasModel && setSpecsOpen(true)}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M5 6h14M5 12h14M5 18h9" />
             </svg>
@@ -13830,10 +13848,12 @@ function App({ theme, onToggleTheme: temaDegistir }) {
         duruyordu. Kapatma kararı MESAJA bağlı: başka bir sorun çıkarsa
         bant yeniden açılıyor, aynı sorun için ikinci kez açılmıyor.
       */}
-      {hasModel && hwMatchError && hwMatchError !== kapatilanUyari && (
+      {hasModel && hwMatchError && hwMatchError !== kapatilanUyari && (() => {
+        const uyariMetni = hwMatchMetni
+        return (
         <div className="flex items-center gap-3 px-3 sm:px-6 lg:px-10 py-1 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-900 text-[11.5px] leading-tight text-amber-900 dark:text-amber-200">
-          <div className="min-w-0 flex-1 truncate" title={`${t('uyari.donanim')} ${hwMatchError} ${t('uyari.donanimNeYap')}`}>
-            <strong className="font-semibold">{t('uyari.donanim')}</strong> {hwMatchError}{' '}
+          <div className="min-w-0 flex-1 truncate" title={`${t('uyari.donanim')} ${uyariMetni} ${t('uyari.donanimNeYap')}`}>
+            <strong className="font-semibold">{t('uyari.donanim')}</strong> {uyariMetni}{' '}
             <span className="opacity-80">{t('uyari.donanimNeYap')}</span>
           </div>
           <button
@@ -13846,7 +13866,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
             ×
           </button>
         </div>
-      )}
+        )
+      })()}
 
       {/* Gövde */}
       {/* yatay-kap: telefon yatayken iki sütun — bkz. index.css */}
@@ -18783,7 +18804,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
         kioskKod={kioskVar && surukleAktif ? kioskKod : null}
         toplam={tasarimToplami}
         preview={hwPreview}
-        matchError={hwMatchError}
+        matchError={hwMatchMetni}
         campaignPreview={campaignQuote.preview}
         campaignRewardId={campaignQuote.rewardOptionId}
         onCampaignReward={campaignQuote.selectReward}
@@ -19374,8 +19395,19 @@ function FlagDE() {
   )
 }
 
+/* Rusya bayrağı: beyaz, mavi, kırmızı yatay şerit. */
+function FlagRU() {
+  return (
+    <svg viewBox="0 0 60 40" preserveAspectRatio="xMidYMid slice" className="w-full h-full block">
+      <rect width="60" height="13.34" fill="#fff" />
+      <rect y="13.33" width="60" height="13.34" fill="#0039A6" />
+      <rect y="26.66" width="60" height="13.34" fill="#D52B1E" />
+    </svg>
+  )
+}
+
 // Bayraklar dil kodlarıyla eşleştirilir; dil listesi i18n.js'ten gelir
-const FLAGS = { tr: FlagTR, en: FlagGB, ar: FlagSA, de: FlagDE }
+const FLAGS = { tr: FlagTR, en: FlagGB, ar: FlagSA, de: FlagDE, ru: FlagRU }
 
 function LanguageSelect({ value, onChange }) {
   const { t } = useLang()
