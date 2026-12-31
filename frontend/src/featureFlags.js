@@ -407,3 +407,12 @@ export const KOSE_U_ORTA_SOLA = true
  * ekranın KENDİ duvarına dönüyor. false = toplam duvar kalır.
  */
 export const DUVAR_SILINCE_GIDER = true
+
+/*
+ * EKRAN DİZİLİMİ (Rabia, 31 Ara 2026). Sol panelde "Ekranlara böl / Her ekran
+ * ayrı"nın altında "Ekranlar nasıl dizilsin?": Yan yana | Üst üste | Izgara.
+ * Üst üstede ekranlar aynı duvarda alt alta, enleri eşit; ızgarada sütun × satır
+ * kadar ekran. Görsel bölünmesi dizilişe göre. L, U, Küp ve köşe duvarlara
+ * dokunulmuyor. false = yalnızca yan yana (eski davranış), seçim görünmez.
+ */
+export const DIZILIM_SECIMI = true

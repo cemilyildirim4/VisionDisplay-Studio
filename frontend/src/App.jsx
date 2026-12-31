@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, U_MEKAN_DUVAR, FOTO_GIZLEME_SADECE_FOTO, L_KANAT_KADRAJA_SIGAR, U_EKRAN_BIRLESIK, L_NIS_YOK, FOTO_HIZLI_YERLESIM, DUVAR_SABIT, DUVAR_SILINCE_GIDER, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, U_MEKAN_DUVAR, FOTO_GIZLEME_SADECE_FOTO, L_KANAT_KADRAJA_SIGAR, U_EKRAN_BIRLESIK, L_NIS_YOK, FOTO_HIZLI_YERLESIM, DUVAR_SABIT, DUVAR_SILINCE_GIDER, DIZILIM_SECIMI, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -2965,6 +2965,11 @@ function App({ theme, onToggleTheme: temaDegistir }) {
      * eni ekran sayısına bölünüyor, her ekran aynı dizilime iniyor
      * (bkz. duvariPaylastir — yön kuralı da aynı).
      */
+    /* Üst üste: duvarın boyu ekran sayısına bölünüyor; ızgara: sütun × satıra. */
+    if (dizilim) {
+      duvariPaylastir(izgaraSut, dizilim === 'ust' ? ekranParcalari.length : izgaraSat)
+      return
+    }
     if (ayriDuvar) {
       herEkraniDuvarinaSigdir()
       return
@@ -3552,7 +3557,26 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * fotoğrafta ölçü işaretlenen alandan geliyor.
    * ═══════════════════════════════════════════════════════════════════
    */
-  const ayriDuvar = ekranParcalari.length > 1 && grup?.tip !== 'kutu' && !(scene === 'ozel' && ozelSahne)
+  /*
+   * EKRAN DİZİLİMİ (bkz. DIZILIM_SECIMI): 'ust' (alt alta) ya da 'izgara'.
+   * Yalnızca düz birleşimde; L, U, küp ve köşe duvarlarda yok (null).
+   * Bu dizilişlerde duvar TEK ve ortak: ekranlar aynı duvarda.
+   */
+  const dizilim =
+    DIZILIM_SECIMI &&
+    grup &&
+    grup.tip !== 'kutu' &&
+    !grup.koseDuvar &&
+    (grup.dizilim === 'ust' || grup.dizilim === 'izgara') &&
+    (grup.uyeler?.length || 0) > 1 &&
+    ekranParcalari.length > 1 &&
+    !(scene === 'ozel' && ozelSahne) &&
+    yerlesimSekli(grup, grupTipi) === 'duz'
+      ? grup.dizilim
+      : null
+  const izgaraSut = dizilim === 'izgara' ? Math.max(1, grup?.izgara?.sut || 1) : 1
+  const izgaraSat = dizilim === 'izgara' ? Math.max(1, grup?.izgara?.sat || 1) : 1
+  const ayriDuvar = ekranParcalari.length > 1 && grup?.tip !== 'kutu' && !(scene === 'ozel' && ozelSahne) && !dizilim
   /* KÖŞE DUVARLAR: her ekran kendi duvarında, duvarlar 90° (bkz. KoseDuvarlar2D). */
   const koseDuvarKipi =
     KOSE_DUVARLAR && !!grup?.koseDuvar && ayriDuvar && (ekranParcalari.length === 2 || ekranParcalari.length === 3)
@@ -3779,7 +3803,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * satır sayısı en büyüğüne eşitleniyordu; 1×1'lik ekran 4×4'lük
    * komşusuyla aynı yükseklikte çiziliyordu.
    */
-  const ekranSeridi = (() => {
+  const ekranSeridiHam = (() => {
     const uyeler = Array.isArray(grup?.uyeler) ? grup.uyeler : null
     if (!uyeler || uyeler.length < 2) return ekranParcalari
     const uyeSayisi = uyeler.length
@@ -3863,6 +3887,63 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       return sol || sag ? { ...p, yuvarlakSol: sol, yuvarlakSag: sag } : p
     })
   })()
+
+  /*
+   * ÜST ÜSTE / IZGARA YERLEŞİMİ — her ekranın dizilişteki sol üst köşesi
+   * (dizX, dizY, metre) ve dizilişin toplam kutusu (dizEn, dizBoy). Çizenler
+   * (2D, mekânlar, 3D) bu alanları görünce ekranı oraya koyuyor. Sıra
+   * birleşimin sırası: üst üstede 1. ekran en üstte, ızgarada soldan sağa,
+   * yukarıdan aşağı.
+   */
+  const ekranSeridi = (() => {
+    if (!dizilim) return ekranSeridiHam
+    const uyeler = grup.uyeler.map((id) => ekranSeridiHam.find((x) => x.id === id)).filter(Boolean)
+    if (uyeler.length < 2) return ekranSeridiHam
+    const harita = new Map()
+    let enM = 0
+    let boyM = 0
+    if (dizilim === 'ust') {
+      let y = 0
+      for (const u of uyeler) {
+        harita.set(u.id, { dizX: 0, dizY: y })
+        y += u.hm || 0
+        enM = Math.max(enM, u.wm || 0)
+      }
+      boyM = y
+    } else {
+      const sutEn = []
+      const satBoy = []
+      uyeler.forEach((u, k) => {
+        const c = k % izgaraSut
+        const r = Math.floor(k / izgaraSut)
+        sutEn[c] = Math.max(sutEn[c] || 0, u.wm || 0)
+        satBoy[r] = Math.max(satBoy[r] || 0, u.hm || 0)
+      })
+      const xs = [0]
+      const ys = [0]
+      sutEn.forEach((w, i) => (xs[i + 1] = xs[i] + w))
+      satBoy.forEach((h, i) => (ys[i + 1] = ys[i] + h))
+      uyeler.forEach((u, k) => harita.set(u.id, { dizX: xs[k % izgaraSut], dizY: ys[Math.floor(k / izgaraSut)] }))
+      enM = xs[sutEn.length]
+      boyM = ys[satBoy.length]
+    }
+    return ekranSeridiHam
+      .filter((x) => harita.has(x.id))
+      .map((x) => ({
+        ...x,
+        ...harita.get(x.id),
+        dizEn: enM,
+        dizBoy: boyM,
+        yon: 0,
+        cizimYon: undefined,
+        olcek: 1,
+        solKirim: 0,
+        sagKirim: 0,
+        yuvarlakSol: false,
+        yuvarlakSag: false,
+      }))
+  })()
+  const dizKutu = dizilim && ekranSeridi[0]?.dizEn > 0 ? { en: ekranSeridi[0].dizEn, boy: ekranSeridi[0].dizBoy } : null
 
   /*
    * Fotoğraf akışında ekranlar tek tek yerleşiyor ve her biri kendi
@@ -3976,13 +4057,16 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       )
     : null
   const tekDuranlar = ekranParcalari.filter((x) => !(grupKapladigi && grupUyeId.includes(x.id)))
-  const kaplananEn =
-    (grupKapladigi?.enM || 0) + tekDuranlar.reduce((t, x) => t + (x.wm || 0), 0)
-  const kaplananBoy = Math.max(
-    grupKapladigi?.boyM || 0,
-    ...tekDuranlar.map((x) => x.hm || 0),
-    0,
-  )
+  const kaplananEn = dizKutu
+    ? dizKutu.en
+    : (grupKapladigi?.enM || 0) + tekDuranlar.reduce((t, x) => t + (x.wm || 0), 0)
+  const kaplananBoy = dizKutu
+    ? dizKutu.boy
+    : Math.max(
+        grupKapladigi?.boyM || 0,
+        ...tekDuranlar.map((x) => x.hm || 0),
+        0,
+      )
 
   const tasarimWm = cokluAktif ? kaplananEn : ekranWm
   const tasarimHm = cokluAktif ? kaplananBoy : ekranHm
@@ -4864,7 +4948,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    */
   const mekanKanatlari = (() => {
     const uyeler = Array.isArray(grup?.uyeler) ? grup.uyeler : null
-    if (uyeler && uyeler.length > 1) {
+    if (uyeler && uyeler.length > 1 && !dizilim) {
       const dizi = ekranSeridi
         .filter((e) => uyeler.includes(e.id) && Number.isFinite(e.yon))
         .map((e) => ({
@@ -6967,12 +7051,12 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * Duvar girilmemişse (0) dokunulmuyor: bölünecek bir ölçü yok.
    * ───────────────────────────────────────────────────────────────────────
    */
-  const duvariPaylastir = (adet) => {
+  const duvariPaylastir = (adet, boyAdet = 1) => {
     const m = selectedModel || previewModel
     const duvarW = Number(width) || 0
     const duvarH = Number(height) || 0
     if (!m || !(adet > 0) || !(duvarW > 0) || !(duvarH > 0)) return
-    const secenek = yerlesimSecenekleri(m, duvarW / adet, duvarH)
+    const secenek = yerlesimSecenekleri(m, duvarW / adet, duvarH / Math.max(1, boyAdet))
     if (!secenek) return
     const { yatay, dikey } = secenek
     const dikeySec = !yatay && !!dikey /* LED varsayılanı yatay; dikey yalnızca kartta seçilince */
@@ -7296,6 +7380,9 @@ function App({ theme, onToggleTheme: temaDegistir }) {
       tekGorsel: eski?.tekGorsel ?? true,
       /* Köşe duvarlar ekran eklenip çıkınca da korunuyor; şekil düğmeleri kapatıyor. */
       koseDuvar: sonTip === 'acili' ? eski?.koseDuvar || undefined : undefined,
+      /* Dizilim (üst üste / ızgara) yeniden kurulumda da korunuyor. */
+      dizilim: eski?.dizilim,
+      izgara: eski?.izgara,
       lYon: yon,
       /*
        * EKLEMLER — her komşu çift için bir kayıt.
@@ -7496,6 +7583,27 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   }, [orientation, sabitEkranlar])
 
   /*
+   * ÜST ÜSTE / IZGARADA EKRANLAR EŞİT. Üst üstede enler (sütun), ızgarada
+   * sütun ve satır elde duran ekrandan bütün ekranlara yazılıyor.
+   */
+  useEffect(() => {
+    if (!dizilim) return
+    setSabitEkranlar((l) => {
+      let degisti = false
+      const yeni = l.map((e) => {
+        const ayar = e.ayar || {}
+        const c = Math.max(1, ayar.cols || 1)
+        const r = Math.max(1, ayar.rows || 1)
+        const yr = dizilim === 'izgara' ? rows : r
+        if (c === cols && r === yr) return e
+        degisti = true
+        return { ...e, ayar: { ...ayar, cols, rows: yr } }
+      })
+      return degisti ? yeni : l
+    })
+  }, [dizilim, cols, rows, sabitEkranlar])
+
+  /*
    * DÜZ BİRLEŞİM VARSAYILAN.
    *
    * İkinci ekran eklenince hiçbir tip seçili olmuyordu: "Düz" bile
@@ -7603,6 +7711,65 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * kaldırılınca listedeki ilk ekran ele alınıyor, bırakan ekran da
    * düşüyor. İki güncelleme de işlevsel olduğu için sıraları korunuyor.
    */
+  /*
+   * DİZİLİM SEÇİMİ (bkz. DIZILIM_SECIMI). Duvar dizilişi içine alacak kadar
+   * küçükse büyüyor; büyükse olduğu gibi kalıyor.
+   */
+  const dizilimDuvari = (enM, boyM) => {
+    const yukari = (m) => Math.ceil(m * 100 - 1e-6) / 100
+    if (enM > (Number(width) || 0) + 1e-6) setWidth(Math.min(40, yukari(enM)))
+    if (boyM > (Number(height) || 0) + 1e-6) setHeight(Math.min(20, yukari(boyM)))
+  }
+  /* Izgarada ekran sayısı sütun × satır: eksik ekran elde durananın kopyası, fazlası sondan siliniyor. */
+  const izgaraSayisiniUydur = (hedef) => {
+    const liste = [...sabitEkranlar.map((e) => ({ id: e.id, sira: e.sira || 0 })), { id: aktifEkranId, sira: aktifSira || 0 }].sort(
+      (a, b) => a.sira - b.sira,
+    )
+    const n = liste.length
+    if (hedef > n) {
+      const ayar = { ...ekranAyariAnlik(), duvar: aktifDuvar ? { ...aktifDuvar } : null }
+      let sira = Math.max(...liste.map((x) => x.sira))
+      const yeni = Array.from({ length: hedef - n }, () => ({ id: yeniEkranKimligi(), sira: ++sira, oran: null, ayar: { ...ayar } }))
+      setSabitEkranlar((l) => [...l, ...yeni])
+    } else if (hedef < n) {
+      const sil = liste.filter((x) => x.id !== aktifEkranId).slice(-(n - hedef)).map((x) => x.id)
+      setSabitEkranlar((l) => l.filter((e) => !sil.includes(e.id)))
+      setGrup((g) => {
+        if (!g || !Array.isArray(g.uyeler)) return g
+        const kalan = g.uyeler.filter((id) => !sil.includes(id))
+        return { ...g, uyeler: kalan, eklemler: (g.eklemler || []).slice(0, Math.max(0, kalan.length - 1)) }
+      })
+      setGrupSecim((l) => l.filter((id) => !sil.includes(id)))
+    }
+  }
+  const dizilimSec = (v) => {
+    if (!grup) return
+    if (v === 'yan') {
+      setGrup((g) => (g ? { ...g, dizilim: 'yan' } : g))
+      return
+    }
+    const a = aktifParca
+    if (!a) return
+    if (v === 'ust') {
+      setGrup((g) => (g ? { ...g, dizilim: 'ust', koseDuvar: undefined } : g))
+      dizilimDuvari(a.wm, ekranParcalari.length * a.hm)
+      return
+    }
+    const n = ekranParcalari.length
+    const sut = grup.izgara?.sut || Math.max(1, Math.ceil(Math.sqrt(n)))
+    const sat = grup.izgara?.sat || Math.max(1, Math.ceil(n / sut))
+    setGrup((g) => (g ? { ...g, dizilim: 'izgara', koseDuvar: undefined, izgara: { sut, sat } } : g))
+    izgaraSayisiniUydur(sut * sat)
+    dizilimDuvari(sut * a.wm, sat * a.hm)
+  }
+  const izgaraDegis = (alan, v) => {
+    const iz = { sut: izgaraSut, sat: izgaraSat, [alan]: Math.max(1, Math.min(10, Math.round(Number(v)) || 1)) }
+    if (iz.sut * iz.sat < 2) return
+    setGrup((g) => (g ? { ...g, izgara: iz } : g))
+    izgaraSayisiniUydur(iz.sut * iz.sat)
+    if (aktifParca) dizilimDuvari(iz.sut * aktifParca.wm, iz.sat * aktifParca.hm)
+  }
+
   const ekraniKaldir = (id) => {
     setSoru({
       baslik: t('onay.silBaslik'),
@@ -10809,6 +10976,21 @@ function App({ theme, onToggleTheme: temaDegistir }) {
         .map((id) => ekranParcalari.find((x) => x.id === id))
         .filter((x) => x && x.wm > 0 && x.hm > 0)
       if (uyeler.length < 2) continue
+      /* Üst üste / ızgara: görsel hem enine hem boyuna bölünüyor (bkz. ekranSeridi → dizX). */
+      if (dizKutu && grup?.uyeler?.length === uyeler.length) {
+        const dz = uyeler.map((u) => ekranSeridi.find((x) => x.id === u.id))
+        if (dz.every((x) => x && Number.isFinite(x.dizX))) {
+          uyeler.forEach((u, k) => {
+            harita.set(u.id, {
+              sw: dizKutu.en / u.wm,
+              sh: dizKutu.boy / u.hm,
+              sx: dz[k].dizX / u.wm,
+              sy: dz[k].dizY / u.hm,
+            })
+          })
+          continue
+        }
+      }
       const toplamEn = uyeler.reduce((t, x) => t + x.wm, 0)
       const enBuyukBoy = Math.max(...uyeler.map((x) => x.hm))
       let akan = 0
@@ -13010,8 +13192,16 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * sınırı.
    */
   const duvarSinirli = !(scene === 'ozel' && ozelSahne) && cwM > 0 && chM > 0
-  const duvardaKalanEn = aktifDuvarOlcu ? aktifDuvarOlcu.en : Math.max(0, (Number(width) || 0) - digerlerininEni)
-  const duvardaBoy = aktifDuvarOlcu ? aktifDuvarOlcu.boy : Number(height) || 0
+  /* Üst üste: en duvarın tamamı, boy ötekilerden kalan. Izgara: duvar sütun/satıra bölünüyor. */
+  const digerlerininBoyu = ekranParcalari.filter((x) => x.id !== aktifEkranId).reduce((t, x) => t + (x.hm || 0), 0)
+  const duvardaKalanEn = dizilim
+    ? (Number(width) || 0) / izgaraSut
+    : aktifDuvarOlcu ? aktifDuvarOlcu.en : Math.max(0, (Number(width) || 0) - digerlerininEni)
+  const duvardaBoy = dizilim === 'ust'
+    ? Math.max(0, (Number(height) || 0) - digerlerininBoyu)
+    : dizilim === 'izgara'
+      ? (Number(height) || 0) / izgaraSat
+      : aktifDuvarOlcu ? aktifDuvarOlcu.boy : Number(height) || 0
   /*
    * DUVARA SIĞACAK OLAN KİOSKUN TAMAMI.
    *
@@ -13248,7 +13438,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * değiştirmiyor; kart da ekranın kendi duvarını okuyor.
    */
   const kartDuvarOlcu =
-    aktifDuvarOlcu || (ekranParcalari.length > 1 && grup?.tip !== 'kutu' ? ekranDuvari(aktifParca) : null)
+    aktifDuvarOlcu || (!dizilim && ekranParcalari.length > 1 && grup?.tip !== 'kutu' ? ekranDuvari(aktifParca) : null)
   const kartDuvarEnAz = kartDuvarOlcu
     ? Math.max(widthMin, yukariYuvarla(aktifParca?.gercekWm ?? aktifParca?.wm ?? 0))
     : duvarEnAzEn
@@ -13911,6 +14101,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                * (eklemler 90°), tek düz şerit olarak değil.
                */
               birlesimKipi={
+                !dizilim &&
                 (!koseDuvarKipi || scene !== 'none') &&
                 (grup?.tip === 'l' || grup?.tip === 'u' || grup?.tip === 'acili') &&
                 cokluAktif &&
@@ -15914,6 +16105,33 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                               <div className="mt-1 text-[12.5px] leading-snug text-neutral-500 dark:text-neutral-400">
                                 {t(grup.tekGorsel === false ? 'icerik.ayriNot' : 'icerik.bolNot')}
                               </div>
+                              {/*
+                                EKRANLAR NASIL DİZİLSİN (bkz. DIZILIM_SECIMI).
+                                Yalnızca düz birleşimde; L, U, küp ve köşe duvarda yok.
+                              */}
+                              {DIZILIM_SECIMI && grup.tip !== 'kutu' && !grup.koseDuvar && yerlesimSekli(grup, grupTipi) === 'duz' && (
+                                <div className="mt-2" data-dizilim-secimi="">
+                                  <div className="mb-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
+                                    {t('dizilim.baslik')}
+                                  </div>
+                                  <Segmented
+                                    cols={3}
+                                    value={dizilim || 'yan'}
+                                    onChange={dizilimSec}
+                                    options={[
+                                      { v: 'yan', l: t('dizilim.yan') },
+                                      { v: 'ust', l: t('dizilim.ust') },
+                                      { v: 'izgara', l: t('dizilim.izgara') },
+                                    ]}
+                                  />
+                                  {dizilim === 'izgara' && (
+                                    <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                                      <SayiKutusu etiket={t('screen.colsShort')} deger={izgaraSut} onChange={(v) => izgaraDegis('sut', v)} min={1} max={10} />
+                                      <SayiKutusu etiket={t('screen.rowsShort')} deger={izgaraSat} onChange={(v) => izgaraDegis('sat', v)} min={1} max={10} />
+                                    </div>
+                                  )}
+                                </div>
+                              )}
                               {(() => {
                                 /*
                                  * BİRLEŞİM ÖNİZLEMESİ.

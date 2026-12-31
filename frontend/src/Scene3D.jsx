@@ -1007,6 +1007,36 @@ export function CabinetGrid({ model, cols, rows, content, contentUrl, detailLeve
      * Dikey hizalama alttan (2D önizlemedeki gibi): boyları farklı ekranlar
      * tabanda buluşur.
      */
+    /*
+     * ÜST ÜSTE / IZGARA (bkz. App → ekranSeridi): ekranlar tek düzlemde,
+     * dizilişteki yerlerinde. Ortak görsel hem enine hem boyuna bölünüyor.
+     */
+    if (list.every((s) => Number.isFinite(s.dizX) && Number.isFinite(s.dizY) && s.dizEn > 0 && s.dizBoy > 0)) {
+      const en = list[0].dizEn
+      const boy = list[0].dizBoy
+      return list.map((s, k) => {
+        const w = s.wm > 0 ? s.wm : s.cols * cabW
+        const h = s.rows * cabH
+        const pay = !!s.paylasim
+        return {
+          key: k,
+          s,
+          ekran: k,
+          cols: s.cols,
+          x: s.dizX + w / 2 - en / 2,
+          /* Ekranın ortası, dizilişin ortasına göre (yan yanadaki y ile aynı anlam). */
+          y: boy / 2 - s.dizY - h / 2,
+          z: 0,
+          rot: 0,
+          uvOffset: pay ? s.dizX / en : 0,
+          uvRepeat: pay ? w / en : 1,
+          uvOffsetY: pay ? (boy - s.dizY - h) / boy : 0,
+          uvRepeatY: pay ? h / boy : 1,
+          payL: 0,
+          payR: 0,
+        }
+      })
+    }
     const uclar = list.map((s) => ekranUclari(s, cabW, curveAmount))
     const enYuksek = Math.max(...list.map((s) => s.rows * cabH))
     /*
@@ -1431,9 +1461,11 @@ function SceneContent({ model, cols, rows, content, contentUrl, onReady, screenT
     ? screens.reduce((acc, s) => acc + Math.max(1, s.cols || 1) * Math.max(1, s.rows || 1), 0)
     : cols * rows
   const detailLevel = cabinetCount > MAX_DETAILED_CABINETS ? 'low' : 'high'
-  const enYuksekRows = screens?.length
-    ? Math.max(...screens.map((s) => Math.max(1, s.rows || 1)))
-    : rows
+  const enYuksekRows = (Array.isArray(screens) && screens.length > 1 && screens.every((s) => Number.isFinite(s?.dizX) && Number.isFinite(s?.dizY) && s?.dizBoy > 0))
+    ? screens[0].dizBoy / ((model?.heightMm || 500) / 1000)
+    : screens?.length
+      ? Math.max(...screens.map((s) => Math.max(1, s.rows || 1)))
+      : rows
 
   /*
    * AR dışa aktarımı SAHNENİN TAMAMINI değil, yalnızca ÜRÜNÜ alır.
@@ -2372,7 +2404,9 @@ export default function Scene3D({ open, onClose, model, cols, rows, content, con
   })()
   const toplamW = kupOlcu
     ? Math.hypot(kupOlcu.en, kupOlcu.derin)
-    : cokluVar
+    : (Array.isArray(screens) && screens.length > 1 && screens.every((s) => Number.isFinite(s?.dizX) && Number.isFinite(s?.dizY) && s?.dizBoy > 0))
+      ? screens[0].dizEn
+      : cokluVar
       ? screens.reduce((acc, s) => {
           const u = ekranUclari(s, cabW, curveAmount)
           return acc + (u.sag.x - u.sol.x)
@@ -2380,7 +2414,9 @@ export default function Scene3D({ open, onClose, model, cols, rows, content, con
       : Math.max(1, cols) * cabW
   const toplamH = kupOlcu
     ? kupOlcu.boy
-    : cokluVar
+    : (Array.isArray(screens) && screens.length > 1 && screens.every((s) => Number.isFinite(s?.dizX) && Number.isFinite(s?.dizY) && s?.dizBoy > 0))
+      ? screens[0].dizBoy
+      : cokluVar
       ? Math.max(...screens.map((s) => Math.max(1, s.rows || 1))) * cabH
       : Math.max(1, rows) * cabH
   /*

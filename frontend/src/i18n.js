@@ -276,6 +276,10 @@ const dict = {
   'icerik.ayriGorsel': { tr: 'Her ekran ayrı', en: 'Separate per screen', ar: 'صورة لكل شاشة' },
   'icerik.ekranNo': { tr: '{n}. ekran', en: 'Screen {n}', ar: 'الشاشة {n}' },
   'icerik.birlesimUyari': { tr: 'Logo/yazıyı birleşim çizgisine koymayın.', en: 'Keep logos and text off the seam lines.', ar: 'لا تضع الشعار أو النص على خط الوصل.' },
+  'dizilim.baslik': { tr: 'Ekranlar nasıl dizilsin?', en: 'How should the screens be arranged?', ar: 'كيف تُرتَّب الشاشات؟' },
+  'dizilim.yan': { tr: 'Yan yana', en: 'Side by side', ar: 'جنبًا إلى جنب' },
+  'dizilim.ust': { tr: 'Üst üste', en: 'Stacked', ar: 'فوق بعضها' },
+  'dizilim.izgara': { tr: 'Izgara', en: 'Grid', ar: 'شبكة' },
   'icerik.boluns': { tr: 'Ekranlara böl', en: 'Split across screens', ar: 'تقسيم على الشاشات' },
   'icerik.bolNot': {
     tr: 'Tek görsel bütün ekranlara bölünerek dağıtılıyor.',

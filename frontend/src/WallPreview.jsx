@@ -1466,7 +1466,13 @@ export default function WallPreview({
      * görmek gibi). Hangi ekranın birleşik olduğu sol paneldeki çiplerde
      * zaten yazıyor; çizimde ekranlar yapışık duruyor.
      */
-    const totalWm = list.reduce((a, s) => a + s.wm, 0)
+    /*
+     * ÜST ÜSTE / IZGARA (bkz. App → ekranSeridi): her ekranın dizilişteki
+     * yeri dizX/dizY'de, toplam kutu dizEn × dizBoy. Ekranlar şeride yan yana
+     * değil o yerlere konuyor.
+     */
+    const dizKipi = list.length > 1 && list.every((s) => Number.isFinite(s.dizX) && Number.isFinite(s.dizY) && s.dizEn > 0 && s.dizBoy > 0)
+    const totalWm = dizKipi ? list[0].dizEn : list.reduce((a, s) => a + s.wm, 0)
     /*
      * GRUBUN GERÇEK ENİ — çizimdeki kısalmış en değil.
      *
@@ -1485,9 +1491,9 @@ export default function WallPreview({
      */
     const kaplanan = birlesimKipi || kupKipi ? birlesimKapladigi(list, kupKipi) : null
     /* İÇERİK ŞERİDİ ayrı: tek görsel bütün yüzlere yayılıyor, yan yana. */
-    const toplamGercekWm = list.reduce((a, s) => a + (s.gercekWm || s.wm), 0)
+    const toplamGercekWm = dizKipi ? list[0].dizEn : list.reduce((a, s) => a + (s.gercekWm || s.wm), 0)
     const grupGercekWm = kaplanan ? kaplanan.enM : toplamGercekWm
-    const maxHm = kaplanan ? kaplanan.boyM : Math.max(...list.map((s) => s.hm))
+    const maxHm = dizKipi ? list[0].dizBoy : kaplanan ? kaplanan.boyM : Math.max(...list.map((s) => s.hm))
     // Sınırlayıcı duvar: en az ekranları içerecek kadar (Genişlik/Yükseklik'ten)
     /* Duvar grubun TAMAMINI içeriyor: taşan bir parça kalmıyor. */
     /* Birleşimde şerit çizilmiyor; toplam en duvarı büyütmüyor. */
@@ -1728,14 +1734,17 @@ export default function WallPreview({
       /* Paylaşım değişse de araya pay girmiyor: ekranlar yapışık (bkz. totalWm). */
       const wPx = s.wm * pxPerM
       const gercekWPx = (s.gercekWm || s.wm) * pxPerM
+      const x0 = dizKipi ? s.dizX * pxPerM : xAcc
       const o = {
         ...s,
         wPx,
         gercekWPx,
         hPx: s.hm * pxPerM,
-        xStart: xAcc,
-        gercekXStart: gAcc,
-        center: xAcc + wPx / 2,
+        xStart: x0,
+        gercekXStart: dizKipi ? x0 : gAcc,
+        center: x0 + wPx / 2,
+        /* Üst kenar: dizilişte kendi yeri, yan yanada alta hizalı. */
+        yTop: dizKipi ? s.dizY * pxPerM : maxHpx - s.hm * pxPerM,
       }
       xAcc += wPx
       gAcc += gercekWPx
@@ -1795,6 +1804,8 @@ export default function WallPreview({
         Paylaşan ekran, görselin kendi gerçek genişliğine düşen dilimini
         gösteriyor; ötekiler görselin tamamını kendi kutusunda.
       */
+      /* Dizilişte paylaşan ekran görselin kendi yerine düşen dilimini gösteriyor. */
+      if (dizKipi && s.paylasim) return { ...kirpma, spanW: totalWpx, spanH: maxHpx, offsetX: s.xStart, offsetY: s.yTop }
       const alan = s.paylasim ? paylasimAlanlari.get(s.paylasim) : null
       const kendi = s.gercekWm || s.wm
       if (!alan || !(kendi > 0)) return { ...kirpma, spanW: cizimW, spanH: s.hPx, offsetX: 0, offsetY: 0 }
@@ -1926,7 +1937,9 @@ export default function WallPreview({
       return birlesimKipi ? (s.gercekXStart ?? s.xStart) + (s.gercekWPx ?? s.wPx) / 2 : s.center
     }
 
-    const maskePolygon = seritMaskePolygon(placed, maxHpx)
+    const maskePolygon = dizKipi
+      ? `polygon(0px 0px, ${totalWpx.toFixed(2)}px 0px, ${totalWpx.toFixed(2)}px ${maxHpx.toFixed(2)}px, 0px ${maxHpx.toFixed(2)}px)`
+      : seritMaskePolygon(placed, maxHpx)
 
     if (koseDuvarKipi && !kupKipi && !birlesimKipi && !sahneVar && (placed.length === 2 || placed.length === 3)) {
       return (
@@ -2280,7 +2293,7 @@ export default function WallPreview({
                         style={{
                           position: 'absolute',
                           left: s.xStart,
-                          top: maxHpx - s.hPx,
+                          top: s.yTop,
                           width: s.wPx,
                           height: s.hPx,
                           padding: 0,
@@ -2305,6 +2318,7 @@ export default function WallPreview({
                 {/* z2: Ekranlar (tek görselde yalnız çerçeve; diğerinde kendi içerikleri) */}
                 <div style={{ position: 'absolute', inset: 0, zIndex: 2, display: 'flex', alignItems: 'flex-end' }}>
                   {placed.map((s, i) => (
+                    <div key={i} style={dizKipi ? { position: 'absolute', left: s.xStart, top: s.yTop, width: s.wPx, height: s.hPx } : { display: 'contents' }}>
                     <Screen
                       key={i}
                       wPx={s.wPx}
@@ -2332,6 +2346,7 @@ export default function WallPreview({
                       sagKirim={s.sagKirim || 0}
                       {...icerikProplari(s)}
                     />
+                    </div>
                   ))}
                 </div>
               </div>
@@ -2441,7 +2456,9 @@ export default function WallPreview({
                   etiketler de o kadar aşağıda).
                 */}
                 {parcaCizgisi && !parcaKutulari?.length && placed.map((s, i) => {
-                  const ustKenar = stripTop + (maxHpx - s.hPx)
+                  /* Dizilişte yalnızca en üst sıranın eni yazılıyor; alttakiler üsttekinin içine düşerdi. */
+                  if (dizKipi && s.dizY > 1e-6) return null
+                  const ustKenar = stripTop + s.yTop
                   return (
                     <div
                       key={`lbl${i}`}

@@ -743,6 +743,8 @@ export default function SanalOda({
   const toplamOlcu = (() => {
     const ekr = Array.isArray(urun?.screens) ? urun.screens.filter((s) => Number(s?.wm) > 0) : []
     if (!SANAL_ODA_COKLU_DUZEN || ekr.length < 2) return { w: enM, h: boyM }
+    /* Üst üste / ızgara: dizilişin kutusu (bkz. App → ekranSeridi). */
+    if (ekr[0]?.dizEn > 0 && ekr[0]?.dizBoy > 0) return { w: ekr[0].dizEn, h: ekr[0].dizBoy }
     return { w: ekr.reduce((t, s) => t + Number(s.wm), 0), h: Math.max(...ekr.map((s) => Number(s.hm) || 0)) }
   })()
   /* L/U yalnızca arka duvara takılınca köşeyi sarıyor. */
