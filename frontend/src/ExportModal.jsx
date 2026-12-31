@@ -622,7 +622,7 @@ export default function ExportModal({
   const email = isAdmin ? (accountEmail || CONTACT.email) : (session?.firmaEposta || session?.email || '')
   const address = isAdmin ? CONTACT.address : ''
   const message = isAdmin
-    ? 'İç kullanım raporu. Alanlar admin oturumuna göre otomatik dolduruldu.'
+    ? t('exp.adminNot')
     : (session?.firmaNot || '')
   // Model seçimi onayı — zorunlu, yalnızca PDF'e not olarak geçer ('yes' | 'no')
   const [modelOnay, setModelOnay] = useState('')
@@ -1084,7 +1084,7 @@ export default function ExportModal({
         {(customer || phone || email) && (
           <div className="mb-4 rounded-xl border border-neutral-200 dark:border-[#2c333f] px-3.5 py-2.5">
             <div className="text-[11.5px] font-medium uppercase tracking-[0.06em] text-neutral-400 dark:text-neutral-500">
-              {isAdmin ? 'Admin raporu' : t('exp.company')}
+              {isAdmin ? t('exp.adminRapor') : t('exp.company')}
             </div>
             <div className="mt-0.5 text-[14px] font-semibold text-neutral-900 dark:text-neutral-100">{customer || '—'}</div>
             {(phone || email) && (
@@ -1097,7 +1097,7 @@ export default function ExportModal({
             )}
             {isAdmin && (
               <p className="mt-1.5 mb-0 text-[12.5px] text-neutral-500 dark:text-neutral-400">
-                Alanlar admin oturumuna göre doldurulur. Ek bilgi girmeniz gerekmez.
+                {t('exp.adminAciklama')}
               </p>
             )}
           </div>
