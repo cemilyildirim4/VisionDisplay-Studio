@@ -14,7 +14,7 @@
  */
 import { Screen, HumanSilhouette } from './WallPreview.jsx'
 import { useLang } from './useLang.js'
-import { KOSE_U_ORTA_SOLA } from './featureFlags.js'
+import { KOSE_U_ORTA_SOLA, KOSE_DUVAR_DUZELTME } from './featureFlags.js'
 
 
 export default function KoseDuvarlar2D({
@@ -73,7 +73,7 @@ export default function KoseDuvarlar2D({
    * duvarların SOLUNDA, onlarla çakışmadan duruyor.
    */
   const KENAR = 10
-  const ETIKET = showMeasurements && !sade ? 30 : 0
+  const ETIKET = showMeasurements && !sade ? (KOSE_DUVAR_DUZELTME ? 44 : 30) : 0
   const INSAN_M = 1.8
   const insanEn = (o) => INSAN_M * o * 0.43 + (showMeasurements && !sade ? 44 : 6)
   /*
@@ -291,12 +291,51 @@ export default function KoseDuvarlar2D({
                   leftCols={s.leftCols}
                   rightCols={s.rightCols}
                   lYon={s.lYon}
-                  solKirim={s.solKirim || 0}
-                  sagKirim={s.sagKirim || 0}
+                  solKirim={KOSE_DUVAR_DUZELTME ? 0 : s.solKirim || 0}
+                  sagKirim={KOSE_DUVAR_DUZELTME ? 0 : s.sagKirim || 0}
                   {...icerik}
                 />
               </div>
-              {showMeasurements && !sade && (
+              {showMeasurements && !sade && KOSE_DUVAR_DUZELTME && (() => {
+                /*
+                 * YAZI DUVARIN ENİNE SIĞIYOR: dar duvarda ad ve ölçü iki
+                 * satıra iniyor, gerekirse harf küçülüyor; köşede komşu
+                 * duvarın yazısıyla çakışmıyor.
+                 */
+                const ad = t('kose.duvarEtiket').replace('{n}', s.sira || i + 1)
+                const olcu = `${Math.round(d.en * 100)} × ${Math.round(d.boy * 100)} cm`
+                const tek = `${ad} · ${olcu}`
+                const kullan = wallW * 0.9
+                const tekSigar = tek.length * 13 * 0.58 <= kullan
+                const uzun = Math.max(ad.length, olcu.length)
+                const boyut = tekSigar ? 13 : Math.max(9, Math.min(13, kullan / (uzun * 0.58)))
+                return (
+                  <div
+                    data-pdf-olcu
+                    style={{
+                      position: 'absolute',
+                      left: wallW * 0.05,
+                      width: wallW * 0.9,
+                      top: wallH + 8,
+                      textAlign: 'center',
+                      fontSize: boyut,
+                      lineHeight: 1.25,
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                    }}
+                    className="text-neutral-700 dark:text-neutral-200"
+                  >
+                    {tekSigar ? tek : (
+                      <>
+                        <div>{ad}</div>
+                        <div>{olcu}</div>
+                      </>
+                    )}
+                  </div>
+                )
+              })()}
+              {showMeasurements && !sade && !KOSE_DUVAR_DUZELTME && (
                 <div
                   data-pdf-olcu
                   style={{

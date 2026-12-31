@@ -416,3 +416,12 @@ export const DUVAR_SILINCE_GIDER = true
  * dokunulmuyor. false = yalnızca yan yana (eski davranış), seçim görünmez.
  */
 export const DIZILIM_SECIMI = true
+
+/*
+ * KÖŞE DUVARLARDA PERSPEKTİF VE YAZILAR (Rabia, 31 Ara 2026).
+ * Ekran duvarla aynı gerçek perspektifte: birleşimin "sahte perspektif"
+ * daraltması (L_KIRILMA_PCT) köşe duvarda uygulanmıyor, ekran papyon gibi
+ * görünmüyor. Duvar altındaki yazı dar duvarda iki satıra iniyor ve küçülüyor,
+ * köşede komşusuyla çakışmıyor. false = eski görünüm.
+ */
+export const KOSE_DUVAR_DUZELTME = true
