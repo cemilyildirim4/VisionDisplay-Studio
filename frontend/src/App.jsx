@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, U_MEKAN_DUVAR, FOTO_GIZLEME_SADECE_FOTO, L_KANAT_KADRAJA_SIGAR, U_EKRAN_BIRLESIK, L_NIS_YOK, FOTO_HIZLI_YERLESIM, DUVAR_SABIT, DUVAR_SILINCE_GIDER, DIZILIM_SECIMI, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, U_MEKAN_DUVAR, FOTO_GIZLEME_SADECE_FOTO, L_KANAT_KADRAJA_SIGAR, U_EKRAN_BIRLESIK, L_NIS_YOK, FOTO_HIZLI_YERLESIM, DUVAR_SABIT, DUVAR_SILINCE_GIDER, DIZILIM_SECIMI, SOL_PANEL_SEKMELI, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -1436,6 +1436,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
   /* Tasarımın fareyle çevrilmiş açısı (derece); çift tıklama sıfırlıyor. */
   const [grupDonus, setGrupDonus] = useState({ yaw: 0, egim: 0 })
   const [grupTipi, setGrupTipi] = useState('acili')
+  /* Sol panel sekmesi (bkz. SOL_PANEL_SEKMELI): 'ekran' ya da 'birlesim'. */
+  const [panelSekme, setPanelSekme] = useState('ekran')
   const [grupAcisi, setGrupAcisi] = useState(180)
   /*
    * Kutunun KENDİ metni. Sayıdan ayrı tutuluyor, çünkü yazmaya başlayan
@@ -7788,6 +7790,67 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     if (aktifParca) dizilimDuvari(iz.sut * aktifParca.wm, iz.sat * aktifParca.hm)
   }
 
+  /* Şekil düğmesinin işi (Düz / L / U / Küp); eski panel ve Biçim seçimi ortak. */
+  const sekilSec = (tip) => {
+                          /* Sıra ekran numarasından geliyor, tıklama sırasından değil. */
+                          const sirali = ekranOzetleri.map((x) => x.id)
+                          /*
+                           * ŞEKİL DÜĞMELERİ ARTIK KISAYOL.
+                           *
+                           * Düğme "şu ekranlar şu şekilde birleşsin" demekti ve
+                           * şeklin istediği sayıda ekranı alıp kalanını dışarıda
+                           * bırakıyordu. Ekranlar artık her zaman birleşik; düğme
+                           * yalnızca EKLEM AÇILARINI yazıyor:
+                           *   Düz 180°, L ilk eklem 90°, U iki uç eklem 90°.
+                           * Kalan eklemler düz kalıyor, yani beş ekranla da L
+                           * kurulabiliyor. Küp kapalı bir kutu olduğu için
+                           * (beşinci yüzü kendisi ekliyor) kendi tipinde kalıyor.
+                           */
+                          if (tip !== 'kutu') {
+                            /* Küpten çıkılıyor: duvar eski ölçüsüne dönüyor. */
+                            kupDuvariniGeriAl()
+                            setGrupTipi('acili')
+                            setGrupSecim(sirali)
+                            birlesimiKur('acili', sirali, 180, lYonSecim)
+                            setGrup((g) => {
+                              if (!g || !Array.isArray(g.uyeler)) return g
+                              const eklemSayisi = Math.max(0, g.uyeler.length - 1)
+                              const aci = (j) => {
+                                if (tip === 'l') return j === 0 ? 90 : 180
+                                if (tip === 'u') return j === 0 || j === eklemSayisi - 1 ? 90 : 180
+                                return 180
+                              }
+                              return {
+                                ...g,
+                                /*
+                                 * L VE U = KÖŞE DUVARLAR (Rabia, 25 Ara 2026).
+                                 * L/U seçilince her ekran kendi duvarında
+                                 * çiziliyor (köşe duvarlar); eklem açıları
+                                 * da 90° kalıyor ki fotoğraflı mekânlar, 3D
+                                 * ve şehir meydanı aynı L/U'yu çizsin.
+                                 */
+                                /* Varsayılan düz birleşim (KOSE_DUVAR_VARSAYILAN). */
+                                koseDuvar: KOSE_DUVAR_VARSAYILAN && (tip === 'l' || tip === 'u') ? true : undefined,
+                                eklemler: Array.from({ length: eklemSayisi }, (_, j) => ({
+                                  aci: aci(j),
+                                  kose: g.eklemler?.[j]?.kose || 'yuvarlak',
+                                })),
+                              }
+                            })
+                            return
+                          }
+                          const secim = sirali.slice(0, GRUP_TAM_SAYI.kutu)
+                          setGrupTipi(tip)
+                          setGrupSecim(secim)
+                          birlesimiKur(tip, secim, grupAcisi, lYonSecim)
+                          /*
+                           * ÇİZİM GÖRÜNÜMÜNDE DUVAR KUTUNUN ÖLÇÜSÜNE
+                           * GELİYOR; mekânda kullanıcının ölçüsü kalıyor
+                           * (bkz. kupDuvarinaOturt).
+                           */
+                          if (cizimGorunumu(scene)) kupDuvarinaOturt(secim)
+  }
+
   const ekraniKaldir = (id) => {
     setSoru({
       baslik: t('onay.silBaslik'),
@@ -13553,6 +13616,24 @@ function App({ theme, onToggleTheme: temaDegistir }) {
    * uyarıyı duvaraSigma veriyor.
    */
 
+  /* Sol panelde iki sekme yalnızca birden çok ekranda (bkz. SOL_PANEL_SEKMELI). */
+  const sekmeli = SOL_PANEL_SEKMELI && hasModel && !kioskVar && ekranOzetleri.length > 1
+  const birlesimSekmesi = sekmeli && panelSekme === 'birlesim'
+  const bicimSekli = grup ? yerlesimSekli(grup, grupTipi) : null
+  const bicimSecili = !grup ? null : grup.koseDuvar ? 'kose' : bicimSekli === 'duz' ? dizilim || 'yan' : bicimSekli
+  const bicimSec = (b) => {
+    if (b === 'kose') {
+      koseDuvarlariniKur()
+      return
+    }
+    if (b === 'l' || b === 'u' || b === 'kutu') {
+      sekilSec(b)
+      return
+    }
+    if (bicimSekli !== 'duz' || grup?.koseDuvar) sekilSec('duz')
+    dizilimSec(b)
+  }
+
   return (
     <div className="bg-[#f7f9fc] dark:bg-[#0b0f16] text-[#1c1c2b] dark:text-neutral-100 font-sans">
       {/* Dik telefonda uyarı; yan çevrilince kendiliğinden kalkıyor. */}
@@ -15679,7 +15760,10 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                       )}
                       <button
                         type="button"
-                        onClick={() => !e.acik && ekraniDuzenle(e.id)}
+                        onClick={() => {
+                          if (SOL_PANEL_SEKMELI) setPanelSekme('ekran')
+                          if (!e.acik) ekraniDuzenle(e.id)
+                        }}
                         className={`flex h-full w-full flex-col gap-0.5 rounded-lg p-1 text-left transition-colors ${
                           e.acik
                             ? 'border-2 border-brand bg-brand/5 dark:bg-brand/10'
@@ -15721,6 +15805,31 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                 })}
               </ul>
 
+              {/* İKİ SEKME: seçili ekranın ayarları | bütün ekranların birleşimi. */}
+              {sekmeli && (
+                <div role="tablist" className="mt-2 grid grid-cols-2 border-b border-neutral-200 dark:border-[#2c333f]">
+                  {[
+                    ['ekran', t('ekran.no').replace('{0}', String(ekranOzetleri.find((x) => x.acik)?.sira ?? ''))],
+                    ['birlesim', t('panel.birlesim')],
+                  ].map(([k, ad]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      role="tab"
+                      aria-selected={panelSekme === k}
+                      onClick={() => setPanelSekme(k)}
+                      className={`-mb-px border-b-[3px] py-2 text-[13.5px] transition-colors ${
+                        panelSekme === k
+                          ? 'border-brand font-bold text-brand'
+                          : 'border-transparent font-semibold text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200'
+                      }`}
+                    >
+                      {ad}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {/*
                 AYARLAR — KUTULARIN ALTINDA, SEÇİLİ EKRANA AİT.
 
@@ -15730,7 +15839,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
               */}
               {(() => {
                 const acik = ekranOzetleri.find((x) => x.acik)
-                if (!acik) return null
+                if (!acik || birlesimSekmesi) return null
                 /* Gövde satırdan taşındığı gibi duruyor; oradaki adla eşleşsin. */
                 const e = acik
                 /*
@@ -15884,6 +15993,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                           )}
                         </div>
                         {/* ---- Tür ---- */}
+                        {!SOL_PANEL_SEKMELI && (
+                          <>
                         {/* Kioskta tür seçimi yok: gövdenin ekranı düzdür. */}
                         {!isVideoWall && !kioskVar && (
                           <div>
@@ -15912,6 +16023,8 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                           </div>
                         )}
 
+                          </>
+                        )}
                         {/* ---- Boyut ---- */}
                         <div>
                           <div className="mb-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
@@ -16021,6 +16134,39 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                           )}
                         </div>
 
+                        {/* ---- Yüzey (sekmeli düzende Boyut'un ardında) ---- */}
+                        {SOL_PANEL_SEKMELI && (
+                          <>
+                        {/* Kioskta tür seçimi yok: gövdenin ekranı düzdür. */}
+                        {!isVideoWall && !kioskVar && (
+                          <div>
+                            <div className="mb-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
+                              {t('panel.yuzey')}
+                            </div>
+                            <Segmented
+                              cols={3}
+                              value={etkinTur}
+                              onChange={setScreenType}
+                              options={[
+                                { v: 'flat', l: t('screen.flat') },
+                                { v: 'curved', l: t('screen.curved') },
+                                { v: 'curvedIn', l: t('screen.curvedIn') },
+                              ]}
+                            />
+                            {(etkinTur === 'curved' || etkinTur === 'curvedIn') && (
+                              <KavisAyari
+                                t={t}
+                                deger={curveAmount}
+                                onChange={setCurveAmount}
+                                icbukey={etkinTur === 'curvedIn'}
+                                genislikM={tasarimWm}
+                              />
+                            )}
+                          </div>
+                        )}
+
+                          </>
+                        )}
                         {/* ---- İçerik ---- */}
                         <div>
                           <div className="mb-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
@@ -16112,7 +16258,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                             "bu görsel kaç ekrana yayılacak". Tek ekranda
                             paylaşılacak bir şey olmadığı için hiç çıkmıyor.
                           */}
-                          {grup && grup.uyeler?.length > 1 && (
+                          {!sekmeli && grup && grup.uyeler?.length > 1 && (
                             <div className="mt-2">
                               <Segmented
                                 cols={2}
@@ -16133,7 +16279,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                               {DIZILIM_SECIMI && grup.tip !== 'kutu' && !grup.koseDuvar && yerlesimSekli(grup, grupTipi) === 'duz' && (
                                 <div className="mt-2" data-dizilim-secimi="">
                                   <div className="mb-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
-                                    {t('dizilim.baslik')}
+                                    {t('dizilimSec.baslik')}
                                   </div>
                                   <Segmented
                                     cols={3}
@@ -16284,7 +16430,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                 Birleştirecek ikinci bir ekran yoksa bölümün de işi yok.
               */}
               {/* Kioskta tek ekran var: birleştirilecek ikinci ekran yok. */}
-              {hasModel && !kioskVar && ekranOzetleri.length > 1 && (
+              {hasModel && !kioskVar && ekranOzetleri.length > 1 && (!sekmeli || birlesimSekmesi) && (
                 /*
                   BÖLÜM TEK SATIRA İNDİ.
 
@@ -16295,10 +16441,57 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                   ile "Ayır" bir satır. JSX sırası değişmediği için okuma
                   sırası (ekran okuyucu, sekme) aynı kaldı.
                 */
-                <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg border border-neutral-200 dark:border-[#2c333f] p-1.5">
-                  <div className="order-1 shrink-0 text-[12px] font-semibold text-neutral-700 dark:text-neutral-200">
-                    {t('yerlesim.baslik')}
+                <div
+                  className={
+                    sekmeli
+                      ? 'mt-2 flex flex-col gap-3 rounded-lg border border-neutral-200 dark:border-[#2c333f] p-3'
+                      : 'mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg border border-neutral-200 dark:border-[#2c333f] p-1.5'
+                  }
+                >
+                  <div
+                    className={
+                      sekmeli
+                        ? 'order-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400'
+                        : 'order-1 shrink-0 text-[12px] font-semibold text-neutral-700 dark:text-neutral-200'
+                    }
+                  >
+                    {t(sekmeli ? 'panel.bicim' : 'yerlesim.baslik')}
                   </div>
+                  {/* BİÇİM — yerleşim ve dizilim tek seçimde, her biri küçük çizimli (bkz. BicimSimgesi). */}
+                  {sekmeli && (
+                    <div className="order-1 grid w-full grid-cols-4 gap-1.5" role="radiogroup" aria-label={t('panel.bicim')}>
+                      {[
+                        ['yan', t('dizilim.yan'), false, DIZILIM_SECIMI || true],
+                        ['ust', t('dizilim.ust'), false, DIZILIM_SECIMI],
+                        ['izgara', t('dizilim.izgara'), false, DIZILIM_SECIMI],
+                        ['l', t('yerlesim.l'), ekranOzetleri.length < (GRUP_EN_AZ.l || 2), true],
+                        ['u', t('yerlesim.u'), ekranOzetleri.length < (GRUP_EN_AZ.u || 2), true],
+                        ['kutu', t('yerlesim.kutu'), ekranOzetleri.length < (GRUP_EN_AZ.kutu || 2), true],
+                        ['kose', t('yerlesim.kose'), ekranOzetleri.length < 2 || ekranOzetleri.length > 3, KOSE_DUVARLAR],
+                      ]
+                        .filter((x) => x[3])
+                        .map(([b, ad, kapali]) => (
+                          <button
+                            key={b}
+                            type="button"
+                            role="radio"
+                            aria-checked={bicimSecili === b}
+                            disabled={kapali}
+                            onClick={() => bicimSec(b)}
+                            className={`flex flex-col items-center gap-1 rounded-lg px-1 pb-1.5 pt-2 text-[11.5px] font-semibold leading-tight transition-colors disabled:opacity-40 ${
+                              b === 'kose' ? 'col-span-2' : ''
+                            } ${
+                              bicimSecili === b
+                                ? 'border-2 border-brand bg-brand/10 text-brand'
+                                : 'border border-neutral-300 text-neutral-600 enabled:hover:border-brand enabled:hover:text-brand dark:border-[#39414f] dark:text-neutral-300'
+                            }`}
+                          >
+                            <BicimSimgesi tur={b} />
+                            {ad}
+                          </button>
+                        ))}
+                    </div>
+                  )}
 
                   {/*
                     ÇİP SEÇİMİ KALKTI — EKRANLAR HER ZAMAN BİRLEŞİK.
@@ -16324,6 +16517,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                     grupTipi), yani düğme hiçbir şeyi değiştirmiyordu ama
                     sürekli seçili görünen tek düğme oydu.
                   */}
+                  {!sekmeli && (
                   <div className="order-1 grid min-w-0 flex-1 grid-cols-2 gap-0.5">
                     {['duz', 'l', 'u', 'kutu'].map((tip) => (
                       <button
@@ -16359,65 +16553,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                         */
                         /* Küp dört yüz ister; ötekiler iki ekrandan sonra serbest. */
                         disabled={ekranOzetleri.length < (GRUP_EN_AZ[tip] || 2)}
-                        onClick={() => {
-                          /* Sıra ekran numarasından geliyor, tıklama sırasından değil. */
-                          const sirali = ekranOzetleri.map((x) => x.id)
-                          /*
-                           * ŞEKİL DÜĞMELERİ ARTIK KISAYOL.
-                           *
-                           * Düğme "şu ekranlar şu şekilde birleşsin" demekti ve
-                           * şeklin istediği sayıda ekranı alıp kalanını dışarıda
-                           * bırakıyordu. Ekranlar artık her zaman birleşik; düğme
-                           * yalnızca EKLEM AÇILARINI yazıyor:
-                           *   Düz 180°, L ilk eklem 90°, U iki uç eklem 90°.
-                           * Kalan eklemler düz kalıyor, yani beş ekranla da L
-                           * kurulabiliyor. Küp kapalı bir kutu olduğu için
-                           * (beşinci yüzü kendisi ekliyor) kendi tipinde kalıyor.
-                           */
-                          if (tip !== 'kutu') {
-                            /* Küpten çıkılıyor: duvar eski ölçüsüne dönüyor. */
-                            kupDuvariniGeriAl()
-                            setGrupTipi('acili')
-                            setGrupSecim(sirali)
-                            birlesimiKur('acili', sirali, 180, lYonSecim)
-                            setGrup((g) => {
-                              if (!g || !Array.isArray(g.uyeler)) return g
-                              const eklemSayisi = Math.max(0, g.uyeler.length - 1)
-                              const aci = (j) => {
-                                if (tip === 'l') return j === 0 ? 90 : 180
-                                if (tip === 'u') return j === 0 || j === eklemSayisi - 1 ? 90 : 180
-                                return 180
-                              }
-                              return {
-                                ...g,
-                                /*
-                                 * L VE U = KÖŞE DUVARLAR (Rabia, 25 Ara 2026).
-                                 * L/U seçilince her ekran kendi duvarında
-                                 * çiziliyor (köşe duvarlar); eklem açıları
-                                 * da 90° kalıyor ki fotoğraflı mekânlar, 3D
-                                 * ve şehir meydanı aynı L/U'yu çizsin.
-                                 */
-                                /* Varsayılan düz birleşim (KOSE_DUVAR_VARSAYILAN). */
-                                koseDuvar: KOSE_DUVAR_VARSAYILAN && (tip === 'l' || tip === 'u') ? true : undefined,
-                                eklemler: Array.from({ length: eklemSayisi }, (_, j) => ({
-                                  aci: aci(j),
-                                  kose: g.eklemler?.[j]?.kose || 'yuvarlak',
-                                })),
-                              }
-                            })
-                            return
-                          }
-                          const secim = sirali.slice(0, GRUP_TAM_SAYI.kutu)
-                          setGrupTipi(tip)
-                          setGrupSecim(secim)
-                          birlesimiKur(tip, secim, grupAcisi, lYonSecim)
-                          /*
-                           * ÇİZİM GÖRÜNÜMÜNDE DUVAR KUTUNUN ÖLÇÜSÜNE
-                           * GELİYOR; mekânda kullanıcının ölçüsü kalıyor
-                           * (bkz. kupDuvarinaOturt).
-                           */
-                          if (cizimGorunumu(scene)) kupDuvarinaOturt(secim)
-                        }}
+                        onClick={() => sekilSec(tip)}
                         title={t('yerlesim.' + tip)}
                         className={`rounded-md px-1 py-1 text-[11.5px] font-semibold leading-tight transition-colors disabled:opacity-40 ${
                           grup && (!grup.koseDuvar || (KOSE_DUVAR_VARSAYILAN && (tip === 'l' || tip === 'u'))) && yerlesimSekli(grup, grupTipi) === tip
@@ -16445,6 +16581,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                       </button>
                     )}
                   </div>
+                  )}
                   {/*
                     KAÇ EKRAN GEREKTİĞİ YAZILMIYOR.
 
@@ -16518,7 +16655,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                     Satırlar aynı, yalnızca başlangıç değerleri tipten
                     geliyor (bkz. eklemVarsayilanAcisi).
                   */}
-                  {['acili', 'l', 'u'].includes(grupTipi) && grup && !grup.koseDuvar && Array.isArray(grup.uyeler) && grup.uyeler.length > 1 && (
+                  {['acili', 'l', 'u'].includes(grupTipi) && grup && !grup.koseDuvar && (!sekmeli || bicimSekli !== 'duz') && Array.isArray(grup.uyeler) && grup.uyeler.length > 1 && (
                     <div className="order-5 w-full">
                       <div className="mb-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
                         {t('eklem.baslik')}
@@ -16662,6 +16799,48 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                     bölümüne bakıyor ve ayarın varlığını fark etmiyordu.
                     Aynı ayarı iki yerde tutmamak için oraya taşındı.
                   */}
+                  {/* IZGARA: sütun × satır kadar ekran (bkz. izgaraDegis). */}
+                  {sekmeli && dizilim === 'izgara' && (
+                    <div className="order-5 w-full border-t border-neutral-200 pt-3 dark:border-[#2c333f]">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                        <SayiKutusu etiket={t('screen.colsShort')} deger={izgaraSut} onChange={(v) => izgaraDegis('sut', v)} min={1} max={10} />
+                        <SayiKutusu etiket={t('screen.rowsShort')} deger={izgaraSat} onChange={(v) => izgaraDegis('sat', v)} min={1} max={10} />
+                      </div>
+                      <div className="mt-1 text-[12.5px] text-neutral-500 dark:text-neutral-400">
+                        {t('panel.izgaraEkran').replace('{0}', String(izgaraSut)).replace('{1}', String(izgaraSat)).replace('{2}', String(izgaraSut * izgaraSat))}
+                      </div>
+                    </div>
+                  )}
+                  {/* GÖRSEL — bütün ekranlara ait olduğu için Birleşim sekmesinde. */}
+                  {sekmeli && grup && grup.uyeler?.length > 1 && (
+                    <div className="order-6 w-full border-t border-neutral-200 pt-3 dark:border-[#2c333f]">
+                      <div className="mb-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-neutral-500 dark:text-neutral-400">
+                        {t('panel.gorsel')}
+                      </div>
+                      <Segmented
+                        cols={2}
+                        value={grup.tekGorsel === false ? 'ayri' : 'tek'}
+                        onChange={(v) => setGrup((g) => (g ? { ...g, tekGorsel: v === 'tek' } : g))}
+                        options={[
+                          { v: 'tek', l: t('panel.tekGorsel') },
+                          { v: 'ayri', l: t('panel.ayriGorsel') },
+                        ]}
+                      />
+                      <div className="mt-1 text-[12.5px] leading-snug text-neutral-500 dark:text-neutral-400">
+                        {t(grup.tekGorsel === false ? 'icerik.ayriNot' : 'icerik.bolNot')}
+                      </div>
+                    </div>
+                  )}
+                  {sekmeli ? (
+                    <button
+                      type="button"
+                      disabled={!grup}
+                      onClick={grubuAyir}
+                      className="order-7 self-end text-[12.5px] font-semibold text-red-700 underline underline-offset-2 transition-opacity hover:opacity-80 disabled:opacity-40 dark:text-red-400"
+                    >
+                      {t('panel.birlesimKaldir')}
+                    </button>
+                  ) : (
                   <button
                     type="button"
                     disabled={!grup}
@@ -16670,6 +16849,7 @@ function App({ theme, onToggleTheme: temaDegistir }) {
                   >
                     {t('yerlesim.ayir')}
                   </button>
+                  )}
                 </div>
               )}
           {/*
@@ -19391,6 +19571,28 @@ function FlagDE() {
       <rect width="60" height="13.34" fill="#000" />
       <rect y="13.33" width="60" height="13.34" fill="#DD0000" />
       <rect y="26.66" width="60" height="13.34" fill="#FFCE00" />
+    </svg>
+  )
+}
+
+/*
+ * BİÇİM SİMGELERİ — sol paneldeki Biçim seçiminin küçük çizimleri. Renk
+ * düğmenin yazı renginden (currentColor): seçilince mavi, karanlıkta açık.
+ */
+function BicimSimgesi({ tur }) {
+  const a = { fill: 'currentColor' }
+  const b = { fill: 'currentColor', fillOpacity: 0.55 }
+  const c = { fill: 'currentColor', fillOpacity: 0.3 }
+  const w = { fill: 'none', stroke: 'currentColor', strokeOpacity: 0.45 }
+  return (
+    <svg width="46" height="28" viewBox="0 0 46 28" aria-hidden="true">
+      {tur === 'yan' && (<><rect x="3" y="7" width="19.5" height="14" rx="1.5" style={a} /><rect x="23.5" y="7" width="19.5" height="14" rx="1.5" style={a} /></>)}
+      {tur === 'ust' && (<><rect x="11" y="2" width="24" height="11.5" rx="1.5" style={a} /><rect x="11" y="14.5" width="24" height="11.5" rx="1.5" style={a} /></>)}
+      {tur === 'izgara' && (<><rect x="7" y="2" width="15.5" height="11.5" rx="1.5" style={a} /><rect x="23.5" y="2" width="15.5" height="11.5" rx="1.5" style={a} /><rect x="7" y="14.5" width="15.5" height="11.5" rx="1.5" style={a} /><rect x="23.5" y="14.5" width="15.5" height="11.5" rx="1.5" style={a} /></>)}
+      {tur === 'l' && (<><rect x="4" y="7" width="22" height="15" rx="1.5" style={a} /><path d="M27 7 L41 3 L41 26 L27 22 Z" style={b} /></>)}
+      {tur === 'u' && (<><path d="M3 3 L12 7 L12 22 L3 26 Z" style={b} /><rect x="13" y="7" width="20" height="15" rx="1.5" style={a} /><path d="M34 7 L43 3 L43 26 L34 22 Z" style={b} /></>)}
+      {tur === 'kutu' && (<><path d="M23 1 L37 6 L23 11 L9 6 Z" style={c} /><path d="M9 7.2 L22.3 12 L22.3 27 L9 22.2 Z" style={a} /><path d="M23.7 12 L37 7.2 L37 22.2 L23.7 27 Z" style={b} /></>)}
+      {tur === 'kose' && (<><path d="M2 1 L23 6 L23 27 L2 27 Z" style={w} /><path d="M23 6 L44 1 L44 27 L23 27 Z" style={w} /><path d="M8 9.5 L19 12 L19 20 L8 19.5 Z" style={a} /><path d="M27 12 L38 9.5 L38 19.5 L27 20 Z" style={b} /></>)}
     </svg>
   )
 }

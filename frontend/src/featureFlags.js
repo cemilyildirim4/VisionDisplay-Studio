@@ -425,3 +425,12 @@ export const DIZILIM_SECIMI = true
  * köşede komşusuyla çakışmıyor. false = eski görünüm.
  */
 export const KOSE_DUVAR_DUZELTME = true
+
+/*
+ * SOL PANEL İKİ SEKME (Rabia, 31 Ara 2026). Birden çok ekranda açık kartın
+ * üstünde "N. Ekran" ve "Birleşim" sekmeleri. Ekranın kendi ayarları ilkinde;
+ * yerleşim + dizilim tek "Biçim" seçiminde (çizimli), seçilen biçimin ayarı,
+ * görsel paylaşımı ve "Birleşimi kaldır" ikincide. Yatay/Dikey kartları yine
+ * yalnızca yöneticide. false = eski tek sütun düzen.
+ */
+export const SOL_PANEL_SEKMELI = true

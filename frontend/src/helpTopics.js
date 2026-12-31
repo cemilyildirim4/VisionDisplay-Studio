@@ -102,12 +102,12 @@ export const TOPICS = [
     keys: {
       tr: ['duvara sığdır', 'duvara sigdir', 'sığdır', 'sigdir', 'otomatik doldur', 'doldur', 'tam doldur', 'otomatik', 'büyüt', 'ekranı büyüt'],
       en: ['fit to wall', 'fit wall'],
-      ar: ['ملاءمة الجدار'],
+      ar: ['ملء الجدار'],
     },
     q: {
-      tr: '"Duvara sığdır" ne yapıyor?',
-      en: 'What does "Fit to wall" do?',
-      ar: 'ماذا يفعل "ملاءمة الجدار"؟',
+      tr: '"Duvarı doldur" ne yapıyor?',
+      en: 'What does "Fill the wall" do?',
+      ar: 'ماذا يفعل "ملء الجدار"؟',
     },
     a: {
       tr: 'Duvara tam sığan en fazla kabin sayısını hesaplayıp uygular:\n\n• sütun = duvar genişliği ÷ kabin genişliği (tam sayı)\n• satır = duvar yüksekliği ÷ kabin yüksekliği (tam sayı)\n\nÖrnek: 1 × 1 m duvarda 320 × 160 mm kabinle 3 sütun × 6 satır çıkar. Kalan boşluk kabin eklemeye yetmediği için boş bırakılır.',
@@ -572,9 +572,9 @@ export const TOPICS = [
     },
     q: { tr: 'Hangi modeli seçeceğimi bilmiyorum, nereden başlamalıyım?', en: 'I do not know which model to pick — where do I start?', ar: 'لا أعرف أي طراز أختار، من أين أبدأ؟' },
     a: {
-      tr: 'Açılış ekranındaki "Hangi modeli seçeceğinizi bilmiyor musunuz?" sihirbazı birkaç soruyla (kullanım yeri, izleme mesafesi) size uygun modelleri daraltır.\n\nKatalogda ayrıca filtreler vardır: piksel aralığı, parlaklık, kullanım (iç/dış), kurulum, koruma sınıfı, izleme mesafesi. İki modeli karşılaştırma düğmesiyle yan yana da görebilirsiniz.\n\nSeçtikten sonra "Duvara sığdır" düğmesi, duvar ölçünüze en uygun sütun/satır sayısını kendisi hesaplar.',
-      en: 'The "Not sure which model to choose?" wizard on the opening screen narrows the list with a few questions (where it will be used, viewing distance).\n\nThe catalogue also has filters: pixel pitch, brightness, indoor/outdoor use, installation, protection rating, viewing distance. The compare button puts two models side by side.\n\nOnce chosen, "Fit to wall" works out the best column/row count for your wall size automatically.',
-      ar: 'معالج «لا تعرف أي طراز تختار؟» في الشاشة الأولى يضيّق الخيارات بأسئلة قليلة. وفي الكتالوج مرشحات (كثافة البكسل، السطوع، الاستخدام، الحماية) وإمكانية المقارنة. وبعد الاختيار يحسب زر «ملاءمة الجدار» عدد الأعمدة والصفوف المناسب.',
+      tr: 'Açılış ekranındaki "Hangi modeli seçeceğinizi bilmiyor musunuz?" sihirbazı birkaç soruyla (kullanım yeri, izleme mesafesi) size uygun modelleri daraltır.\n\nKatalogda ayrıca filtreler vardır: piksel aralığı, parlaklık, kullanım (iç/dış), kurulum, koruma sınıfı, izleme mesafesi. İki modeli karşılaştırma düğmesiyle yan yana da görebilirsiniz.\n\nSeçtikten sonra "Duvarı doldur" düğmesi, duvar ölçünüze en uygun sütun/satır sayısını kendisi hesaplar.',
+      en: 'The "Not sure which model to choose?" wizard on the opening screen narrows the list with a few questions (where it will be used, viewing distance).\n\nThe catalogue also has filters: pixel pitch, brightness, indoor/outdoor use, installation, protection rating, viewing distance. The compare button puts two models side by side.\n\nOnce chosen, "Fill the wall" works out the best column/row count for your wall size automatically.',
+      ar: 'معالج «لا تعرف أي طراز تختار؟» في الشاشة الأولى يضيّق الخيارات بأسئلة قليلة. وفي الكتالوج مرشحات (كثافة البكسل، السطوع، الاستخدام، الحماية) وإمكانية المقارنة. وبعد الاختيار يحسب زر «ملء الجدار» عدد الأعمدة والصفوف المناسب.',
     },
   },
   {
@@ -815,9 +815,9 @@ export const TOPICS = [
     },
     q: { tr: 'Duvar ölçüsünü nereden giriyorum?', en: 'Where do I enter the wall size?', ar: 'من أين أُدخل مقاس الجدار؟' },
     a: {
-      tr: 'Sol paneldeki "Duvar" bölümünden: GENİŞLİK ve YÜKSEKLİK kutularına metre cinsinden yazarsınız (ör. 4 ve 2,5). +/− tuşlarıyla da değiştirilebilir.\n\nEkranın ölçüsü buradan bağımsızdır; onu "Ekran" bölümündeki sütun ve satır sayısı belirler. "Duvara sığdır" düğmesi o duvara sığan en büyük kabin sayısını kendisi hesaplar.\n\nÖnizlemedeki etiketler ekranın gerçek en/boy ölçüsünü ve duvarda kalan boşlukları gösterir.',
-      en: 'In the "Wall" section of the left panel: type WIDTH and HEIGHT in metres (e.g. 4 and 2.5), or use the +/− buttons.\n\nThe screen size is independent of that — it comes from the column and row count under "Screen". The "Fit to wall" button works out the largest cabinet count that fits.\n\nThe preview labels show the screen’s real width/height and the margins left on the wall.',
-      ar: 'من قسم «الجدار» في اللوحة اليسرى: اكتب العرض والارتفاع بالمتر. مقاس الشاشة مستقل ويأتي من عدد الأعمدة والصفوف، وزر «ملاءمة الجدار» يحسب الأكبر الذي يتسع.',
+      tr: 'Sol paneldeki "Duvar" bölümünden: GENİŞLİK ve YÜKSEKLİK kutularına metre cinsinden yazarsınız (ör. 4 ve 2,5). +/− tuşlarıyla da değiştirilebilir.\n\nEkranın ölçüsü buradan bağımsızdır; onu "Ekran" bölümündeki sütun ve satır sayısı belirler. "Duvarı doldur" düğmesi o duvara sığan en büyük kabin sayısını kendisi hesaplar.\n\nÖnizlemedeki etiketler ekranın gerçek en/boy ölçüsünü ve duvarda kalan boşlukları gösterir.',
+      en: 'In the "Wall" section of the left panel: type WIDTH and HEIGHT in metres (e.g. 4 and 2.5), or use the +/− buttons.\n\nThe screen size is independent of that — it comes from the column and row count under "Screen". The "Fill the wall" button works out the largest cabinet count that fits.\n\nThe preview labels show the screen’s real width/height and the margins left on the wall.',
+      ar: 'من قسم «الجدار» في اللوحة اليسرى: اكتب العرض والارتفاع بالمتر. مقاس الشاشة مستقل ويأتي من عدد الأعمدة والصفوف، وزر «ملء الجدار» يحسب الأكبر الذي يتسع.',
     },
   },
   {

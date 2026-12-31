@@ -253,7 +253,7 @@ const dict = {
   'birim.panel': { tr: 'panel', en: 'panels', ar: 'لوحة' },
   'ekran.kaldir': { tr: 'Kaldır', en: 'Remove', ar: 'إزالة' },
   'duvar.tasarimdanKucuk': { tr: 'Duvar tasarımdan küçük olamaz — önce ekranı küçültün', en: 'The wall cannot be smaller than the design — shrink the screen first', ar: 'لا يمكن أن يكون الجدار أصغر من التصميم — صغّر الشاشة أولاً' },
-  'duvar.hepsine': { tr: 'Hepsine uygula', en: 'Apply to all', ar: 'تطبيق على الكل' },
+  'duvar.hepsine': { tr: 'Tüm ekranlara uygula', en: 'Apply to all screens', ar: 'تطبيق على كل الشاشات' },
   'duvar.tasarimBuyuk': { tr: 'Tasarım duvardan büyük', en: 'The design is larger than the wall', ar: 'التصميم أكبر من الجدار' },
   'ekran.duvarDolu': { tr: 'Duvar dolu — duvar ölçüsünü büyütün', en: 'The wall is full — increase the wall size', ar: 'الجدار ممتلئ — زد مقاس الجدار' },
   'duvar.buyut': { tr: 'Duvarı büyüt', en: 'Enlarge the wall', ar: 'كبّر الجدار' },
@@ -276,7 +276,15 @@ const dict = {
   'icerik.ayriGorsel': { tr: 'Her ekran ayrı', en: 'Separate per screen', ar: 'صورة لكل شاشة' },
   'icerik.ekranNo': { tr: '{n}. ekran', en: 'Screen {n}', ar: 'الشاشة {n}' },
   'icerik.birlesimUyari': { tr: 'Logo/yazıyı birleşim çizgisine koymayın.', en: 'Keep logos and text off the seam lines.', ar: 'لا تضع الشعار أو النص على خط الوصل.' },
-  'dizilim.baslik': { tr: 'Ekranlar nasıl dizilsin?', en: 'How should the screens be arranged?', ar: 'كيف تُرتَّب الشاشات؟' },
+  'panel.birlesim': { tr: 'Birleşim', en: 'Arrangement', ar: 'الترتيب' },
+  'panel.bicim': { tr: 'Biçim', en: 'Layout', ar: 'الشكل' },
+  'panel.yuzey': { tr: 'Yüzey', en: 'Surface', ar: 'السطح' },
+  'panel.gorsel': { tr: 'Görsel', en: 'Image', ar: 'الصورة' },
+  'panel.tekGorsel': { tr: 'Tek görsel, bölünsün', en: 'One image, split', ar: 'صورة واحدة مقسّمة' },
+  'panel.ayriGorsel': { tr: 'Her ekrana ayrı', en: 'Separate per screen', ar: 'صورة لكل شاشة' },
+  'panel.birlesimKaldir': { tr: 'Birleşimi kaldır', en: 'Remove arrangement', ar: 'إلغاء الترتيب' },
+  'panel.izgaraEkran': { tr: '{0} × {1} = {2} ekran', en: '{0} × {1} = {2} screens', ar: '{0} × {1} = {2} شاشات' },
+  'dizilimSec.baslik': { tr: 'Ekranlar nasıl dizilsin?', en: 'How should the screens be arranged?', ar: 'كيف تُرتَّب الشاشات؟' },
   'dizilim.yan': { tr: 'Yan yana', en: 'Side by side', ar: 'جنبًا إلى جنب' },
   'dizilim.ust': { tr: 'Üst üste', en: 'Stacked', ar: 'فوق بعضها' },
   'dizilim.izgara': { tr: 'Izgara', en: 'Grid', ar: 'شبكة' },
@@ -545,7 +553,7 @@ const dict = {
 
   // ---------- Yapılandırma ----------
   'conf.heading': { tr: 'Yapılandırma', en: 'Configuration', ar: 'التهيئة' },
-  'conf.fitToWall': { tr: 'Duvara sığdır', en: 'Fit to wall', ar: 'ملاءمة الجدار' },
+  'conf.fitToWall': { tr: 'Duvarı doldur', en: 'Fill the wall', ar: 'ملء الجدار' },
   /* Donanım uyarı bandı — sebebi sunucu yazıyor, başlık ve yönerge burada. */
   'uyari.donanim': { tr: 'Donanım uyarısı:', en: 'Hardware warning:', ar: 'تنبيه الأجهزة:' },
   'uyari.donanimNeYap': {
