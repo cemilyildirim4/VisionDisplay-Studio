@@ -393,3 +393,10 @@ export const PDF_IKI_GORUNUM = true
  * false = eski davranış (duvar, ekranın ölçüsünden küçük yazılamaz).
  */
 export const DUVAR_SABIT = true
+
+/*
+ * KÖŞE DUVARLAR (U, 3 ekran) — ORTADAKİ EKRAN SOLDAKİYLE BİRLEŞİK (Rabia, 30 Ara 2026).
+ * 2. ekran arka duvarın SOL köşesine yaslanıyor, 1. ekranla köşede birleşiyor;
+ * 3. ekran ayrı kalıyor. false = 2. ekran arka duvarın ortasında.
+ */
+export const KOSE_U_ORTA_SOLA = true

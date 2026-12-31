@@ -14,6 +14,7 @@
  */
 import { Screen, HumanSilhouette } from './WallPreview.jsx'
 import { useLang } from './useLang.js'
+import { KOSE_U_ORTA_SOLA } from './featureFlags.js'
 
 
 export default function KoseDuvarlar2D({
@@ -190,7 +191,7 @@ export default function KoseDuvarlar2D({
   const sigabilen = Math.min(...ekranlar.map((s, i) => duvarM[i].boy - (s.hm || 0)))
   const zemindenM = Math.max(0, Math.min((enBoyM - enUzunEkranM) / 2, sigabilen))
   const yatayYer = (i, wallW, sw) => {
-    const kose = ucluMu ? (i === 0 ? 'sag' : i === 2 ? 'sol' : null) : i === 0 ? 'sag' : 'sol'
+    const kose = ucluMu ? (i === 0 ? 'sag' : i === 2 ? 'sol' : KOSE_U_ORTA_SOLA ? 'sol' : null) : i === 0 ? 'sag' : 'sol'
     if (kose === 'sag') return wallW - sw
     if (kose === 'sol') return 0
     return (wallW - sw) / 2
