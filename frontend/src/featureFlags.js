@@ -400,3 +400,10 @@ export const DUVAR_SABIT = true
  * 3. ekran ayrı kalıyor. false = 2. ekran arka duvarın ortasında.
  */
 export const KOSE_U_ORTA_SOLA = true
+
+/*
+ * EKRAN SİLİNİNCE DUVARI DA GİDİYOR (Rabia, 31 Ara 2026). İki ekrandan biri
+ * silinip tek ekran kalınca duvar, toplam (1 m + 1 m = 2 m) yerine kalan
+ * ekranın KENDİ duvarına dönüyor. false = toplam duvar kalır.
+ */
+export const DUVAR_SILINCE_GIDER = true

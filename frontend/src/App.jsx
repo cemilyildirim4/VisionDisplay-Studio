@@ -1,7 +1,7 @@
 import { Fragment, useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { guvenliLazy } from './guvenliLazy.js'
 import { sayiYeri, sayiYaz } from './sayiBicimi.js'
-import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, U_MEKAN_DUVAR, FOTO_GIZLEME_SADECE_FOTO, L_KANAT_KADRAJA_SIGAR, U_EKRAN_BIRLESIK, L_NIS_YOK, FOTO_HIZLI_YERLESIM, DUVAR_SABIT, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
+import { KIOSK_GOVDESI_ACIK, SANAL_ODA, YENI_EKRAN_KOPYA, L_SOL_DUZ, KOSE_DUVARLAR, ORNEK_ILK_VIDEO, ORNEK_IKINCI_VIDEO, ORNEK_UCUNCU_VIDEO, MEYDAN_FOTO, AVM_FOTO_YENI, NIS_MEKAN, U_MEKAN_DUVAR, FOTO_GIZLEME_SADECE_FOTO, L_KANAT_KADRAJA_SIGAR, U_EKRAN_BIRLESIK, L_NIS_YOK, FOTO_HIZLI_YERLESIM, DUVAR_SABIT, DUVAR_SILINCE_GIDER, KOSE_DUVAR_VARSAYILAN, BOLME_ONIZLEME } from './featureFlags.js'
 import { mekaniSil } from './fotoDeposu.js'
 import ModelSelectModal from './ModelSelectModal.jsx'
 import RecommendationWizard from './RecommendationWizard.jsx'
@@ -3585,6 +3585,19 @@ function App({ theme, onToggleTheme: temaDegistir }) {
     if (Math.abs(boy - (Number(height) || 0)) > 1e-6) setHeight(boy)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ayriDuvar, duvarAnahtari])
+
+  /* TEK EKRAN KALINCA duvar, toplam değil kalan ekranın kendi duvarı (bkz. DUVAR_SILINCE_GIDER). */
+  const oncekiAyriDuvarRef = useRef(ayriDuvar)
+  useEffect(() => {
+    const once = oncekiAyriDuvarRef.current
+    oncekiAyriDuvarRef.current = ayriDuvar
+    if (!DUVAR_SILINCE_GIDER || !once || ayriDuvar || ekranParcalari.length !== 1) return
+    const d = ekranDuvari(ekranParcalari[0])
+    if (!d) return
+    if (Math.abs(d.en - (Number(width) || 0)) > 1e-6) setWidth(d.en)
+    if (Math.abs(d.boy - (Number(height) || 0)) > 1e-6) setHeight(d.boy)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ayriDuvar])
 
   /* Yan yana duran öteki ekranlar duvardan yer kaplıyor. */
   const digerlerininEni = ekranParcalari
